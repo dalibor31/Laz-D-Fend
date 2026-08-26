@@ -1,0 +1,19 @@
+# Napomena: DOSBoxStaging/ se namjerno NE ignorise - bundlovani
+# emulator se drzi u folderu programa, kao u originalnom D-Fend-u.
+# Skidani arhivski paketi:
+*.tar.xz
+*.tar.gz
+*.zip
+
+# Lazarus/FPC build artefakti
+lib/
+backup/
+*.o
+*.ppu
+*.or
+*.compiled
+LazDFend
+LazDFend.exe
+*.res
+*.lps
+*.bak

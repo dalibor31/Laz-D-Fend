@@ -1,0 +1,1082 @@
+unit MainFormUnit;
+
+{ Glavna forma - replika rasporeda originalnog D-Fend Reloaded-a:
+  toolbar + search na vrhu, stablo grupa lijevo, lista igara desno,
+  dole radni panel sa tabovima (Screenshots/Sounds/Videos/Notes/Data).
+  UI faza: podaci su demo profili iz GameProfileUnit-a, pokretanje
+  DOSBox-a/ScummVM-a jos nije implementirano. }
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
+  ComCtrls, ExtCtrls, GameProfileUnit;
+
+type
+  TMainForm = class(TForm)
+    MainMenu1: TMainMenu;
+    MenuFile: TMenuItem;
+    MenuFileImport: TMenuItem;
+    MenuFileImportProfiles: TMenuItem;
+    MenuFileExport: TMenuItem;
+    MenuFileCreateConf: TMenuItem;
+    MenuFileSetup: TMenuItem;
+    MenuFileQuit: TMenuItem;
+    MenuView: TMenuItem;
+    MenuViewMenubar: TMenuItem;
+    MenuViewToolbar: TMenuItem;
+    MenuViewTree: TMenuItem;
+    MenuViewCapture: TMenuItem;
+    MenuViewSearch: TMenuItem;
+    MenuViewReport: TMenuItem;
+    MenuViewIcons: TMenuItem;
+    MenuRun: TMenuItem;
+    MenuRunGame: TMenuItem;
+    MenuRunSetup: TMenuItem;
+    SepRun1: TMenuItem;
+    MenuRunDosBox: TMenuItem;
+    MenuRunScummVM: TMenuItem;
+    MenuProfile: TMenuItem;
+    MenuProfileAdd: TMenuItem;
+    MenuProfileAddWizard: TMenuItem;
+    SepProfile1: TMenuItem;
+    MenuProfileEdit: TMenuItem;
+    MenuProfileCopy: TMenuItem;
+    MenuProfileDelete: TMenuItem;
+    MenuProfileFavorite: TMenuItem;
+    SepProfile2: TMenuItem;
+    MenuProfileShortcut: TMenuItem;
+    MenuExtras: TMenuItem;
+    MenuExtrasSetup: TMenuItem;
+    MenuExtrasTemplates: TMenuItem;
+    MenuExtrasIcons: TMenuItem;
+    MenuExtrasScan: TMenuItem;
+    MenuHelp: TMenuItem;
+    MenuHelpContents: TMenuItem;
+    MenuHelpAbout: TMenuItem;
+    PanelTop: TPanel;
+    btnRun: TButton;
+    btnRunSetup: TButton;
+    btnAdd: TButton;
+    btnEdit: TButton;
+    btnDelete: TButton;
+    btnSetup: TButton;
+    btnHelp: TButton;
+    lblSearch: TLabel;
+    SearchEdit: TEdit;
+    PanelLeft: TPanel;
+    TreeView: TTreeView;
+    SplitterLeft: TSplitter;
+    PanelRight: TPanel;
+    GamesListView: TListView;
+    SplitterHor: TSplitter;
+    CapturePageControl: TPageControl;
+    TabScreenshots: TTabSheet;
+    TabSounds: TTabSheet;
+    TabVideos: TTabSheet;
+    TabNotes: TTabSheet;
+    TabData: TTabSheet;
+    ScreenshotScroll: TScrollBox;
+    ScreenshotPaint: TPaintBox;
+    lblScreenshotsInfo: TLabel;
+    lblSoundsInfo: TLabel;
+    lblVideosInfo: TLabel;
+    SoundListView: TListView;
+    VideoListView: TListView;
+    NotesMemo: TMemo;
+    lblDataInfo: TLabel;
+    StatusBar: TStatusBar;
+    PopupMenuGames: TPopupMenu;
+    PopupRun: TMenuItem;
+    PopupRunSetup: TMenuItem;
+    PopupEdit: TMenuItem;
+    PopupDelete: TMenuItem;
+    PopupFavorite: TMenuItem;
+    OpenDialogExe: TOpenDialog;
+    SelectDirectoryDialog1: TSelectDirectoryDialog;
+    procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure FormShow(Sender: TObject);
+    procedure QuitClick(Sender: TObject);
+    procedure ImportProfilesClick(Sender: TObject);
+    procedure StubClick(Sender: TObject);
+    procedure SetupClick(Sender: TObject);
+    procedure AboutClick(Sender: TObject);
+    procedure AddClick(Sender: TObject);
+    procedure AddWizardClick(Sender: TObject);
+    procedure EditClick(Sender: TObject);
+    procedure DeleteClick(Sender: TObject);
+    procedure CopyClick(Sender: TObject);
+    procedure FavoriteClick(Sender: TObject);
+    procedure RunClick(Sender: TObject);
+    procedure RunSetupClick(Sender: TObject);
+    procedure SearchChange(Sender: TObject);
+    procedure TreeChange(Sender: TObject; Node: TTreeNode);
+    procedure GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
+    procedure GamesDblClick(Sender: TObject);
+    procedure ScreenshotDblClick(Sender: TObject);
+    procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ScreenshotBoxPaint(Sender: TObject);
+    procedure TestCapturesAsync(Data: PtrInt);
+    procedure NotesExit(Sender: TObject);
+    procedure ViewMenubarClick(Sender: TObject);
+    procedure ViewToolbarClick(Sender: TObject);
+    procedure ViewTreeClick(Sender: TObject);
+    procedure ViewCaptureClick(Sender: TObject);
+    procedure ViewSearchClick(Sender: TObject);
+    procedure ViewReportClick(Sender: TObject);
+    procedure ViewIconsClick(Sender: TObject);
+  private
+    FProfiles: TList;
+    FUpdatingNotes: Boolean;
+    FTestShown: Boolean;
+    FProfilesDir: string;
+    FSetupInitialCategory: Integer;
+    FCurrentCaptureDir: string;
+    FThumbs: TList; // TBitmap thumbnaili, paralelno FThumbFiles
+    FThumbFiles: TStringList;
+    FLastMouseX, FLastMouseY: Integer;
+    procedure ApplySettingsVisibility;
+    procedure UpdateCaptureLists;
+    procedure FillTree;
+    procedure RefreshList;
+    function SelectedProfile: TGameProfile;
+    function TreeFilterGenre: string;
+    procedure SetStatus(const S: string);
+    function FindProjectRoot: string;
+    procedure LoadInitialProfiles;
+    function SaveProfileAsNew(P: TGameProfile): Boolean;
+    procedure SaveProfileQuiet(P: TGameProfile);
+  public
+  end;
+
+var
+  MainForm: TMainForm;
+
+implementation
+
+uses
+  ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
+  ViewImageFormUnit;
+
+{$R *.lfm}
+
+function CompareProfilesByName(Item1, Item2: Pointer): Integer;
+begin
+  Result := CompareText(TGameProfile(Item1).Name, TGameProfile(Item2).Name);
+end;
+
+function TMainForm.FindProjectRoot: string;
+var
+  Dir: string;
+  i: Integer;
+begin
+  Result := '';
+  Dir := ExtractFilePath(ParamStr(0));
+  for i := 0 to 5 do
+  begin
+    if DirectoryExists(Dir + 'DOSBoxStaging') then
+    begin
+      Result := Dir;
+      Exit;
+    end;
+    Dir := Dir + '..' + PathDelim;
+  end;
+  if DirectoryExists(GetCurrentDir + PathDelim + 'DOSBoxStaging') then
+    Result := IncludeTrailingPathDelimiter(GetCurrentDir)
+  else
+    Result := ExtractFilePath(ParamStr(0));
+end;
+
+procedure TMainForm.LoadInitialProfiles;
+var
+  Root, HomeDir: string;
+  Count: Integer;
+begin
+  Root := FindProjectRoot;
+  FProfilesDir := Root + 'Confs';
+  // 1) nase Confs folder pored programa (kao original: <BaseDir>\Confs)
+  if DirectoryExists(FProfilesDir) then
+  begin
+    Count := LoadProfilesFromFolder(FProfilesDir, FProfiles);
+    if Count > 0 then Exit;
+  end;
+  // 2) postojeca D-Fend biblioteka ~/DOS/Confs (751 .prof kod korisnika)
+  HomeDir := GetEnvironmentVariable('HOME');
+  if HomeDir <> '' then
+  begin
+    if DirectoryExists(HomeDir + PathDelim + 'DOS' + PathDelim + 'Confs') then
+    begin
+      FProfilesDir := HomeDir + PathDelim + 'DOS' + PathDelim + 'Confs';
+      Count := LoadProfilesFromFolder(FProfilesDir, FProfiles);
+      if Count > 0 then Exit;
+    end;
+  end;
+  // 3) demo profili (UI faza)
+  FProfilesDir := Root + 'Confs';
+  FreeProfiles(FProfiles);
+  FProfiles := CreateDemoProfiles;
+end;
+
+function TMainForm.SaveProfileAsNew(P: TGameProfile): Boolean;
+var
+  SafeName, FileName: string;
+  i, N: Integer;
+begin
+  Result := False;
+  if not DirectoryExists(FProfilesDir) then
+    ForceDirectories(FProfilesDir);
+  SafeName := P.Name;
+  if SafeName = '' then SafeName := 'New game';
+  for i := 1 to Length(SafeName) do
+    if SafeName[i] in ['\', '/', ':', '*', '?', '"', '<', '>', '|'] then
+      SafeName[i] := '_';
+  FileName := IncludeTrailingPathDelimiter(FProfilesDir) + SafeName + '.prof';
+  N := 2;
+  while FileExists(FileName) do
+  begin
+    FileName := IncludeTrailingPathDelimiter(FProfilesDir) + SafeName + ' (' + IntToStr(N) + ').prof';
+    Inc(N);
+  end;
+  Result := P.SaveToFile(FileName);
+end;
+
+procedure TMainForm.SaveProfileQuiet(P: TGameProfile);
+begin
+  if (P = nil) or (P.ProfileFile = '') then Exit;
+  try
+    P.SaveToFile(P.ProfileFile);
+  except
+    // snimanje u pozadini ne smije rusiti program
+  end;
+end;
+
+procedure TMainForm.FormCreate(Sender: TObject);
+var
+  Col: TListColumn;
+begin
+  FProfiles := TList.Create;
+  FUpdatingNotes := False;
+  FSetupInitialCategory := 0;
+  EnsurePrgSetup;
+  LoadInitialProfiles;
+
+  Col := GamesListView.Columns.Add; Col.Caption := 'Name'; Col.Width := 280;
+  Col := GamesListView.Columns.Add; Col.Caption := 'Genre'; Col.Width := 120;
+  Col := GamesListView.Columns.Add; Col.Caption := 'Developer'; Col.Width := 150;
+  Col := GamesListView.Columns.Add; Col.Caption := 'Publisher'; Col.Width := 150;
+  Col := GamesListView.Columns.Add; Col.Caption := 'Year'; Col.Width := 60;
+  Col := GamesListView.Columns.Add; Col.Caption := 'Favorite'; Col.Width := 70;
+
+  FThumbs := TList.Create;
+  FThumbFiles := TStringList.Create;
+  Col := SoundListView.Columns.Add; Col.Caption := 'Sound'; Col.Width := 300;
+  Col := VideoListView.Columns.Add; Col.Caption := 'Video'; Col.Width := 300;
+
+  FillTree;
+  RefreshList;
+  ApplySettingsVisibility;
+  SetStatus('Ready');
+end;
+
+procedure TMainForm.ApplySettingsVisibility;
+begin
+  if PrgSetup = nil then Exit;
+  PanelLeft.Visible := PrgSetup.ShowFilterTree;
+  SplitterLeft.Visible := PrgSetup.ShowFilterTree;
+  MenuViewTree.Checked := PrgSetup.ShowFilterTree;
+  SearchEdit.Visible := PrgSetup.ShowSearchBox;
+  lblSearch.Visible := PrgSetup.ShowSearchBox;
+  MenuViewSearch.Checked := PrgSetup.ShowSearchBox;
+end;
+
+procedure TMainForm.FormDestroy(Sender: TObject);
+var
+  i: Integer;
+begin
+  if FThumbs <> nil then
+  begin
+    for i := 0 to FThumbs.Count - 1 do
+      TBitmap(FThumbs[i]).Free;
+    FThumbs.Free;
+    FThumbs := nil;
+  end;
+  if FThumbFiles <> nil then
+  begin
+    FThumbFiles.Free;
+    FThumbFiles := nil;
+  end;
+  FreeProfiles(FProfiles);
+end;
+
+procedure TMainForm.TestCapturesAsync(Data: PtrInt);
+var
+  j: Integer;
+begin
+  for j := 0 to GamesListView.Items.Count - 1 do
+    if GamesListView.Items[j].Caption = 'Prince of Persia' then
+    begin
+      GamesListView.Selected := GamesListView.Items[j];
+      Break;
+    end;
+  UpdateCaptureLists;
+  if SelectedProfile <> nil then
+    SetStatus('Captures for ' + SelectedProfile.Name + ': ' +
+      IntToStr(FThumbs.Count) + ' in ' + FCurrentCaptureDir)
+  else
+    SetStatus('test-captures: no profile selected');
+end;
+
+procedure TMainForm.FormShow(Sender: TObject);
+var
+  i, j: Integer;
+  Arg: string;
+begin
+  // Testni/preview rezim: LazDFend --test-form=editor|setup|wizard
+  if FTestShown then Exit;
+  FTestShown := True;
+  for i := 1 to ParamCount do
+  begin
+    Arg := ParamStr(i);
+    if Arg = '--test-form=editor' then AddClick(Self)
+    else if Arg = '--test-form=setup' then SetupClick(Self)
+    else if Arg = '--test-form=setup-dosbox' then
+    begin
+      FSetupInitialCategory := 7; // DOSBox kategorija
+      SetupClick(Self);
+    end
+    else if Arg = '--test-form=wizard' then AddWizardClick(Self)
+    else if Arg = '--test-captures' then
+    begin
+      // async: realizacija TreeView-a poslije FormShow-a radi RefreshList
+      // i obrisala bi selekciju; selektuj tek kad se to slegne
+      Application.QueueAsyncCall(@TestCapturesAsync, 0);
+    end;
+  end;
+end;
+
+procedure TMainForm.FillTree;
+var
+  Genres: TStringList;
+  i, J: Integer;
+  Rest: string;
+  Node, GenreNode: TTreeNode;
+  P: TGameProfile;
+begin
+  TreeView.Items.Clear;
+  TreeView.Items.Add(nil, 'All games');
+  TreeView.Items.Add(nil, 'Favorites');
+  Node := TreeView.Items.Add(nil, 'Genres');
+  Genres := TStringList.Create;
+  try
+    Genres.Sorted := True;
+    Genres.Duplicates := dupIgnore;
+    for i := 0 to FProfiles.Count - 1 do
+    begin
+      P := TGameProfile(FProfiles[i]);
+      // originalni profili: vise zanrova odvojeno sa ';' (npr. Action;Adventure)
+      Rest := P.Genre;
+      while Rest <> '' do
+      begin
+        J := Pos(';', Rest);
+        if J = 0 then
+        begin
+          if Trim(Rest) <> '' then Genres.Add(Trim(Rest));
+          Rest := '';
+        end
+        else
+        begin
+          if Trim(Copy(Rest, 1, J - 1)) <> '' then Genres.Add(Trim(Copy(Rest, 1, J - 1)));
+          Rest := Copy(Rest, J + 1, MaxInt);
+        end;
+      end;
+    end;
+    for i := 0 to Genres.Count - 1 do
+    begin
+      GenreNode := TreeView.Items.AddChild(Node, Genres[i]);
+      GenreNode.Data := Pointer(PtrInt(i));
+    end;
+  finally
+    Genres.Free;
+  end;
+  TreeView.Items[0].Selected := True;
+  TreeView.FullExpand;
+end;
+
+function ProfileHasGenre(P: TGameProfile; const Token: string): Boolean;
+var
+  Rest: string;
+  J: Integer;
+  One: string;
+begin
+  Result := False;
+  Rest := P.Genre;
+  while Rest <> '' do
+  begin
+    J := Pos(';', Rest);
+    if J = 0 then
+    begin
+      One := Trim(Rest);
+      Rest := '';
+    end
+    else
+    begin
+      One := Trim(Copy(Rest, 1, J - 1));
+      Rest := Copy(Rest, J + 1, MaxInt);
+    end;
+    if CompareText(One, Token) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function TMainForm.TreeFilterGenre: string;
+var
+  N: TTreeNode;
+begin
+  Result := '';
+  N := TreeView.Selected;
+  if N = nil then Exit;
+  if N.Level = 1 then Result := N.Text
+  else if N.Text = 'Favorites' then Result := '__FAVORITES__';
+end;
+
+procedure TMainForm.RefreshList;
+var
+  i: Integer;
+  P: TGameProfile;
+  Item: TListItem;
+  FilterGenre, Search: string;
+begin
+  GamesListView.Items.BeginUpdate;
+  try
+    GamesListView.Items.Clear;
+    FilterGenre := TreeFilterGenre;
+    Search := Trim(LowerCase(SearchEdit.Text));
+    for i := 0 to FProfiles.Count - 1 do
+    begin
+      P := TGameProfile(FProfiles[i]);
+      if FilterGenre = '__FAVORITES__' then
+      begin
+        if not P.Favorite then Continue;
+      end
+      else if FilterGenre <> '' then
+      begin
+        if not ProfileHasGenre(P, FilterGenre) then Continue;
+      end;
+      if Search <> '' then
+      begin
+        if Pos(Search, LowerCase(P.Name)) = 0 then Continue;
+      end;
+      Item := GamesListView.Items.Add;
+      Item.Caption := P.Name;
+      Item.SubItems.Add(P.Genre);
+      Item.SubItems.Add(P.Developer);
+      Item.SubItems.Add(P.Publisher);
+      Item.SubItems.Add(IntToStr(P.Year));
+      if P.Favorite then Item.SubItems.Add('Yes') else Item.SubItems.Add('No');
+      Item.Data := P;
+    end;
+  finally
+    GamesListView.Items.EndUpdate;
+  end;
+  StatusBar.Panels[0].Text := Format('%d game(s)', [GamesListView.Items.Count]);
+  UpdateCaptureLists;
+end;
+
+function TMainForm.SelectedProfile: TGameProfile;
+begin
+  Result := nil;
+  if GamesListView.Selected <> nil then
+    Result := TGameProfile(GamesListView.Selected.Data);
+end;
+
+procedure TMainForm.SetStatus(const S: string);
+begin
+  StatusBar.Panels[1].Text := S;
+end;
+
+procedure TMainForm.QuitClick(Sender: TObject);
+begin
+  Close;
+end;
+
+procedure TMainForm.StubClick(Sender: TObject);
+begin
+  // UI faza: funkcionalnost dolazi kasnije, na nas nacin
+  SetStatus('Not yet implemented (UI phase): ' + TMenuItem(Sender).Caption);
+  ShowMessage('This part is not implemented yet.' + LineEnding +
+    'The current phase is the user interface. Functionality will be added later.');
+end;
+
+procedure TMainForm.SetupClick(Sender: TObject);
+var
+  F: TSetupForm;
+begin
+  F := TSetupForm.Create(Self);
+  try
+    if FSetupInitialCategory >= 0 then
+      F.InitialCategory := FSetupInitialCategory;
+    if F.ShowModal = mrOk then
+    begin
+      // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
+      ApplySettingsVisibility;
+      SetStatus('Settings saved: ' + PrgSetup.FileName);
+    end;
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TMainForm.AboutClick(Sender: TObject);
+begin
+  ShowMessage('D-Fend Reloaded - Lazarus edition (in development)' + LineEnding +
+    'UI replica of the original Delphi/VCL application.' + LineEnding +
+    'Bundled emulator: DOSBox Staging ' + BundledDOSBoxVersion + LineEnding +
+    'Current phase: interface / forms look.');
+end;
+
+procedure TMainForm.AddClick(Sender: TObject);
+var
+  F: TProfileEditorForm;
+  P: TGameProfile;
+begin
+  P := TGameProfile.Create;
+  F := TProfileEditorForm.Create(Self);
+  try
+    F.Profile := P;
+    F.Caption := 'Add profile';
+    if F.ShowModal = mrOk then
+    begin
+      if P.Name = '' then P.Name := 'New game';
+      if SaveProfileAsNew(P) then
+      begin
+        FProfiles.Add(P);
+        FillTree;
+        RefreshList;
+        SetStatus('Profile saved: ' + P.ProfileFile);
+      end
+      else
+      begin
+        ShowMessage('Could not save profile file in ' + FProfilesDir);
+        P.Free;
+      end;
+    end
+    else
+      P.Free;
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TMainForm.AddWizardClick(Sender: TObject);
+var
+  F: TWizardForm;
+  P: TGameProfile;
+begin
+  F := TWizardForm.Create(Self);
+  try
+    if F.ShowModal = mrOk then
+    begin
+      P := TGameProfile.Create;
+      P.GameExe := F.GameExeFile;
+      if F.GameName <> '' then P.Name := F.GameName
+      else P.Name := ChangeFileExt(ExtractFileName(F.GameExeFile), '');
+      P.DataDir := ExtractFilePath(F.GameExeFile);
+      FProfiles.Add(P);
+      FillTree;
+      RefreshList;
+    end;
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TMainForm.EditClick(Sender: TObject);
+var
+  F: TProfileEditorForm;
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  F := TProfileEditorForm.Create(Self);
+  try
+    F.Profile := P;
+    F.Caption := 'Edit profile: ' + P.Name;
+    if F.ShowModal = mrOk then
+    begin
+      if P.ProfileFile <> '' then
+        SaveProfileQuiet(P)
+      else
+        SaveProfileAsNew(P);
+      FillTree;
+      RefreshList;
+    end;
+  finally
+    F.Free;
+  end;
+end;
+
+procedure TMainForm.DeleteClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if (PrgSetup = nil) or PrgSetup.AskBeforeDelete then
+  begin
+    if MessageDlg('Delete profile?', 'Remove "' + P.Name + '" from the list?' + LineEnding +
+      '(The .prof file is kept on disk for now.)',
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  end;
+  begin
+    FProfiles.Remove(P);
+    P.Free;
+    NotesMemo.Text := '';
+    FillTree;
+    RefreshList;
+    SetStatus('Profile removed from list (file kept on disk)');
+  end;
+end;
+
+procedure TMainForm.CopyClick(Sender: TObject);
+var
+  P, C: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  C := P.Clone;
+  C.Name := P.Name + ' (copy)';
+  if SaveProfileAsNew(C) then
+  begin
+    FProfiles.Add(C);
+    FillTree;
+    RefreshList;
+    SetStatus('Profile copied: ' + C.ProfileFile);
+  end
+  else
+  begin
+    ShowMessage('Could not save copied profile file in ' + FProfilesDir);
+    C.Free;
+  end;
+end;
+
+procedure TMainForm.ImportProfilesClick(Sender: TObject);
+var
+  Temp: TList;
+  i, j, Added: integer;
+  P: TGameProfile;
+  Found: Boolean;
+begin
+  SelectDirectoryDialog1.InitialDir := FProfilesDir;
+  if not SelectDirectoryDialog1.Execute then Exit;
+  Temp := TList.Create;
+  try
+    LoadProfilesFromFolder(SelectDirectoryDialog1.FileName, Temp);
+    Added := 0;
+    for i := 0 to Temp.Count - 1 do
+    begin
+      P := TGameProfile(Temp[i]);
+      Found := False;
+      if P.ProfileFile <> '' then
+      begin
+        for j := 0 to FProfiles.Count - 1 do
+          if CompareText(TGameProfile(FProfiles[j]).ProfileFile, P.ProfileFile) = 0 then
+          begin
+            Found := True;
+            Break;
+          end;
+      end;
+      if Found then
+        P.Free
+      else
+      begin
+        FProfiles.Add(P);
+        Inc(Added);
+      end;
+    end;
+    Temp.Clear; // objekti su preuzeti u FProfiles
+    FProfiles.Sort(@CompareProfilesByName);
+    if Added > 0 then
+      FProfilesDir := SelectDirectoryDialog1.FileName;
+    FillTree;
+    RefreshList;
+    SetStatus(Format('Imported %d profile(s) from %s', [Added, SelectDirectoryDialog1.FileName]));
+  finally
+    Temp.Free;
+  end;
+end;
+
+procedure TMainForm.FavoriteClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  P.Favorite := not P.Favorite;
+  SaveProfileQuiet(P);
+  RefreshList;
+end;
+
+procedure TMainForm.RunClick(Sender: TObject);
+var
+  P: TGameProfile;
+  Err: string;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if P.GameExe = '' then
+  begin
+    SetStatus('No game executable set for profile: ' + P.Name);
+    ShowMessage('This profile has no game executable.' + LineEnding +
+      'Open the profile editor (Edit...) and set the main executable file.');
+    Exit;
+  end;
+  if LaunchProfile(P, Err) then
+    SetStatus('Running with DOSBox Staging: ' + P.Name)
+  else
+  begin
+    SetStatus(Err);
+    ShowMessage(Err);
+  end;
+end;
+
+procedure TMainForm.RunSetupClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  SetStatus('Run setup (not yet implemented): ' + P.Name);
+end;
+
+procedure TMainForm.SearchChange(Sender: TObject);
+begin
+  RefreshList;
+end;
+
+procedure TMainForm.TreeChange(Sender: TObject; Node: TTreeNode);
+begin
+  RefreshList;
+end;
+
+{ --- Capture tabovi: pandan UpdateScreenshotList/AddScreenshotsToList
+      iz originala (MainUnit.pas / GameDBToolsUnit.pas) --- }
+
+function CollectCaptureFiles(const Dir: string; const Exts: TStringList): TStringList;
+var
+  Rec: TSearchRec;
+  Ext: string;
+  i: Integer;
+begin
+  Result := TStringList.Create;
+  if (Dir = '') or not DirectoryExists(Dir) then Exit;
+  if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.*', faAnyFile, Rec) = 0 then
+  begin
+    repeat
+      if (Rec.Attr and faDirectory) = 0 then
+      begin
+        Ext := LowerCase(ExtractFileExt(Rec.Name));
+        for i := 0 to Exts.Count - 1 do
+          if Ext = '.' + Exts[i] then
+          begin
+            Result.Add(Rec.Name);
+            Break;
+          end;
+      end;
+    until FindNext(Rec) <> 0;
+    FindClose(Rec);
+  end;
+  Result.Sort;
+end;
+
+function MakeThumbnail(const AFile: string): TBitmap;
+var
+  Pic: TPicture;
+  W, H, SW, SH, DW, DH: Integer;
+  Scale: Double;
+begin
+  Result := nil;
+  Pic := TPicture.Create;
+  try
+    try
+      Pic.LoadFromFile(AFile);
+    except
+      Exit;
+    end;
+    SW := Pic.Width;
+    SH := Pic.Height;
+    if (SW <= 0) or (SH <= 0) then Exit;
+    W := 160;
+    H := 100;
+    if SW / SH > W / H then
+      Scale := W / SW
+    else
+      Scale := H / SH;
+    DW := Round(SW * Scale);
+    DH := Round(SH * Scale);
+    Result := TBitmap.Create;
+    Result.SetSize(W, H);
+    Result.Canvas.Brush.Color := clBlack;
+    Result.Canvas.FillRect(0, 0, W, H);
+    Result.Canvas.StretchDraw(Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
+  finally
+    Pic.Free;
+  end;
+end;
+
+procedure TMainForm.UpdateCaptureLists;
+var
+  P: TGameProfile;
+  Dir: string;
+  Files, Exts: TStringList;
+  i: Integer;
+  Item: TListItem;
+  Bmp: TBitmap;
+begin
+  P := SelectedProfile;
+  if FThumbs <> nil then
+  begin
+    for i := 0 to FThumbs.Count - 1 do
+      TBitmap(FThumbs[i]).Free;
+    FThumbs.Clear;
+  end;
+  if FThumbFiles <> nil then FThumbFiles.Clear;
+  SoundListView.Items.Clear;
+  VideoListView.Items.Clear;
+  lblScreenshotsInfo.Visible := False;
+  lblSoundsInfo.Visible := False;
+  lblVideosInfo.Visible := False;
+  FCurrentCaptureDir := '';
+  if P = nil then Exit;
+
+  Dir := '';
+  if Trim(P.CaptureDir) <> '' then
+    Dir := P.ResolvePath(P.CaptureDir);
+  FCurrentCaptureDir := Dir;
+
+  // Screenshots (png, jpg, jpeg, gif, bmp)
+  Exts := TStringList.Create;
+  try
+    Exts.Add('png'); Exts.Add('jpg'); Exts.Add('jpeg'); Exts.Add('gif'); Exts.Add('bmp');
+    Files := CollectCaptureFiles(Dir, Exts);
+    try
+      for i := 0 to Files.Count - 1 do
+      begin
+        Bmp := MakeThumbnail(IncludeTrailingPathDelimiter(Dir) + Files[i]);
+        if Bmp <> nil then
+        begin
+          FThumbs.Add(Bmp);
+          FThumbFiles.Add(Files[i]);
+        end;
+      end;
+    finally
+      Files.Free;
+    end;
+  finally
+    Exts.Free;
+  end;
+  lblScreenshotsInfo.Visible := FThumbs.Count = 0;
+  // visina paintboxa po redovima galerije (celija 176x140)
+  if FThumbs.Count = 0 then
+    ScreenshotPaint.Height := 200
+  else
+  begin
+    i := ScreenshotScroll.ClientWidth div 176;
+    if i < 1 then i := 1;
+    ScreenshotPaint.Height := ((FThumbs.Count + i - 1) div i) * 140 + 8;
+  end;
+  // TPaintBox je graphic kontrola: Repaint (sinhrono) jer se Invalidate
+  // poslije punjenja u FormShow izgleda izgubi prije prvog painta
+  ScreenshotPaint.Repaint;
+
+  // Sounds (wav, mp3, ogg, mid, midi)
+  Exts := TStringList.Create;
+  try
+    Exts.Add('wav'); Exts.Add('mp3'); Exts.Add('ogg'); Exts.Add('mid'); Exts.Add('midi');
+    Files := CollectCaptureFiles(Dir, Exts);
+    try
+      for i := 0 to Files.Count - 1 do
+      begin
+        Item := SoundListView.Items.Add;
+        Item.Caption := Files[i];
+      end;
+    finally
+      Files.Free;
+    end;
+  finally
+    Exts.Free;
+  end;
+  lblSoundsInfo.Visible := SoundListView.Items.Count = 0;
+
+  // Videos (avi, mpg, mpeg, wmv)
+  Exts := TStringList.Create;
+  try
+    Exts.Add('avi'); Exts.Add('mpg'); Exts.Add('mpeg'); Exts.Add('wmv');
+    Files := CollectCaptureFiles(Dir, Exts);
+    try
+      for i := 0 to Files.Count - 1 do
+      begin
+        Item := VideoListView.Items.Add;
+        Item.Caption := Files[i];
+      end;
+    finally
+      Files.Free;
+    end;
+  finally
+    Exts.Free;
+  end;
+  lblVideosInfo.Visible := VideoListView.Items.Count = 0;
+end;
+
+{ Galerija: PaintBox crta thumbnails u kolone 176x140
+  (GTK owner-draw ListBox/ListView is not called reliably, zato rucno) }
+procedure TMainForm.ScreenshotBoxPaint(Sender: TObject);
+var
+  i, Cols, Col, Row, X, Y: Integer;
+  Bmp: TBitmap;
+  CapStart: Integer;
+begin
+  ScreenshotPaint.Canvas.Brush.Color := clWindow;
+  ScreenshotPaint.Canvas.Font.Color := clWindowText;
+  ScreenshotPaint.Canvas.FillRect(ScreenshotPaint.ClientRect);
+
+  if (FThumbs = nil) or (FThumbs.Count = 0) then Exit;
+  Cols := ScreenshotPaint.Width div 176;
+  if Cols < 1 then Cols := 1;
+  for i := 0 to FThumbs.Count - 1 do
+  begin
+    Col := i mod Cols;
+    Row := i div Cols;
+    X := 4 + Col * 176;
+    Y := 4 + Row * 140;
+    Bmp := TBitmap(FThumbs[i]);
+    ScreenshotPaint.Canvas.Draw(X + (160 - Bmp.Width) div 2, Y, Bmp);
+    CapStart := X + (160 - ScreenshotPaint.Canvas.TextWidth(FThumbFiles[i])) div 2;
+    if CapStart < X then CapStart := X;
+    ScreenshotPaint.Canvas.TextOut(CapStart, Y + 104, FThumbFiles[i]);
+  end;
+end;
+
+procedure TMainForm.ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  FLastMouseX := X;
+  FLastMouseY := Y;
+end;
+
+procedure TMainForm.ScreenshotDblClick(Sender: TObject);
+var
+  Files: TStringList;
+  Cols, Col, Row, Idx, i: Integer;
+begin
+  if (FThumbs = nil) or (FThumbs.Count = 0) then Exit;
+  Cols := ScreenshotPaint.Width div 176;
+  if Cols < 1 then Cols := 1;
+  Col := (FLastMouseX - 4) div 176;
+  Row := (FLastMouseY - 4) div 140;
+  if (Col < 0) or (Row < 0) then Exit;
+  Idx := Row * Cols + Col;
+  if (Idx < 0) or (Idx >= FThumbs.Count) then Exit;
+  Files := TStringList.Create;
+  try
+    for i := 0 to FThumbFiles.Count - 1 do
+      Files.Add(IncludeTrailingPathDelimiter(FCurrentCaptureDir) + FThumbFiles[i]);
+    TViewImageForm.ShowImage(Self, Files, Idx);
+  finally
+    Files.Free;
+  end;
+end;
+
+procedure TMainForm.GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
+var
+  P: TGameProfile;
+begin
+  if not Selected then Exit;
+  P := SelectedProfile;
+  if P = nil then Exit;
+  StatusBar.Panels[1].Text := P.Name + ' (' + IntToStr(P.Year) + ') - ' + P.GameExe;
+  FUpdatingNotes := True;
+  try
+    NotesMemo.Text := P.Notes;
+  finally
+    FUpdatingNotes := False;
+  end;
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.GamesDblClick(Sender: TObject);
+begin
+  RunClick(Sender);
+end;
+
+procedure TMainForm.NotesExit(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  if FUpdatingNotes then Exit;
+  P := SelectedProfile;
+  if P <> nil then
+  begin
+    P.Notes := NotesMemo.Text;
+    SaveProfileQuiet(P);
+  end;
+end;
+
+procedure TMainForm.ViewMenubarClick(Sender: TObject);
+begin
+  TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
+  if TMenuItem(Sender).Checked then Menu := MainMenu1 else Menu := nil;
+end;
+
+procedure TMainForm.ViewToolbarClick(Sender: TObject);
+begin
+  TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
+  PanelTop.Visible := TMenuItem(Sender).Checked;
+end;
+
+procedure TMainForm.ViewTreeClick(Sender: TObject);
+begin
+  TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
+  PanelLeft.Visible := TMenuItem(Sender).Checked;
+  SplitterLeft.Visible := TMenuItem(Sender).Checked;
+  if PrgSetup <> nil then
+  begin
+    PrgSetup.ShowFilterTree := TMenuItem(Sender).Checked;
+    PrgSetup.Save;
+  end;
+end;
+
+procedure TMainForm.ViewCaptureClick(Sender: TObject);
+begin
+  TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
+  CapturePageControl.Visible := TMenuItem(Sender).Checked;
+  SplitterHor.Visible := TMenuItem(Sender).Checked;
+end;
+
+procedure TMainForm.ViewSearchClick(Sender: TObject);
+begin
+  TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
+  SearchEdit.Visible := TMenuItem(Sender).Checked;
+  lblSearch.Visible := TMenuItem(Sender).Checked;
+  if PrgSetup <> nil then
+  begin
+    PrgSetup.ShowSearchBox := TMenuItem(Sender).Checked;
+    PrgSetup.Save;
+  end;
+end;
+
+procedure TMainForm.ViewReportClick(Sender: TObject);
+begin
+  GamesListView.ViewStyle := vsReport;
+end;
+
+procedure TMainForm.ViewIconsClick(Sender: TObject);
+begin
+  GamesListView.ViewStyle := vsIcon;
+end;
+
+end.

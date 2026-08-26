@@ -1,0 +1,118 @@
+unit ViewImageFormUnit;
+
+{ Viewer slika - po ugledu na originalni ViewImageFormUnit
+  (734x434+, toolbar Previous/Next...). Ovdje minimalno:
+  slika 1:1 u scrollboxu, Previous/Next kroz folder, Close. }
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls;
+
+type
+  TViewImageForm = class(TForm)
+    ScrollBox1: TScrollBox;
+    ImgView: TImage;
+    PanelButtons: TPanel;
+    btnPrevious: TButton;
+    btnNext: TButton;
+    btnClose: TButton;
+    lblInfo: TLabel;
+    procedure btnPreviousClick(Sender: TObject);
+    procedure btnNextClick(Sender: TObject);
+    procedure FormShow(Sender: TObject);
+  private
+    FFiles: TStringList;
+    FIndex: Integer;
+    procedure LoadCurrent;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { AFiles: puna lista putanja u folderu; AIndex: pocetna slika }
+    procedure ShowFileList(AFiles: TStringList; AIndex: Integer);
+    class procedure ShowImage(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
+  end;
+
+var
+  ViewImageForm: TViewImageForm;
+
+implementation
+
+{$R *.lfm}
+
+constructor TViewImageForm.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FFiles := TStringList.Create;
+  FIndex := 0;
+end;
+
+destructor TViewImageForm.Destroy;
+begin
+  FFiles.Free;
+  inherited Destroy;
+end;
+
+procedure TViewImageForm.ShowFileList(AFiles: TStringList; AIndex: Integer);
+begin
+  FFiles.Assign(AFiles);
+  FIndex := AIndex;
+  if (FIndex < 0) or (FIndex >= FFiles.Count) then FIndex := 0;
+end;
+
+procedure TViewImageForm.LoadCurrent;
+begin
+  if (FIndex < 0) or (FIndex >= FFiles.Count) then Exit;
+  try
+    ImgView.Picture.LoadFromFile(FFiles[FIndex]);
+  except
+    lblInfo.Caption := 'Could not load image.';
+    Exit;
+  end;
+  Caption := ExtractFileName(FFiles[FIndex]);
+  lblInfo.Caption := Format('%d / %d - %dx%d', [FIndex + 1, FFiles.Count,
+    ImgView.Picture.Width, ImgView.Picture.Height]);
+  btnPrevious.Enabled := FIndex > 0;
+  btnNext.Enabled := FIndex < FFiles.Count - 1;
+  ScrollBox1.ScrollInView(ImgView);
+end;
+
+procedure TViewImageForm.FormShow(Sender: TObject);
+begin
+  LoadCurrent;
+end;
+
+procedure TViewImageForm.btnPreviousClick(Sender: TObject);
+begin
+  if FIndex > 0 then
+  begin
+    Dec(FIndex);
+    LoadCurrent;
+  end;
+end;
+
+procedure TViewImageForm.btnNextClick(Sender: TObject);
+begin
+  if FIndex < FFiles.Count - 1 then
+  begin
+    Inc(FIndex);
+    LoadCurrent;
+  end;
+end;
+
+class procedure TViewImageForm.ShowImage(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
+var
+  F: TViewImageForm;
+begin
+  F := TViewImageForm.Create(AParent);
+  try
+    F.ShowFileList(AFiles, AIndex);
+    F.ShowModal;
+  finally
+    F.Free;
+  end;
+end;
+
+end.

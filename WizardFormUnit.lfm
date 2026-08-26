@@ -1,0 +1,135 @@
+object WizardForm: TWizardForm
+  Left = 0
+  Top = 0
+  ClientHeight = 360
+  ClientWidth = 560
+  Caption = 'Add game with wizard'
+  Position = poScreenCenter
+  OnCreate = FormCreate
+  LCLVersion = '4.8'
+  object PanelHeader: TPanel
+    Left = 0
+    Top = 0
+    Width = 560
+    Height = 70
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object lblWizardTitle: TLabel
+      Left = 16
+      Top = 10
+      Width = 300
+      Height = 20
+      Caption = 'Add a new game'
+      Font.Height = -14
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object lblStep: TLabel
+      Left = 16
+      Top = 38
+      Width = 300
+      Height = 15
+      Caption = '1. Program file'
+    end
+  end
+  object lblStepDesc: TLabel
+    Left = 16
+    Top = 86
+    Width = 520
+    Height = 50
+    AutoSize = False
+    Caption = 'Choose the main executable file of the game.'
+    WordWrap = True
+  end
+  object lblGameExe: TLabel
+    Left = 16
+    Top = 150
+    Width = 250
+    Height = 15
+    Caption = 'Game executable:'
+  end
+  object edtGameExe: TEdit
+    Left = 16
+    Top = 170
+    Width = 400
+    Height = 24
+    TabOrder = 0
+  end
+  object btnBrowse: TButton
+    Left = 424
+    Top = 170
+    Width = 110
+    Height = 26
+    Caption = 'Browse...'
+    OnClick = btnBrowseClick
+    TabOrder = 1
+  end
+  object lblGameName: TLabel
+    Left = 16
+    Top = 216
+    Width = 250
+    Height = 15
+    Caption = 'Game name:'
+  end
+  object edtGameName: TEdit
+    Left = 16
+    Top = 236
+    Width = 400
+    Height = 24
+    TabOrder = 2
+  end
+  object PanelButtons: TPanel
+    Left = 0
+    Top = 312
+    Width = 560
+    Height = 48
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 3
+    object btnBack: TButton
+      Left = 16
+      Top = 10
+      Width = 90
+      Height = 28
+      Caption = '< Back'
+      OnClick = btnBackClick
+      TabOrder = 0
+    end
+    object btnNext: TButton
+      Left = 254
+      Top = 10
+      Width = 90
+      Height = 28
+      Anchors = [akTop, akRight]
+      Caption = 'Next >'
+      OnClick = btnNextClick
+      TabOrder = 1
+    end
+    object btnFinish: TButton
+      Left = 352
+      Top = 10
+      Width = 90
+      Height = 28
+      Anchors = [akTop, akRight]
+      Caption = 'Finish'
+      Enabled = False
+      OnClick = btnFinishClick
+      TabOrder = 2
+    end
+    object btnCancel: TButton
+      Left = 450
+      Top = 10
+      Width = 90
+      Height = 28
+      Anchors = [akTop, akRight]
+      Caption = 'Cancel'
+      ModalResult = 2
+      TabOrder = 3
+    end
+  end
+  object OpenDialogExe: TOpenDialog
+    Filter = 'Executable files (*.EXE;*.COM;*.BAT)|*.EXE;*.COM;*.BAT|All files (*.*)|*.*'
+    Title = 'Choose file'
+  end
+end

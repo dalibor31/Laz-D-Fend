@@ -1,0 +1,562 @@
+unit GameProfileUnit;
+
+{ Model profila igre + .prof perzistencija kompatibilna sa originalnim
+  D-Fend Reloaded-om.
+  Originalni .prof je INI fajl (vidjeti GameDBUnit.pas, NR_* indeksi i
+  AddStringRec/AddBooleanRec/AddIntegerRec mapiranja):
+    [ExtraInfo] Name, Genre, Developer, Publisher, Year, Favorite,
+                Notes, Language
+    [Extra]     Exe, Setup, GameParameters, SetupParameters, DataDir,
+                autoexec, NrOfMounts, 0..9 (mount linije)
+    [sdl]       fullscreen, windowresolution, fullresolution, output
+    [dosbox]    memsize, captures
+    [cpu]       core, cycles
+    [sblaster]  sbtype
+  Viselinijski stringovi (Notes, autoexec) kodiraju se kao u originalu:
+  karakteri < #32 postaju [ord] (npr. [13][10] za novi red).
+  Nepoznate sekcije/kljucevi iz ucitanog fajla se cuvaju (TMemIniFile)
+  i zapisuju nazad, pa round-trip ne gubi npr. [ScummVM] ili [glide]. }
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, IniFiles;
+
+type
+  TGameProfile = class
+  private
+    FIni: TMemIniFile;
+  public
+    Name: string;
+    Genre: string;
+    Developer: string;
+    Publisher: string;
+    Year: Integer;
+    Favorite: Boolean;
+    Notes: string;
+    GameExe: string;
+    GameParameters: string;
+    SetupExe: string;
+    SetupParameters: string;
+    DataDir: string;
+    CaptureDir: string;
+    Language: string;
+    CustomDOSBoxDir: string; // [dosbox] DOSBoxDirectory ('default' = globalni)
+    // DosBox / zvuk
+    Fullscreen: Boolean;
+    WindowResolution: string;
+    FullscreenResolution: string;
+    Output: string;
+    Core: string;
+    Cycles: string;
+    Memory: string;
+    SBType: string;
+    Autoexec: string;
+    // Perzistencija
+    ProfileFile: string;   // puni put do .prof na disku ('' ako novi)
+    BaseDir: string;       // folder u odnosu na koji se relativne putanje rjesavaju
+    Mounts: TStringList;   // sirove mount linije iz [Extra] 0..9
+    constructor Create;
+    destructor Destroy; override;
+    function Clone: TGameProfile;
+    function LoadFromFile(const AFileName: string): Boolean;
+    function SaveToFile(const AFileName: string): Boolean;
+    function ResolvePath(const APath: string): string;
+    // Pristup sacuvanim .prof vrijednostima (za DosBoxUnit, kao TGame polja u originalu)
+    function IniReadString(const Section, Key, ADefault: string): string;
+    function IniReadInteger(const Section, Key: string; ADefault: Integer): Integer;
+    function IniReadBool(const Section, Key: string; ADefault: Boolean): Boolean;
+  end;
+
+  function CreateDemoProfiles: TList;
+  procedure FreeProfiles(AList: TList);
+  { Ucituje sve *.prof iz foldera (sortirano po imenu fajla), vraca broj }
+  function LoadProfilesFromFolder(const ADir: string; AList: TList): Integer;
+  { ENCODE/DECODE po originalu (CommonTools StringListToString) }
+  function EncodeMultiline(const S: string): string;
+  function DecodeMultiline(const S: string): string;
+
+implementation
+
+function ParentDirOf(const D: string): string;
+var
+  S: string;
+begin
+  S := D;
+  while (Length(S) > 1) and (S[Length(S)] = PathDelim) do
+    SetLength(S, Length(S) - 1);
+  Result := ExtractFilePath(S);
+end;
+
+{ Originalni .prof fajlovi su ANSI (CP1252); LCL/GTK ocekuje UTF-8
+  (inace Pango upozorenja i pokvareni znaci). Ako string nije validan
+  UTF-8, konvertujemo ga CP1252 -> UTF-8. }
+function FixUTF8(const S: string): string;
+var
+  i, b, cp: Integer;
+  Valid: Boolean;
+  Cp1252High: array[$80..$9F] of Integer = (
+    $20AC, $0081, $201A, $0192, $201E, $2026, $2020, $2021,
+    $02C6, $2030, $0160, $2039, $0152, $008D, $017D, $008F,
+    $0090, $2018, $2019, $201C, $201D, $2022, $2013, $2014,
+    $02DC, $2122, $0161, $203A, $0153, $009D, $017E, $0178);
+
+  procedure AppendCP(CP: Integer);
+  begin
+    if CP < $80 then
+      Result := Result + Chr(CP)
+    else if CP < $800 then
+      Result := Result + Chr($C0 or (CP shr 6)) + Chr($80 or (CP and $3F))
+    else
+      Result := Result + Chr($E0 or (CP shr 12)) + Chr($80 or ((CP shr 6) and $3F)) +
+        Chr($80 or (CP and $3F));
+  end;
+
+begin
+  Valid := True;
+  i := 1;
+  while i <= Length(S) do
+  begin
+    b := Ord(S[i]);
+    if b < $80 then
+      Inc(i)
+    else if (b >= $C2) and (b <= $DF) then
+    begin
+      if (i + 1 > Length(S)) or ((Ord(S[i + 1]) and $C0) <> $80) then Valid := False;
+      Inc(i, 2);
+    end
+    else if (b >= $E0) and (b <= $EF) then
+    begin
+      if (i + 2 > Length(S)) or ((Ord(S[i + 1]) and $C0) <> $80) or
+         ((Ord(S[i + 2]) and $C0) <> $80) then Valid := False;
+      Inc(i, 3);
+    end
+    else if (b >= $F0) and (b <= $F4) then
+    begin
+      if i + 3 > Length(S) then Valid := False;
+      Inc(i, 4);
+    end
+    else
+    begin
+      Valid := False;
+      Break;
+    end;
+    if not Valid then Break;
+  end;
+  if Valid then
+  begin
+    Result := S;
+    Exit;
+  end;
+  Result := '';
+  for i := 1 to Length(S) do
+  begin
+    b := Ord(S[i]);
+    if b < $80 then
+      cp := b
+    else if b <= $9F then
+      cp := Cp1252High[b]
+    else
+      cp := b;
+    AppendCP(cp);
+  end;
+end;
+
+function EncodeMultiline(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    if S[i] < #32 then
+      Result := Result + '[' + IntToStr(Ord(S[i])) + ']'
+    else
+      Result := Result + S[i];
+end;
+
+function DecodeMultiline(const S: string): string;
+var
+  T, Rest: string;
+  I, J, Code: Integer;
+begin
+  T := '';
+  Rest := S;
+  while Rest <> '' do
+  begin
+    I := Pos('[', Rest);
+    if I = 0 then
+    begin
+      T := T + Rest;
+      Rest := '';
+      Continue;
+    end;
+    T := T + Copy(Rest, 1, I - 1);
+    Rest := Copy(Rest, I + 1, MaxInt);
+    I := Pos(']', Rest);
+    if I = 0 then
+    begin
+      T := T + '[' + Rest;
+      Rest := '';
+      Continue;
+    end;
+    if (not TryStrToInt(Copy(Rest, 1, I - 1), Code)) or (Code < 0) or (Code > 255) then
+    begin
+      T := T + '[';
+      Continue;
+    end;
+    T := T + Chr(Code);
+    Rest := Copy(Rest, I + 1, MaxInt);
+  end;
+  J := Length(T);
+  while (J > 0) and (T[J] in [#10, #13]) do
+  begin
+    T := Copy(T, 1, J - 1);
+    Dec(J);
+  end;
+  Result := T;
+end;
+
+constructor TGameProfile.Create;
+begin
+  inherited Create;
+  Year := 0;
+  Favorite := False;
+  Fullscreen := True;
+  WindowResolution := '640x480';
+  FullscreenResolution := '640x480';
+  Output := 'surface';
+  Core := 'auto';
+  Cycles := 'auto';
+  Memory := '16';
+  SBType := 'sb16';
+  CustomDOSBoxDir := 'default';
+  Mounts := TStringList.Create;
+  FIni := nil;
+end;
+
+destructor TGameProfile.Destroy;
+begin
+  Mounts.Free;
+  if FIni <> nil then FIni.Free;
+  inherited Destroy;
+end;
+
+function TGameProfile.Clone: TGameProfile;
+begin
+  Result := TGameProfile.Create;
+  Result.Name := Name;
+  Result.Genre := Genre;
+  Result.Developer := Developer;
+  Result.Publisher := Publisher;
+  Result.Year := Year;
+  Result.Favorite := Favorite;
+  Result.Notes := Notes;
+  Result.GameExe := GameExe;
+  Result.GameParameters := GameParameters;
+  Result.SetupExe := SetupExe;
+  Result.SetupParameters := SetupParameters;
+  Result.DataDir := DataDir;
+  Result.CaptureDir := CaptureDir;
+  Result.Language := Language;
+  Result.CustomDOSBoxDir := CustomDOSBoxDir;
+  Result.Fullscreen := Fullscreen;
+  Result.WindowResolution := WindowResolution;
+  Result.FullscreenResolution := FullscreenResolution;
+  Result.Output := Output;
+  Result.Core := Core;
+  Result.Cycles := Cycles;
+  Result.Memory := Memory;
+  Result.SBType := SBType;
+  Result.Autoexec := Autoexec;
+  Result.BaseDir := BaseDir;
+  Result.Mounts.Assign(Mounts);
+  // ProfileFile namjerno ostaje '' - kopija mora dobiti novi fajl
+end;
+
+function TGameProfile.IniReadString(const Section, Key, ADefault: string): string;
+begin
+  if FIni = nil then
+    Result := ADefault
+  else
+    Result := FIni.ReadString(Section, Key, ADefault);
+end;
+
+function TGameProfile.IniReadInteger(const Section, Key: string; ADefault: Integer): Integer;
+begin
+  if FIni = nil then
+    Result := ADefault
+  else
+    Result := FIni.ReadInteger(Section, Key, ADefault);
+end;
+
+function TGameProfile.IniReadBool(const Section, Key: string; ADefault: Boolean): Boolean;
+begin
+  if FIni = nil then
+    Result := ADefault
+  else
+    Result := FIni.ReadBool(Section, Key, ADefault);
+end;
+
+function TGameProfile.ResolvePath(const APath: string): string;
+var
+  S, B: string;
+begin
+  Result := '';
+  if APath = '' then Exit;
+  S := StringReplace(APath, '\', '/', [rfReplaceAll]);
+  if (Length(S) > 1) and (S[2] = ':') then
+  begin
+    // Windows apsolutna putanja (npr. C:\ULTRASND) - na Linuxu nema smisla,
+    // ostavi je takvu kakva jeste
+    Result := S;
+    Exit;
+  end;
+  if S[1] = '/' then
+  begin
+    Result := S;
+    Exit;
+  end;
+  B := StringReplace(BaseDir, '\', '/', [rfReplaceAll]);
+  if (B <> '') and (B[Length(B)] <> '/') then B := B + '/';
+  while Copy(S, 1, 2) = './' do S := Copy(S, 3, MaxInt);
+  Result := B + S;
+end;
+
+function TGameProfile.LoadFromFile(const AFileName: string): Boolean;
+var
+  Ini: TMemIniFile;
+  i, N: Integer;
+begin
+  Result := False;
+  if not FileExists(AFileName) then Exit;
+  if FIni <> nil then FreeAndNil(FIni);
+  Ini := TMemIniFile.Create(AFileName);
+  FIni := Ini;
+  ProfileFile := AFileName;
+  // BaseDir: roditelj Confs foldera (kao kod originala: program folder)
+  BaseDir := ParentDirOf(ExtractFilePath(AFileName));
+
+  Name := Ini.ReadString('ExtraInfo', 'Name', '');
+  Genre := Ini.ReadString('ExtraInfo', 'Genre', '');
+  Developer := Ini.ReadString('ExtraInfo', 'Developer', '');
+  Publisher := Ini.ReadString('ExtraInfo', 'Publisher', '');
+  Year := Ini.ReadInteger('ExtraInfo', 'Year', 0);
+  Favorite := Ini.ReadBool('ExtraInfo', 'Favorite', False);
+  Notes := DecodeMultiline(Ini.ReadString('ExtraInfo', 'Notes', ''));
+  Language := Ini.ReadString('ExtraInfo', 'Language', '');
+
+  GameExe := Ini.ReadString('Extra', 'Exe', '');
+  SetupExe := Ini.ReadString('Extra', 'Setup', '');
+  GameParameters := Ini.ReadString('Extra', 'GameParameters', '');
+  SetupParameters := Ini.ReadString('Extra', 'SetupParameters', '');
+  DataDir := Ini.ReadString('Extra', 'DataDir', '');
+  Autoexec := DecodeMultiline(Ini.ReadString('Extra', 'autoexec', ''));
+
+  Mounts.Clear;
+  N := Ini.ReadInteger('Extra', 'NrOfMounts', 0);
+  for i := 0 to 9 do
+  begin
+    if i < N then
+      Mounts.Add(Ini.ReadString('Extra', IntToStr(i), ''))
+    else
+    begin
+      // i nepoznate mountove iznad NrOfMounts cuvamo ako postoje
+      if Ini.ReadString('Extra', IntToStr(i), '') <> '' then
+        Mounts.Add(Ini.ReadString('Extra', IntToStr(i), ''));
+    end;
+  end;
+
+  Fullscreen := Ini.ReadBool('sdl', 'fullscreen', Fullscreen);
+  WindowResolution := Ini.ReadString('sdl', 'windowresolution', WindowResolution);
+  FullscreenResolution := Ini.ReadString('sdl', 'fullresolution', FullscreenResolution);
+  Output := Ini.ReadString('sdl', 'output', Output);
+
+  CaptureDir := Ini.ReadString('dosbox', 'captures', CaptureDir);
+  CustomDOSBoxDir := Ini.ReadString('dosbox', 'DOSBoxDirectory', 'default');
+  Memory := IntToStr(Ini.ReadInteger('dosbox', 'memsize', StrToIntDef(Memory, 16)));
+
+  Core := Ini.ReadString('cpu', 'core', Core);
+  Cycles := Ini.ReadString('cpu', 'cycles', Cycles);
+  SBType := Ini.ReadString('sblaster', 'sbtype', SBType);
+
+  Name := FixUTF8(Name);
+  Genre := FixUTF8(Genre);
+  Developer := FixUTF8(Developer);
+  Publisher := FixUTF8(Publisher);
+  Notes := FixUTF8(Notes);
+  Language := FixUTF8(Language);
+  GameExe := FixUTF8(GameExe);
+  SetupExe := FixUTF8(SetupExe);
+  DataDir := FixUTF8(DataDir);
+  Autoexec := FixUTF8(Autoexec);
+  CaptureDir := FixUTF8(CaptureDir);
+  for i := 0 to Mounts.Count - 1 do
+    Mounts[i] := FixUTF8(Mounts[i]);
+
+  if Name = '' then
+    Name := ChangeFileExt(ExtractFileName(AFileName), '');
+  Result := True;
+end;
+
+function TGameProfile.SaveToFile(const AFileName: string): Boolean;
+var
+  Ini: TMemIniFile;
+  i: Integer;
+  MountToWrite: TStringList;
+begin
+  Result := False;
+  if FIni = nil then
+    FIni := TMemIniFile.Create(AFileName);
+  Ini := FIni;
+  // FIni je vec vezan za fajl (kod ucitavanja, odnosno kreiranja novog);
+
+  Ini.WriteString('ExtraInfo', 'Name', Name);
+  Ini.WriteString('ExtraInfo', 'Genre', Genre);
+  Ini.WriteString('ExtraInfo', 'Developer', Developer);
+  Ini.WriteString('ExtraInfo', 'Publisher', Publisher);
+  Ini.WriteInteger('ExtraInfo', 'Year', Year);
+  Ini.WriteBool('ExtraInfo', 'Favorite', Favorite);
+  Ini.WriteString('ExtraInfo', 'Notes', EncodeMultiline(Notes));
+  if Language <> '' then
+    Ini.WriteString('ExtraInfo', 'Language', Language);
+
+  Ini.WriteString('Extra', 'Exe', GameExe);
+  Ini.WriteString('Extra', 'Setup', SetupExe);
+  Ini.WriteString('Extra', 'GameParameters', GameParameters);
+  Ini.WriteString('Extra', 'SetupParameters', SetupParameters);
+  Ini.WriteString('Extra', 'DataDir', DataDir);
+  if Ini.ReadString('Extra', 'ProfileMode', '') = '' then
+    Ini.WriteString('Extra', 'ProfileMode', 'DOSBox');
+  Ini.WriteString('Extra', 'autoexec', EncodeMultiline(Autoexec));
+
+  MountToWrite := TStringList.Create;
+  try
+    MountToWrite.Assign(Mounts);
+    if (MountToWrite.Count = 0) and (DataDir <> '') then
+      MountToWrite.Add(DataDir + ';Drive;C;false;');
+    Ini.WriteInteger('Extra', 'NrOfMounts', MountToWrite.Count);
+    for i := 0 to 9 do
+    begin
+      if i < MountToWrite.Count then
+        Ini.WriteString('Extra', IntToStr(i), MountToWrite[i])
+      else
+        Ini.WriteString('Extra', IntToStr(i), '');
+    end;
+  finally
+    MountToWrite.Free;
+  end;
+
+  Ini.WriteBool('sdl', 'fullscreen', Fullscreen);
+  Ini.WriteString('sdl', 'windowresolution', WindowResolution);
+  Ini.WriteString('sdl', 'fullresolution', FullscreenResolution);
+  Ini.WriteString('sdl', 'output', Output);
+
+  if CaptureDir <> '' then
+    Ini.WriteString('dosbox', 'captures', CaptureDir);
+  if (CustomDOSBoxDir <> '') and (CustomDOSBoxDir <> 'default') then
+    Ini.WriteString('dosbox', 'DOSBoxDirectory', CustomDOSBoxDir)
+  else
+    Ini.DeleteKey('dosbox', 'DOSBoxDirectory');
+  Ini.WriteInteger('dosbox', 'memsize', StrToIntDef(Memory, 16));
+
+  Ini.WriteString('cpu', 'core', Core);
+  Ini.WriteString('cpu', 'cycles', Cycles);
+  Ini.WriteString('sblaster', 'sbtype', SBType);
+
+  try
+    Ini.UpdateFile;
+    ProfileFile := AFileName;
+    if BaseDir = '' then
+      BaseDir := ParentDirOf(ExtractFilePath(AFileName));
+    Result := True;
+  except
+    Result := False;
+  end;
+end;
+
+function CompareProfileNames(Item1, Item2: Pointer): Integer;
+begin
+  Result := CompareText(TGameProfile(Item1).Name, TGameProfile(Item2).Name);
+end;
+
+function LoadProfilesFromFolder(const ADir: string; AList: TList): Integer;
+var
+  SearchRec: TSearchRec;
+  Files: TStringList;
+  i: Integer;
+  P: TGameProfile;
+begin
+  Result := 0;
+  Files := TStringList.Create;
+  try
+    if FindFirst(IncludeTrailingPathDelimiter(ADir) + '*.prof', faAnyFile, SearchRec) = 0 then
+    begin
+      repeat
+        Files.Add(SearchRec.Name);
+      until FindNext(SearchRec) <> 0;
+      FindClose(SearchRec);
+    end;
+    Files.Sort;
+    for i := 0 to Files.Count - 1 do
+    begin
+      P := TGameProfile.Create;
+      if P.LoadFromFile(IncludeTrailingPathDelimiter(ADir) + Files[i]) then
+      begin
+        AList.Add(P);
+        Inc(Result);
+      end
+      else
+        P.Free;
+    end;
+  finally
+    Files.Free;
+  end;
+  if AList.Count > 0 then
+    AList.Sort(@CompareProfileNames);
+end;
+
+function MakeProfile(const AName, AGenre, ADeveloper, APublisher: string;
+  AYear: Integer; AGameExe: string; AFavorite: Boolean): TGameProfile;
+begin
+  Result := TGameProfile.Create;
+  Result.Name := AName;
+  Result.Genre := AGenre;
+  Result.Developer := ADeveloper;
+  Result.Publisher := APublisher;
+  Result.Year := AYear;
+  Result.GameExe := AGameExe;
+  Result.Favorite := AFavorite;
+  Result.DataDir := 'C:\Games\' + AName;
+end;
+
+function CreateDemoProfiles: TList;
+begin
+  Result := TList.Create;
+  // Demo podaci za UI fazu - zamijenice ih ucitavanje .prof fajlova
+  Result.Add(MakeProfile('Prince of Persia', 'Action', 'Broderbund', 'Broderbund', 1989, 'PRINCE.EXE', True));
+  Result.Add(MakeProfile('Monkey Island 2', 'Adventure', 'LucasArts', 'LucasArts', 1991, 'MONKEY2.EXE', True));
+  Result.Add(MakeProfile('Dune II', 'Strategy', 'Westwood', 'Virgin Games', 1992, 'DUNE2.EXE', False));
+  Result.Add(MakeProfile('Wolfenstein 3D', 'Shooter', 'id Software', 'Apogee', 1992, 'WOLF3D.EXE', True));
+  Result.Add(MakeProfile('Ultima VII', 'RPG', 'Origin', 'Origin', 1992, 'ULTIMA7.EXE', False));
+  Result.Add(MakeProfile('DOOM', 'Shooter', 'id Software', 'id Software', 1993, 'DOOM.EXE', True));
+  Result.Add(MakeProfile('Warcraft', 'Strategy', 'Blizzard', 'Blizzard', 1994, 'WAR.EXE', False));
+  Result.Add(MakeProfile('Duke Nukem 3D', 'Shooter', '3D Realms', 'GT Interactive', 1996, 'DUKE3D.EXE', False));
+  Result.Add(MakeProfile('Indiana Jones and the Fate of Atlantis', 'Adventure', 'LucasArts', 'LucasArts', 1992, 'ATLANTIS.EXE', False));
+  Result.Add(MakeProfile('Civilization', 'Strategy', 'MicroProse', 'MicroProse', 1991, 'CIV.EXE', False));
+  TGameProfile(Result[0]).Notes := 'Jordan Mechner classic.';
+  TGameProfile(Result[1]).Notes := 'ScummVM profile in original.';
+end;
+
+procedure FreeProfiles(AList: TList);
+var
+  i: Integer;
+begin
+  if AList = nil then Exit;
+  for i := 0 to AList.Count - 1 do
+    TGameProfile(AList[i]).Free;
+  AList.Free;
+end;
+
+end.

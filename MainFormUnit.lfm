@@ -1,0 +1,470 @@
+object MainForm: TMainForm
+  Left = 0
+  Top = 0
+  ClientHeight = 700
+  ClientWidth = 1100
+  Caption = 'D-Fend Reloaded'
+  Menu = MainMenu1
+  Position = poScreenCenter
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  OnShow = FormShow
+  LCLVersion = '4.8'
+  object PanelTop: TPanel
+    Left = 0
+    Top = 0
+    Width = 1100
+    Height = 38
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object btnRun: TButton
+      Left = 8
+      Top = 6
+      Width = 75
+      Height = 26
+      Caption = 'Run'
+      OnClick = RunClick
+      TabOrder = 0
+    end
+    object btnRunSetup: TButton
+      Left = 88
+      Top = 6
+      Width = 85
+      Height = 26
+      Caption = 'Run setup'
+      OnClick = RunSetupClick
+      TabOrder = 1
+    end
+    object btnAdd: TButton
+      Left = 178
+      Top = 6
+      Width = 75
+      Height = 26
+      Caption = 'Add...'
+      OnClick = AddClick
+      TabOrder = 2
+    end
+    object btnEdit: TButton
+      Left = 258
+      Top = 6
+      Width = 75
+      Height = 26
+      Caption = 'Edit...'
+      OnClick = EditClick
+      TabOrder = 3
+    end
+    object btnDelete: TButton
+      Left = 338
+      Top = 6
+      Width = 75
+      Height = 26
+      Caption = 'Delete'
+      OnClick = DeleteClick
+      TabOrder = 4
+    end
+    object btnSetup: TButton
+      Left = 418
+      Top = 6
+      Width = 130
+      Height = 26
+      Caption = 'Program options...'
+      OnClick = SetupClick
+      TabOrder = 5
+    end
+    object btnHelp: TButton
+      Left = 553
+      Top = 6
+      Width = 75
+      Height = 26
+      Caption = 'Help'
+      OnClick = AboutClick
+      TabOrder = 6
+    end
+    object lblSearch: TLabel
+      Left = 828
+      Top = 11
+      Width = 42
+      Height = 15
+      Anchors = [akTop, akRight]
+      Caption = 'Search:'
+    end
+    object SearchEdit: TEdit
+      Left = 876
+      Top = 7
+      Width = 216
+      Height = 24
+      Anchors = [akTop, akRight]
+      OnChange = SearchChange
+      TabOrder = 7
+    end
+  end
+  object PanelLeft: TPanel
+    Left = 0
+    Top = 38
+    Width = 190
+    Height = 638
+    Align = alLeft
+    BevelOuter = bvNone
+    TabOrder = 1
+    object TreeView: TTreeView
+      Left = 0
+      Top = 0
+      Width = 190
+      Height = 638
+      Align = alClient
+      OnChange = TreeChange
+      TabOrder = 0
+    end
+  end
+  object SplitterLeft: TSplitter
+    Left = 190
+    Top = 38
+    Width = 5
+    Height = 638
+    Align = alLeft
+  end
+  object PanelRight: TPanel
+    Left = 195
+    Top = 38
+    Width = 905
+    Height = 638
+    Align = alClient
+    BevelOuter = bvNone
+    TabOrder = 2
+    object GamesListView: TListView
+      Left = 0
+      Top = 0
+      Width = 905
+      Height = 380
+      Align = alTop
+      PopupMenu = PopupMenuGames
+      OnDblClick = GamesDblClick
+      OnSelectItem = GamesSelectItem
+      ReadOnly = True
+      RowSelect = True
+      TabOrder = 0
+      ViewStyle = vsReport
+    end
+    object SplitterHor: TSplitter
+      Left = 0
+      Top = 380
+      Width = 905
+      Height = 5
+      Align = alTop
+    end
+    object CapturePageControl: TPageControl
+      Left = 0
+      Top = 385
+      Width = 905
+      Height = 253
+      Align = alClient
+      TabOrder = 1
+      object TabScreenshots: TTabSheet
+        Caption = 'Screenshots'
+        ClientWidth = 901
+        ClientHeight = 221
+        object ScreenshotScroll: TScrollBox
+          Left = 0
+          Top = 0
+          Width = 901
+          Height = 190
+          Align = alClient
+          TabOrder = 0
+          object ScreenshotPaint: TPaintBox
+            Left = 0
+            Top = 0
+            Width = 901
+            Height = 200
+            Align = alTop
+            OnDblClick = ScreenshotDblClick
+            OnMouseDown = ScreenshotMouseDown
+            OnPaint = ScreenshotBoxPaint
+          end
+        end
+        object lblScreenshotsInfo: TLabel
+          Left = 0
+          Top = 195
+          Width = 901
+          Height = 20
+          Align = alBottom
+          Caption = ' You can save screenshots by pressing Ctrl+F5 in DOSBox.'
+        end
+      end
+      object TabSounds: TTabSheet
+        Caption = 'Sounds'
+        ClientWidth = 901
+        ClientHeight = 221
+        object SoundListView: TListView
+          Left = 0
+          Top = 0
+          Width = 901
+          Height = 221
+          Align = alClient
+          ReadOnly = True
+          RowSelect = True
+          TabOrder = 0
+          ViewStyle = vsReport
+        end
+        object lblSoundsInfo: TLabel
+          Left = 0
+          Top = 201
+          Width = 901
+          Height = 20
+          Align = alBottom
+          Caption = ' You can start/stop sound recording by pressing Ctrl+F6 in DOSBox.'
+          Visible = False
+        end
+      end
+      object TabVideos: TTabSheet
+        Caption = 'Videos'
+        ClientWidth = 901
+        ClientHeight = 221
+        object VideoListView: TListView
+          Left = 0
+          Top = 0
+          Width = 901
+          Height = 221
+          Align = alClient
+          ReadOnly = True
+          RowSelect = True
+          TabOrder = 0
+          ViewStyle = vsReport
+        end
+        object lblVideosInfo: TLabel
+          Left = 0
+          Top = 201
+          Width = 901
+          Height = 20
+          Align = alBottom
+          Caption = ' You can start/stop video recording by pressing Ctrl+Alt+F5 in DOSBox.'
+          Visible = False
+        end
+      end
+      object TabNotes: TTabSheet
+        Caption = 'Notes'
+        ClientWidth = 901
+        ClientHeight = 221
+        object NotesMemo: TMemo
+          Left = 0
+          Top = 0
+          Width = 901
+          Height = 221
+          Align = alClient
+          OnExit = NotesExit
+          TabOrder = 0
+        end
+      end
+      object TabData: TTabSheet
+        Caption = 'Data files'
+        ClientWidth = 901
+        ClientHeight = 221
+        object lblDataInfo: TLabel
+          Left = 8
+          Top = 8
+          Width = 300
+          Height = 15
+          Caption = 'No files in data folder (UI phase).'
+        end
+      end
+    end
+  end
+  object StatusBar: TStatusBar
+    Left = 0
+    Top = 676
+    Width = 1100
+    Height = 24
+    Align = alBottom
+    SimplePanel = False
+    Panels = <
+      item
+        Width = 120
+      end
+      item
+        Width = 600
+      end>
+  end
+  object SelectDirectoryDialog1: TSelectDirectoryDialog
+    Title = 'Import profiles from folder (with .prof files)'
+  end
+  object OpenDialogExe: TOpenDialog
+    Filter = 'Executable files (*.EXE;*.COM;*.BAT)|*.EXE;*.COM;*.BAT|All files (*.*)|*.*'
+    Title = 'Choose file'
+  end
+  object PopupMenuGames: TPopupMenu
+    object PopupRun: TMenuItem
+      Caption = 'Run program'
+      OnClick = RunClick
+    end
+    object PopupRunSetup: TMenuItem
+      Caption = 'Run setup'
+      OnClick = RunSetupClick
+    end
+    object PopupEdit: TMenuItem
+      Caption = 'Edit...'
+      OnClick = EditClick
+    end
+    object PopupDelete: TMenuItem
+      Caption = 'Delete'
+      OnClick = DeleteClick
+    end
+    object PopupFavorite: TMenuItem
+      Caption = 'Mark as favorite'
+      OnClick = FavoriteClick
+    end
+  end
+  object MainMenu1: TMainMenu
+    object MenuFile: TMenuItem
+      Caption = '&File'
+      object MenuFileImport: TMenuItem
+        Caption = '&Import...'
+        OnClick = StubClick
+      end
+      object MenuFileExport: TMenuItem
+        Caption = '&Export...'
+        OnClick = StubClick
+      end
+      object MenuFileCreateConf: TMenuItem
+        Caption = 'Create &conf files...'
+        OnClick = StubClick
+      end
+      object MenuFileImportProfiles: TMenuItem
+        Caption = 'Import profiles from folder...'
+        OnClick = ImportProfilesClick
+      end
+      object MenuFileSetup: TMenuItem
+        Caption = '&Program options...'
+        OnClick = SetupClick
+      end
+      object MenuFileQuit: TMenuItem
+        Caption = '&Quit'
+        OnClick = QuitClick
+      end
+    end
+    object MenuView: TMenuItem
+      Caption = '&View'
+      object MenuViewMenubar: TMenuItem
+        Caption = 'Show menubar'
+        Checked = True
+        OnClick = ViewMenubarClick
+      end
+      object MenuViewToolbar: TMenuItem
+        Caption = 'Show toolbar'
+        Checked = True
+        OnClick = ViewToolbarClick
+      end
+      object MenuViewTree: TMenuItem
+        Caption = 'Show groups tree'
+        Checked = True
+        OnClick = ViewTreeClick
+      end
+      object MenuViewCapture: TMenuItem
+        Caption = 'Show screenshots and sound files'
+        Checked = True
+        OnClick = ViewCaptureClick
+      end
+      object MenuViewSearch: TMenuItem
+        Caption = 'Show searchbox'
+        Checked = True
+        OnClick = ViewSearchClick
+      end
+      object MenuViewReport: TMenuItem
+        Caption = 'Report (no icons)'
+        OnClick = ViewReportClick
+      end
+      object MenuViewIcons: TMenuItem
+        Caption = 'Icons'
+        OnClick = ViewIconsClick
+      end
+    end
+    object MenuRun: TMenuItem
+      Caption = '&Run'
+      object MenuRunGame: TMenuItem
+        Caption = 'Run &program'
+        OnClick = RunClick
+      end
+      object MenuRunSetup: TMenuItem
+        Caption = 'Run &setup'
+        OnClick = RunSetupClick
+      end
+      object SepRun1: TMenuItem
+        Caption = '-'
+      end
+      object MenuRunDosBox: TMenuItem
+        Caption = 'Run &DOSBox'
+        OnClick = StubClick
+      end
+      object MenuRunScummVM: TMenuItem
+        Caption = 'Run &ScummVM'
+        OnClick = StubClick
+      end
+    end
+    object MenuProfile: TMenuItem
+      Caption = '&Profile'
+      object MenuProfileAdd: TMenuItem
+        Caption = '&Add...'
+        OnClick = AddClick
+      end
+      object MenuProfileAddWizard: TMenuItem
+        Caption = 'Add with &wizard...'
+        OnClick = AddWizardClick
+      end
+      object SepProfile1: TMenuItem
+        Caption = '-'
+      end
+      object MenuProfileEdit: TMenuItem
+        Caption = '&Edit...'
+        OnClick = EditClick
+      end
+      object MenuProfileCopy: TMenuItem
+        Caption = '&Copy...'
+        OnClick = CopyClick
+      end
+      object MenuProfileDelete: TMenuItem
+        Caption = '&Delete'
+        OnClick = DeleteClick
+      end
+      object MenuProfileFavorite: TMenuItem
+        Caption = 'Mark as &favorite'
+        OnClick = FavoriteClick
+      end
+      object SepProfile2: TMenuItem
+        Caption = '-'
+      end
+      object MenuProfileShortcut: TMenuItem
+        Caption = 'Create &shortcut...'
+        OnClick = StubClick
+      end
+    end
+    object MenuExtras: TMenuItem
+      Caption = '&Extras'
+      object MenuExtrasSetup: TMenuItem
+        Caption = 'Program &options...'
+        OnClick = SetupClick
+      end
+      object MenuExtrasTemplates: TMenuItem
+        Caption = '&Templates'
+        OnClick = StubClick
+      end
+      object MenuExtrasIcons: TMenuItem
+        Caption = '&Icon manager'
+        OnClick = StubClick
+      end
+      object MenuExtrasScan: TMenuItem
+        Caption = '&Scan games folder'
+        OnClick = StubClick
+      end
+    end
+    object MenuHelp: TMenuItem
+      Caption = '&Help'
+      object MenuHelpContents: TMenuItem
+        Caption = '&Help contents'
+        OnClick = StubClick
+      end
+      object MenuHelpAbout: TMenuItem
+        Caption = '&About D-Fend Reloaded'
+        OnClick = AboutClick
+      end
+    end
+  end
+end

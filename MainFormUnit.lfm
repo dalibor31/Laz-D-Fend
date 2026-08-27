@@ -284,6 +284,12 @@ object MainForm: TMainForm
         Width = 600
       end>
   end
+  object GameIconImageList: TImageList
+    Height = 32
+    Width = 32
+    Left = 400
+    Top = 64
+  end
   object SelectDirectoryDialog1: TSelectDirectoryDialog
     Title = 'Import profiles from folder (with .prof files)'
   end

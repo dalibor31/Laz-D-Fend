@@ -25,6 +25,9 @@ type
     lblDeveloper: TLabel;
     lblPublisher: TLabel;
     lblYear: TLabel;
+    lblIcon: TLabel;
+    edtIcon: TEdit;
+    btnBrowseIcon: TButton;
     edtName: TEdit;
     cbGenre: TComboBox;
     edtDeveloper: TEdit;
@@ -77,9 +80,11 @@ type
     btnOk: TButton;
     btnCancel: TButton;
     OpenDialogExe: TOpenDialog;
+    OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormShow(Sender: TObject);
     procedure btnOkClick(Sender: TObject);
+    procedure BrowseIconClick(Sender: TObject);
     procedure BrowseGameExeClick(Sender: TObject);
     procedure BrowseSetupExeClick(Sender: TObject);
     procedure BrowseDataDirClick(Sender: TObject);
@@ -119,6 +124,7 @@ begin
   edtDeveloper.Text := FProfile.Developer;
   edtPublisher.Text := FProfile.Publisher;
   if FProfile.Year > 0 then edtYear.Text := IntToStr(FProfile.Year) else edtYear.Text := '';
+  edtIcon.Text := FProfile.Icon;
   chkFavorite.Checked := FProfile.Favorite;
   memoNotes.Text := FProfile.Notes;
   edtGameExe.Text := FProfile.GameExe;
@@ -154,6 +160,7 @@ begin
   FProfile.Developer := edtDeveloper.Text;
   FProfile.Publisher := edtPublisher.Text;
   FProfile.Year := StrToIntDef(edtYear.Text, 0);
+  FProfile.Icon := edtIcon.Text;
   FProfile.Favorite := chkFavorite.Checked;
   FProfile.Notes := memoNotes.Text;
   FProfile.GameExe := edtGameExe.Text;
@@ -238,6 +245,12 @@ procedure TProfileEditorForm.btnOkClick(Sender: TObject);
 begin
   SaveToProfile;
   ModalResult := mrOk;
+end;
+
+procedure TProfileEditorForm.BrowseIconClick(Sender: TObject);
+begin
+  OpenDialogIcon.FileName := edtIcon.Text;
+  if OpenDialogIcon.Execute then edtIcon.Text := OpenDialogIcon.FileName;
 end;
 
 procedure TProfileEditorForm.BrowseGameExeClick(Sender: TObject);

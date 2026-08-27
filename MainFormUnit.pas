@@ -71,6 +71,7 @@ type
     SplitterLeft: TSplitter;
     PanelRight: TPanel;
     GamesListView: TListView;
+    GameIconImageList: TImageList;
     SplitterHor: TSplitter;
     CapturePageControl: TPageControl;
     TabScreenshots: TTabSheet;
@@ -136,8 +137,11 @@ type
     FSetupInitialCategory: Integer;
     FCurrentCaptureDir: string;
     FThumbs: TList; // TBitmap thumbnaili, paralelno FThumbFiles
+    FIconCache: TStringList; // puni put ikone -> index u GameIconImageList
     FThumbFiles: TStringList;
     FLastMouseX, FLastMouseY: Integer;
+    function ResolveIconFile(P: TGameProfile): string;
+    function IconIndexForProfile(P: TGameProfile): Integer;
     procedure ApplySettingsVisibility;
     procedure UpdateCaptureLists;
     procedure FillTree;
@@ -166,6 +170,146 @@ uses
 function CompareProfilesByName(Item1, Item2: Pointer): Integer;
 begin
   Result := CompareText(TGameProfile(Item1).Name, TGameProfile(Item2).Name);
+end;
+
+{ MakeAbsIconName iz originala (CommonTools): putanja -> u odnosu na
+  BaseDir; samo ime -> IconLibrary (i podfolderi) }
+function FindIconInLibrary(const Dir, AName: string; ADepth: Integer): string;
+var
+  Rec: TSearchRec;
+  Cand: string;
+begin
+  Result := '';
+  if (Dir = '') or (ADepth < 0) then Exit;
+  Cand := IncludeTrailingPathDelimiter(Dir) + AName;
+  if FileExists(Cand) then
+  begin
+    Result := Cand;
+    Exit;
+  end;
+  if ADepth = 0 then Exit;
+  if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.*', faDirectory, Rec) = 0 then
+  begin
+    repeat
+      if (Rec.Attr and faDirectory <> 0) and (Rec.Name <> '.') and (Rec.Name <> '..') then
+      begin
+        Result := FindIconInLibrary(IncludeTrailingPathDelimiter(Dir) + Rec.Name, AName, ADepth - 1);
+        if Result <> '' then
+        begin
+          FindClose(Rec);
+          Exit;
+        end;
+      end;
+    until FindNext(Rec) <> 0;
+    FindClose(Rec);
+  end;
+end;
+
+function MakeIconBitmap(const AFile: string; W, H: Integer): TBitmap;
+var
+  Pic: TPicture;
+  SW, SH, DW, DH: Integer;
+  Scale: Double;
+begin
+  Result := nil;
+  Pic := TPicture.Create;
+  try
+    try
+      Pic.LoadFromFile(AFile);
+    except
+      Exit;
+    end;
+    SW := Pic.Width;
+    SH := Pic.Height;
+    if (SW <= 0) or (SH <= 0) then Exit;
+    if SW / SH > W / H then
+      Scale := W / SW
+    else
+      Scale := H / SH;
+    DW := Round(SW * Scale);
+    DH := Round(SH * Scale);
+    Result := TBitmap.Create;
+    Result.SetSize(W, H);
+    Result.Canvas.Brush.Color := clBtnFace;
+    Result.Canvas.FillRect(0, 0, W, H);
+    Result.Canvas.StretchDraw(Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
+  finally
+    Pic.Free;
+  end;
+end;
+
+function TMainForm.ResolveIconFile(P: TGameProfile): string;
+var
+  LibDirs: TStringList;
+  i: Integer;
+  Exe: string;
+begin
+  Result := '';
+  LibDirs := TStringList.Create;
+  try
+    if P.BaseDir <> '' then
+      LibDirs.Add(P.BaseDir + 'IconLibrary');
+    LibDirs.Add(FindProgramDir + 'IconLibrary');
+    if Trim(P.Icon) <> '' then
+    begin
+      if (Pos('\', P.Icon) > 0) or (Pos('/', P.Icon) > 0) then
+      begin
+        Result := P.ResolvePath(P.Icon);
+        if FileExists(Result) then Exit;
+        Result := '';
+      end
+      else
+      begin
+        for i := 0 to LibDirs.Count - 1 do
+        begin
+          Result := FindIconInLibrary(LibDirs[i], P.Icon, 2);
+          if Result <> '' then Exit;
+        end;
+      end;
+    end;
+    // podrazumijevana ikona (kao DOSBox.ico template u originalu)
+    for i := 0 to LibDirs.Count - 1 do
+    begin
+      Result := FindIconInLibrary(LibDirs[i], 'dosbox.ico', 2);
+      if Result <> '' then Exit;
+    end;
+    Exe := BundledDOSBoxPath;
+    if Exe <> '' then
+    begin
+      Result := ExtractFilePath(Exe) + 'icons' + PathDelim + 'hicolor' + PathDelim +
+        '32x32' + PathDelim + 'apps' + PathDelim + 'org.dosbox_staging.dosbox_staging.png';
+      if FileExists(Result) then Exit;
+    end;
+    Result := '';
+  finally
+    LibDirs.Free;
+  end;
+end;
+
+function TMainForm.IconIndexForProfile(P: TGameProfile): Integer;
+var
+  AFile, Key: string;
+  Bmp: TBitmap;
+  Idx: Integer;
+begin
+  Result := -1;
+  AFile := ResolveIconFile(P);
+  if AFile = '' then Exit;
+  Key := LowerCase(AFile);
+  Idx := FIconCache.IndexOf(Key);
+  if Idx >= 0 then
+  begin
+    Result := PtrInt(FIconCache.Objects[Idx]);
+    Exit;
+  end;
+  Bmp := MakeIconBitmap(AFile, GameIconImageList.Width, GameIconImageList.Height);
+  if Bmp = nil then Exit;
+  try
+    Result := GameIconImageList.AddMasked(Bmp, clNone);
+  finally
+    Bmp.Free;
+  end;
+  FIconCache.AddObject(Key, TObject(PtrInt(Result)));
 end;
 
 function TMainForm.FindProjectRoot: string;
@@ -258,6 +402,9 @@ var
   Col: TListColumn;
 begin
   FProfiles := TList.Create;
+  FIconCache := TStringList.Create;
+  GamesListView.SmallImages := GameIconImageList;
+  GamesListView.LargeImages := GameIconImageList;
   FUpdatingNotes := False;
   FSetupInitialCategory := 0;
   EnsurePrgSetup;
@@ -296,6 +443,11 @@ procedure TMainForm.FormDestroy(Sender: TObject);
 var
   i: Integer;
 begin
+  if FIconCache <> nil then
+  begin
+    FIconCache.Free;
+    FIconCache := nil;
+  end;
   if FThumbs <> nil then
   begin
     for i := 0 to FThumbs.Count - 1 do
@@ -452,7 +604,7 @@ end;
 
 procedure TMainForm.RefreshList;
 var
-  i: Integer;
+  i, ImgIdx: Integer;
   P: TGameProfile;
   Item: TListItem;
   FilterGenre, Search: string;
@@ -479,6 +631,8 @@ begin
       end;
       Item := GamesListView.Items.Add;
       Item.Caption := P.Name;
+      ImgIdx := IconIndexForProfile(P);
+      if ImgIdx >= 0 then Item.ImageIndex := ImgIdx;
       Item.SubItems.Add(P.Genre);
       Item.SubItems.Add(P.Developer);
       Item.SubItems.Add(P.Publisher);

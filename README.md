@@ -100,6 +100,16 @@ funkcionalne (DOSBox: bundlovani Staging vs. sopstveni exe/folder,
 ima prednost nad globalnim). Ostale kategorije su još placeholderi.
 Snimak: `screenshots/setup-dosbox.png`.
 
+## Ikone igara
+
+Kao i original (`MakeAbsIconName`): `Icon=` iz profila — putanja se
+rješava u odnosu na BaseDir profila, samo ime fajla se traži u
+`IconLibrary/` (i podfolderima); bez ikone koristi se
+`IconLibrary/dosbox.ico` (bundlovan iz originalnog D-Fend-a).
+Ikone (32×32, cache po fajlu) se prikazuju u listi igara i u
+Icons prikazu. Polje Icon se uređuje u editoru profila (Game info).
+Snimak: `screenshots/game-icons.png`.
+
 ## Capture tabovi (Screenshots / Sounds / Videos)
 
 Kao i original (`UpdateScreenshotList` + `AddScreenshotsToList`):

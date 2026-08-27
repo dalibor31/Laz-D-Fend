@@ -30,6 +30,7 @@ type
     FIni: TMemIniFile;
   public
     Name: string;
+    Icon: string; // [ExtraInfo] Icon (putanja ili ime fajla u IconLibrary)
     Genre: string;
     Developer: string;
     Publisher: string;
@@ -247,6 +248,7 @@ function TGameProfile.Clone: TGameProfile;
 begin
   Result := TGameProfile.Create;
   Result.Name := Name;
+  Result.Icon := Icon;
   Result.Genre := Genre;
   Result.Developer := Developer;
   Result.Publisher := Publisher;
@@ -339,6 +341,7 @@ begin
   BaseDir := ParentDirOf(ExtractFilePath(AFileName));
 
   Name := Ini.ReadString('ExtraInfo', 'Name', '');
+  Icon := Ini.ReadString('ExtraInfo', 'Icon', '');
   Genre := Ini.ReadString('ExtraInfo', 'Genre', '');
   Developer := Ini.ReadString('ExtraInfo', 'Developer', '');
   Publisher := Ini.ReadString('ExtraInfo', 'Publisher', '');
@@ -382,6 +385,7 @@ begin
   SBType := Ini.ReadString('sblaster', 'sbtype', SBType);
 
   Name := FixUTF8(Name);
+  Icon := FixUTF8(Icon);
   Genre := FixUTF8(Genre);
   Developer := FixUTF8(Developer);
   Publisher := FixUTF8(Publisher);
@@ -413,6 +417,7 @@ begin
   // FIni je vec vezan za fajl (kod ucitavanja, odnosno kreiranja novog);
 
   Ini.WriteString('ExtraInfo', 'Name', Name);
+  Ini.WriteString('ExtraInfo', 'Icon', Icon);
   Ini.WriteString('ExtraInfo', 'Genre', Genre);
   Ini.WriteString('ExtraInfo', 'Developer', Developer);
   Ini.WriteString('ExtraInfo', 'Publisher', Publisher);

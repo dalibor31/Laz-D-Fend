@@ -8,7 +8,8 @@ uses
   {$ENDIF}
   Interfaces, // this includes the LCL widgetset
   Forms, MainFormUnit, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit,
-  GameProfileUnit, DosBoxUnit, PrgSetupUnit, ViewImageFormUnit;
+  GameProfileUnit, DosBoxUnit, PrgSetupUnit, ViewImageFormUnit,
+  ProfileMountEditorFormUnit;
 
 begin
   RequireDerivedFormResource := True;

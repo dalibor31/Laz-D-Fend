@@ -77,6 +77,13 @@
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
       </Unit>
+      <Unit>
+        <Filename Value="ProfileMountEditorFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="ProfileMountEditorForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
     </Units>
     <Debugging>
       <Exceptions>

@@ -159,7 +159,7 @@ implementation
 
 uses
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  ViewImageFormUnit;
+  ViewImageFormUnit, ProfileMountEditorFormUnit;
 
 {$R *.lfm}
 
@@ -348,6 +348,11 @@ begin
       SetupClick(Self);
     end
     else if Arg = '--test-form=wizard' then AddWizardClick(Self)
+    else if Arg = '--test-form=mount' then
+    begin
+      if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
+        SetStatus('Mount: ' + Arg);
+    end
     else if Arg = '--test-captures' then
     begin
       // async: realizacija TreeView-a poslije FormShow-a radi RefreshList

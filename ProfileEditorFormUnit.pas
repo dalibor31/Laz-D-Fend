@@ -69,6 +69,10 @@ type
     memoAutoexec: TMemo;
     lblMounts: TLabel;
     lbMounts: TListBox;
+    btnMountAdd: TButton;
+    btnMountEdit: TButton;
+    btnMountDelete: TButton;
+    btnMountDeleteAll: TButton;
     PanelButtons: TPanel;
     btnOk: TButton;
     btnCancel: TButton;
@@ -79,8 +83,14 @@ type
     procedure BrowseGameExeClick(Sender: TObject);
     procedure BrowseSetupExeClick(Sender: TObject);
     procedure BrowseDataDirClick(Sender: TObject);
+    procedure MountAddClick(Sender: TObject);
+    procedure MountEditClick(Sender: TObject);
+    procedure MountDeleteClick(Sender: TObject);
+    procedure MountDeleteAllClick(Sender: TObject);
   private
     FProfile: TGameProfile;
+    FDataDirAtLoad: string;
+    function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
     procedure SaveToProfile;
   public
@@ -91,6 +101,9 @@ var
   ProfileEditorForm: TProfileEditorForm;
 
 implementation
+
+uses
+  ProfileMountEditorFormUnit;
 
 {$R *.lfm}
 
@@ -119,6 +132,8 @@ begin
     if Pos(';', FProfile.Mounts[0]) = 0 then
       edtDataDir.Text := FProfile.Mounts[0];
   end;
+  lbMounts.Items.Assign(FProfile.Mounts);
+  FDataDirAtLoad := edtDataDir.Text;
   edtCaptureDir.Text := FProfile.CaptureDir;
   chkFullscreen.Checked := FProfile.Fullscreen;
   cbWindowRes.Text := FProfile.WindowResolution;
@@ -144,10 +159,13 @@ begin
   FProfile.GameExe := edtGameExe.Text;
   FProfile.GameParameters := edtGameParams.Text;
   FProfile.SetupExe := edtSetupExe.Text;
+  FProfile.Mounts.Assign(lbMounts.Items);
   FProfile.DataDir := edtDataDir.Text;
-  if FProfile.Mounts.Count > 0 then
+  if (edtDataDir.Text <> FDataDirAtLoad) and (FProfile.Mounts.Count > 0) then
   begin
-    // azuriraj path prvi mount linije, ostatak tokena ostaje kako je bio
+    // DataDir polje je mijenjano: azuriraj path prve mount linije,
+    // ostatak tokena ostaje kako je bio (mount editovanje ima prednost
+    // kad DataDir nije diran)
     if Pos(';', FProfile.Mounts[0]) > 0 then
       FProfile.Mounts[0] := edtDataDir.Text + Copy(FProfile.Mounts[0], Pos(';', FProfile.Mounts[0]), MaxInt)
     else
@@ -163,6 +181,57 @@ begin
   FProfile.Memory := edtMemory.Text;
   FProfile.SBType := cbSBType.Text;
   FProfile.Autoexec := memoAutoexec.Text;
+end;
+
+function TProfileEditorForm.UsedLettersExcept(AExceptIndex: Integer): string;
+var
+  i, P1, P2: Integer;
+  S: string;
+begin
+  Result := '';
+  for i := 0 to lbMounts.Items.Count - 1 do
+  begin
+    if i = AExceptIndex then Continue;
+    S := lbMounts.Items[i];
+    P1 := Pos(';', S);
+    if P1 = 0 then Continue;
+    S := Copy(S, P1 + 1, MaxInt);
+    P2 := Pos(';', S);
+    if P2 = 0 then Continue;
+    Result := Result + Trim(Copy(S, P2 + 1, Pos(';', Copy(S, P2 + 1, MaxInt)) - 1));
+  end;
+end;
+
+procedure TProfileEditorForm.MountAddClick(Sender: TObject);
+var
+  NewMount: string;
+begin
+  if TProfileMountEditorForm.EditMount(Self, '', UsedLettersExcept(-1), NewMount) then
+    lbMounts.Items.Add(NewMount);
+end;
+
+procedure TProfileEditorForm.MountEditClick(Sender: TObject);
+var
+  Edited: string;
+begin
+  if lbMounts.ItemIndex < 0 then Exit;
+  if TProfileMountEditorForm.EditMount(Self, lbMounts.Items[lbMounts.ItemIndex],
+    UsedLettersExcept(lbMounts.ItemIndex), Edited) then
+    lbMounts.Items[lbMounts.ItemIndex] := Edited;
+end;
+
+procedure TProfileEditorForm.MountDeleteClick(Sender: TObject);
+begin
+  if lbMounts.ItemIndex >= 0 then
+    lbMounts.Items.Delete(lbMounts.ItemIndex);
+end;
+
+procedure TProfileEditorForm.MountDeleteAllClick(Sender: TObject);
+begin
+  if lbMounts.Items.Count = 0 then Exit;
+  if MessageDlg('Delete all mounts?', 'Do you really want to delete all drive records ?',
+    mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+    lbMounts.Items.Clear;
 end;
 
 procedure TProfileEditorForm.btnOkClick(Sender: TObject);

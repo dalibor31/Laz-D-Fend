@@ -57,6 +57,11 @@ toolbar-a, stabla, search-a, donjeg panela; Report/Icons prikaz liste).
 - Add/Edit/Copy/Favorite/Notes se snimaju u `.prof` (novi profili u
   `Confs/` pored programa, odnosno u folder odakle je biblioteka učitana).
   Delete za sada samo uklanja iz liste — fajl na disku se čuva.
+- **Mount editor** (tab Mounting/Autoexec u editoru profila): Add/Edit/Delete/
+  Delete all nad mount linijama; dialog po tipu (Harddisk, Floppy drive,
+  CDROM drive, Floppy/CD/HD image) sa slovom pogona (upozorenje za zauzeto
+  slovo), I/O control i labelom za CD-ROM, freesize za harddisk i geometrijom
+  za HD image — isti format koji generiše DOSBox conf.
 - ANSI (CP1252) znakovi iz starih profila se konvertuju u UTF-8 za prikaz.
 
 Pokretanje igre iz biblioteke je provjereno end-to-end (Prince of Persia,

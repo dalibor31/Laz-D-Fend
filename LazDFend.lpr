@@ -9,7 +9,7 @@ uses
   Interfaces, // this includes the LCL widgetset
   Forms, MainFormUnit, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit,
   GameProfileUnit, DosBoxUnit, PrgSetupUnit, ViewImageFormUnit,
-  ProfileMountEditorFormUnit;
+  ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 begin
   RequireDerivedFormResource := True;

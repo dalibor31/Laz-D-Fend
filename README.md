@@ -110,6 +110,18 @@ Ikone (32×32, cache po fajlu) se prikazuju u listi igara i u
 Icons prikazu. Polje Icon se uređuje u editoru profila (Game info).
 Snimak: `screenshots/game-icons.png`.
 
+## Scan games folder (Extras)
+
+Skenira podfoldere izabranog foldera (default: `DefGameLoc`),
+preskače foldere koji već imaju profil i za ostale bira glavni
+program po heuristici originala (`RUNME.BAT`/`RUN.BAT`=20,
+`GAME.*`=10, ostali `.BAT`=1, `SETUP.*`=-10, DOS4GW/README se
+preskaču). Rezultati se mogu pregledati (ime profila i program
+fajl se biraju iz liste kandidata), a označeni se dodaju kao
+`.prof` profili sa mountom C:, capture folderom i ikonom iz foldera.
+AutoSetup template match (MD5) još nije uključen.
+Snimak: `screenshots/scan-folder.png`.
+
 ## Capture tabovi (Screenshots / Sounds / Videos)
 
 Kao i original (`UpdateScreenshotList` + `AddScreenshotsToList`):

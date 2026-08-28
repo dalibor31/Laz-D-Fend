@@ -104,6 +104,7 @@ type
     procedure ImportProfilesClick(Sender: TObject);
     procedure StubClick(Sender: TObject);
     procedure SetupClick(Sender: TObject);
+    procedure ScanClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
     procedure AddWizardClick(Sender: TObject);
@@ -164,7 +165,7 @@ implementation
 
 uses
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  ViewImageFormUnit, ProfileMountEditorFormUnit;
+  ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
 
@@ -189,7 +190,7 @@ begin
     Exit;
   end;
   if ADepth = 0 then Exit;
-  if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.*', faDirectory, Rec) = 0 then
+  if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*', faDirectory, Rec) = 0 then
   begin
     repeat
       if (Rec.Attr and faDirectory <> 0) and (Rec.Name <> '.') and (Rec.Name <> '..') then
@@ -512,6 +513,7 @@ begin
         WF.Free;
       end;
     end
+    else if Arg = '--test-form=scan' then ScanClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -700,6 +702,21 @@ begin
     end;
   finally
     F.Free;
+  end;
+end;
+
+procedure TMainForm.ScanClick(Sender: TObject);
+var
+  Added: Integer;
+  BaseDir: string;
+begin
+  BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  Added := TScanGamesFolderForm.ShowScan(Self, FProfiles, FProfilesDir, BaseDir);
+  if Added > 0 then
+  begin
+    FillTree;
+    RefreshList;
+    SetStatus(Format('%d game(s) added from folder scan', [Added]));
   end;
 end;
 

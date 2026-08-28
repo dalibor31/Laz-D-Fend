@@ -84,6 +84,13 @@
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
       </Unit>
+      <Unit>
+        <Filename Value="ScanGamesFolderFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="ScanGamesFolderForm"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
     </Units>
     <Debugging>
       <Exceptions>

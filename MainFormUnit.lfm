@@ -458,7 +458,7 @@ object MainForm: TMainForm
       end
       object MenuExtrasScan: TMenuItem
         Caption = '&Scan games folder'
-        OnClick = StubClick
+        OnClick = ScanClick
       end
     end
     object MenuHelp: TMenuItem

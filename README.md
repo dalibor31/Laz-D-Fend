@@ -10,13 +10,44 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 
 ## Build i pokretanje
 
+Build mode-ovi: `Default` = Linux (`bin/Linux/LazDFend`), `Win64`
+(`bin/Win64/LazDFend.exe`) — oba su release (optimizacija 2, bez
+debug info, strip; ~3 MB umjesto ~28 MB debug builda).
+
 ```
-lazbuild LazDFend.lpi
-./lib/x86_64-linux/LazDFend        # Linux
-# na Windowsu: lib\x86_64-win64\LazDFend.exe
+lazbuild LazDFend.lpi                       # Linux -> bin/Linux/LazDFend
+./bin/Linux/LazDFend
 ```
 
 Ili otvoriti `LazDFend.lpi` u Lazarus IDE-u (testirano: Lazarus 4.8, FPC 3.2.2).
+
+### Windows build (cross iz Linuxa)
+
+Potrebni: `gcc-mingw-w64-x86-64` i FPC win64 units
+(`fp-units-win-rtl`, `fp-units-win-base/fcl/db/math/misc/gfx/net` —
+pažnja: na Debianu se `fp-units-win-rtl` sukobljava sa meta
+paketom `fpc` koji vuče upstream `fpc-laz`; taj sukob se ovdje
+riješio uklanjanjem Debian `fp-*` paketa i vraćanjem službenih
+4.8 `.deb` paketa sa SourceForge-a).
+
+LCL win64 units ne mogu da se pišu u sistemski `/usr/share/lazarus`
+(root), pa se ovdje koristi lokalna kopija Lazarus stabla:
+
+```
+cp -a /usr/share/lazarus/4.8.0/. /tmp/opencode/lazwin/lazarus/
+lazbuild --lazarusdir=/tmp/opencode/lazwin/lazarus \
+  --pcp=/tmp/opencode/lazwin/config --scp=/tmp/opencode/lazwin/empty-scp \
+  --bm=Win64 LazDFend.lpi    # -> bin/Win64/LazDFend.exe
+```
+
+Na Windows računaru je dovoljno otvoriti projekat u Lazarusu,
+izabrati Win64 build mode i Build.
+
+Portable pakovanje: `bin/Win64/Laz-D-Fend-Win64-Portable.zip`
+sadrži `LazDFend.exe` + Windows DOSBox Staging u `DOSBoxStaging/`
+(isti folder uz exe, traži se automatski). Provjereno pod Wine-om
+(aplikacija se otvara i pokreće bundlovani Staging sa generisanim
+conf-om; snimak `screenshots/windows-wine.png`).
 
 Za pregled/globalno testiranje pojedinačnih formi korisno je:
 

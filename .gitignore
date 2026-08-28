@@ -7,6 +7,7 @@
 
 # Lazarus/FPC build artefakti
 lib/
+bin/
 backup/
 *.o
 *.ppu

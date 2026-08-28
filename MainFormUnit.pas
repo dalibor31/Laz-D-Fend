@@ -153,6 +153,7 @@ type
     procedure LoadInitialProfiles;
     function SaveProfileAsNew(P: TGameProfile): Boolean;
     procedure SaveProfileQuiet(P: TGameProfile);
+    function StoredPath(const AAbsPath: string): string;
   public
   end;
 
@@ -485,6 +486,7 @@ procedure TMainForm.FormShow(Sender: TObject);
 var
   i, j: Integer;
   Arg: string;
+  WF: TWizardForm;
 begin
   // Testni/preview rezim: LazDFend --test-form=editor|setup|wizard
   if FTestShown then Exit;
@@ -500,6 +502,16 @@ begin
       SetupClick(Self);
     end
     else if Arg = '--test-form=wizard' then AddWizardClick(Self)
+    else if Arg = '--test-form=wizard-prince' then
+    begin
+      WF := TWizardForm.Create(Self);
+      try
+        WF.SetGameExe('/home/dasko/DOS/VirtualHD/prince/PRINCE.EXE');
+        WF.ShowModal;
+      finally
+        WF.Free;
+      end;
+    end
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -732,23 +744,85 @@ begin
   end;
 end;
 
+function TMainForm.StoredPath(const AAbsPath: string): string;
+var
+  Base, S: string;
+begin
+  Result := AAbsPath;
+  if AAbsPath = '' then Exit;
+  Base := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  if Base = '' then Exit;
+  S := AAbsPath;
+  S := StringReplace(S, '/', PathDelim, [rfReplaceAll]);
+  Base := StringReplace(Base, '/', PathDelim, [rfReplaceAll]);
+  if Copy(S, 1, Length(Base)) = Base then
+    Result := '.' + PathDelim + Copy(S, Length(Base) + 1, MaxInt);
+end;
+
 procedure TMainForm.AddWizardClick(Sender: TObject);
 var
   F: TWizardForm;
+  EF: TProfileEditorForm;
   P: TGameProfile;
+  SetupAbs, FolderStored: string;
+  i: Integer;
 begin
   F := TWizardForm.Create(Self);
   try
     if F.ShowModal = mrOk then
     begin
       P := TGameProfile.Create;
-      P.GameExe := F.GameExeFile;
-      if F.GameName <> '' then P.Name := F.GameName
-      else P.Name := ChangeFileExt(ExtractFileName(F.GameExeFile), '');
-      P.DataDir := ExtractFilePath(F.GameExeFile);
-      FProfiles.Add(P);
-      FillTree;
-      RefreshList;
+      P.GameExe := StoredPath(F.GameExeFile);
+      if F.GameName <> '' then
+        P.Name := F.GameName
+      else
+        P.Name := ChangeFileExt(ExtractFileName(F.GameExeFile), '');
+      P.Genre := F.GameGenre;
+      P.Developer := F.GameDeveloper;
+      P.Publisher := F.GamePublisher;
+      P.Year := F.GameYear;
+      P.Favorite := F.GameFavorite;
+      P.Notes := F.GameNotes;
+      SetupAbs := F.SetupExeFile;
+      if SetupAbs <> '' then
+      begin
+        if ExtractFilePath(SetupAbs) = ExtractFilePath(F.GameExeFile) then
+          P.SetupExe := ExtractFileName(SetupAbs)
+        else
+          P.SetupExe := StoredPath(SetupAbs);
+      end;
+      FolderStored := StoredPath(ExtractFilePath(F.GameExeFile));
+      P.DataDir := FolderStored;
+      P.Mounts.Add(FolderStored + ';Drive;C;false');
+      if F.OpenEditorAfter then
+      begin
+        EF := TProfileEditorForm.Create(Self);
+        try
+          EF.Profile := P;
+          EF.Caption := 'Edit profile: ' + P.Name;
+          EF.ShowModal;
+        finally
+          EF.Free;
+        end;
+      end;
+      if SaveProfileAsNew(P) then
+      begin
+        FProfiles.Add(P);
+        FillTree;
+        RefreshList;
+        for i := 0 to GamesListView.Items.Count - 1 do
+          if TGameProfile(GamesListView.Items[i].Data) = P then
+          begin
+            GamesListView.Selected := GamesListView.Items[i];
+            Break;
+          end;
+        SetStatus('Profile created: ' + P.ProfileFile);
+      end
+      else
+      begin
+        ShowMessage('Could not save profile file in ' + FProfilesDir);
+        P.Free;
+      end;
     end;
   finally
     F.Free;

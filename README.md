@@ -35,7 +35,7 @@ Snimci ekrana su u folderu `screenshots/`.
 | `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, stablo grupa lijevo, lista igara desno, dole tabovi Screenshots/Sounds/Videos/Notes/Data files, status bar |
 | `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabovi Game info / Program / DOSBox / Sound / Mounting-Autoexec, polja se čuvaju u profil |
 | `SetupFormUnit` | `SetupForm` | Lista kategorija lijevo, naslov/opis kategorije desno (placeholderi za podešavanja) |
-| `WizardFormUnit` | `WizardForm` | Koraci Back/Next/Finish, biranje exe fajla |
+| `WizardFormUnit` | `WizardForm` | 3 koraka: program/setup fajl (auto-detekcija setupa) → podaci o igri → pregled; profil se snima kao `.prof` sa mountom C: foldera igre, relativne putanje kao u originalu |
 | `GameProfileUnit` | `GameDBUnit` (model) | Minimalan model profila + demo podaci za UI |
 
 Radi: pretraga po imenu, filter po stablu (All/Favorites/žanr), Add/Edit/Delete/Copy

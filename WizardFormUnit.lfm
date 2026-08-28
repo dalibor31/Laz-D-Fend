@@ -1,7 +1,7 @@
 object WizardForm: TWizardForm
   Left = 0
   Top = 0
-  ClientHeight = 360
+  ClientHeight = 520
   ClientWidth = 560
   Caption = 'Add game with wizard'
   Position = poScreenCenter
@@ -65,28 +65,162 @@ object WizardForm: TWizardForm
     OnClick = btnBrowseClick
     TabOrder = 1
   end
-  object lblGameName: TLabel
+  object lblSetupExe: TLabel
     Left = 16
-    Top = 216
+    Top = 214
     Width = 250
     Height = 15
-    Caption = 'Game name:'
+    Caption = 'Setup executable (optional):'
   end
-  object edtGameName: TEdit
+  object edtSetupExe: TEdit
     Left = 16
-    Top = 236
+    Top = 234
     Width = 400
     Height = 24
     TabOrder = 2
   end
+  object btnBrowseSetup: TButton
+    Left = 424
+    Top = 234
+    Width = 110
+    Height = 26
+    Caption = 'Browse...'
+    OnClick = btnBrowseSetupClick
+    TabOrder = 3
+  end
+  object lblFolderInfo: TLabel
+    Left = 16
+    Top = 274
+    Width = 520
+    Height = 50
+    AutoSize = False
+    Caption = 'No file chosen yet.'
+    WordWrap = True
+  end
+  object lblGameName: TLabel
+    Left = 16
+    Top = 150
+    Width = 150
+    Height = 15
+    Caption = 'Name:'
+  end
+  object edtGameName: TEdit
+    Left = 175
+    Top = 146
+    Width = 400
+    Height = 24
+    TabOrder = 4
+  end
+  object lblGenre: TLabel
+    Left = 16
+    Top = 186
+    Width = 150
+    Height = 15
+    Caption = 'Genre:'
+  end
+  object cbGenre: TComboBox
+    Left = 175
+    Top = 182
+    Width = 250
+    Height = 24
+    TabOrder = 5
+    Items.Strings = (
+      'Action'
+      'Adventure'
+      'RPG'
+      'Shooter'
+      'Simulation'
+      'Strategy'
+    )
+  end
+  object lblDeveloper: TLabel
+    Left = 16
+    Top = 222
+    Width = 150
+    Height = 15
+    Caption = 'Developer:'
+  end
+  object edtDeveloper: TEdit
+    Left = 175
+    Top = 218
+    Width = 400
+    Height = 24
+    TabOrder = 6
+  end
+  object lblPublisher: TLabel
+    Left = 16
+    Top = 258
+    Width = 150
+    Height = 15
+    Caption = 'Publisher:'
+  end
+  object edtPublisher: TEdit
+    Left = 175
+    Top = 254
+    Width = 400
+    Height = 24
+    TabOrder = 7
+  end
+  object lblYear: TLabel
+    Left = 16
+    Top = 294
+    Width = 150
+    Height = 15
+    Caption = 'Year:'
+  end
+  object edtYear: TEdit
+    Left = 175
+    Top = 290
+    Width = 100
+    Height = 24
+    TabOrder = 8
+  end
+  object chkFavorite: TCheckBox
+    Left = 175
+    Top = 324
+    Width = 300
+    Height = 20
+    Caption = 'Mark as favorite'
+    TabOrder = 9
+  end
+  object lblNotes: TLabel
+    Left = 16
+    Top = 356
+    Width = 150
+    Height = 15
+    Caption = 'Notes:'
+  end
+  object memoNotes: TMemo
+    Left = 175
+    Top = 352
+    Width = 400
+    Height = 90
+    TabOrder = 10
+  end
+  object memoSummary: TMemo
+    Left = 16
+    Top = 146
+    Width = 520
+    Height = 270
+    ReadOnly = True
+    TabOrder = 11
+  end
+  object chkOpenEditor: TCheckBox
+    Left = 16
+    Top = 428
+    Width = 400
+    Height = 20
+    Caption = 'Open profile editor after finishing the wizard'
+    TabOrder = 12
+  end
   object PanelButtons: TPanel
     Left = 0
-    Top = 312
+    Top = 472
     Width = 560
     Height = 48
     Align = alBottom
     BevelOuter = bvNone
-    TabOrder = 3
+    TabOrder = 13
     object btnBack: TButton
       Left = 16
       Top = 10

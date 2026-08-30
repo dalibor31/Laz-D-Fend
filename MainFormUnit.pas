@@ -122,6 +122,7 @@ type
     procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
+    procedure TestRunAsync(Data: PtrInt);
     procedure NotesExit(Sender: TObject);
     procedure ViewMenubarClick(Sender: TObject);
     procedure ViewToolbarClick(Sender: TObject);
@@ -140,6 +141,8 @@ type
     FProfilesDir: string;
     FSetupInitialCategory: Integer;
     FSetupInitialPage: string;
+    FTestRunName: string;
+    FTestRunSetup: Boolean;
     FCurrentCaptureDir: string;
     FThumbs: TList; // TBitmap thumbnaili, paralelno FThumbFiles
     FIconCache: TStringList; // puni put ikone -> index u GameIconImageList
@@ -560,6 +563,31 @@ begin
     SetStatus('test-captures: no profile selected');
 end;
 
+procedure TMainForm.TestRunAsync(Data: PtrInt);
+var
+  j: Integer;
+  Found: Boolean;
+begin
+  Found := False;
+  for j := 0 to GamesListView.Items.Count - 1 do
+    if SameText(GamesListView.Items[j].Caption, FTestRunName) then
+    begin
+      GamesListView.Selected := GamesListView.Items[j];
+      GamesListView.Items[j].Focused := True;
+      Found := True;
+      Break;
+    end;
+  if not Found then
+  begin
+    SetStatus('test-run: profile not found: ' + FTestRunName);
+    Exit;
+  end;
+  if FTestRunSetup then
+    RunSetupClick(Self)
+  else
+    RunClick(Self);
+end;
+
 procedure TMainForm.FormShow(Sender: TObject);
 var
   i, j: Integer;
@@ -606,6 +634,18 @@ begin
       // async: realizacija TreeView-a poslije FormShow-a radi RefreshList
       // i obrisala bi selekciju; selektuj tek kad se to slegne
       Application.QueueAsyncCall(@TestCapturesAsync, 0);
+    end
+    else if Copy(Arg, 1, Length('--test-form=run:')) = '--test-form=run:' then
+    begin
+      FTestRunName := Copy(Arg, Length('--test-form=run:') + 1, MaxInt);
+      FTestRunSetup := False;
+      Application.QueueAsyncCall(@TestRunAsync, 0);
+    end
+    else if Copy(Arg, 1, Length('--test-form=runsetup:')) = '--test-form=runsetup:' then
+    begin
+      FTestRunName := Copy(Arg, Length('--test-form=runsetup:') + 1, MaxInt);
+      FTestRunSetup := True;
+      Application.QueueAsyncCall(@TestRunAsync, 0);
     end;
   end;
 end;
@@ -1062,7 +1102,13 @@ var
   Err: string;
 begin
   P := SelectedProfile;
-  if P = nil then Exit;
+  if P = nil then
+  begin
+    SetStatus('No game selected');
+    ShowMessage('No game selected.' + LineEnding +
+      'Select a profile in the games list first.');
+    Exit;
+  end;
   if P.GameExe = '' then
   begin
     SetStatus('No game executable set for profile: ' + P.Name);
@@ -1071,7 +1117,8 @@ begin
     Exit;
   end;
   if LaunchProfile(P, Err) then
-    SetStatus('Running with DOSBox Staging: ' + P.Name)
+    SetStatus('Started with DOSBox Staging: ' + P.Name +
+      ' (if nothing appears, see DOSBox output / errorlevel)')
   else
   begin
     SetStatus(Err);
@@ -1082,10 +1129,30 @@ end;
 procedure TMainForm.RunSetupClick(Sender: TObject);
 var
   P: TGameProfile;
+  Err: string;
 begin
   P := SelectedProfile;
-  if P = nil then Exit;
-  SetStatus('Run setup (not yet implemented): ' + P.Name);
+  if P = nil then
+  begin
+    SetStatus('No game selected');
+    ShowMessage('No game selected.' + LineEnding +
+      'Select a profile in the games list first.');
+    Exit;
+  end;
+  if P.SetupExe = '' then
+  begin
+    SetStatus('No setup executable set for profile: ' + P.Name);
+    ShowMessage('This profile has no setup executable.' + LineEnding +
+      'Open the profile editor (Edit...) and set the setup file.');
+    Exit;
+  end;
+  if LaunchSetupProfile(P, Err) then
+    SetStatus('Setup started with DOSBox Staging: ' + P.Name)
+  else
+  begin
+    SetStatus(Err);
+    ShowMessage(Err);
+  end;
 end;
 
 procedure TMainForm.SearchChange(Sender: TObject);

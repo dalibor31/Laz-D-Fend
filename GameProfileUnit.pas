@@ -301,6 +301,89 @@ begin
     Result := FIni.ReadBool(Section, Key, ADefault);
 end;
 
+{ Na case-sensitive fajl sistemima (Linux) originalni Windows profili mogu
+  pogresno pisati velika/mala slova. Ako tacno ime ne postoji, pokusaj da
+  pronadjes stvarni zapis u roditeljskom folderu bez obzira na slova.
+  Ako nista ne pronadjes, vrati putanju nepromijenjenu. }
+function CaseInsensitivePath(const FullPath: string): string;
+var
+  Work, Root, Part, Found, Cur, Trail, ScanDir: string;
+  p: Integer;
+  IsAbs, Matched: Boolean;
+  SR: TSearchRec;
+begin
+  Result := FullPath;
+  if FullPath = '' then Exit;
+  if FileExists(FullPath) or DirectoryExists(FullPath) then Exit;
+  // Windows drajv C:/... ne moze da se mapira na host fajl sistem na Linuxu
+  if (Length(FullPath) > 2) and (FullPath[2] = ':') then Exit;
+  Trail := '';
+  Work := FullPath;
+  while (Work <> '') and (Work[Length(Work)] = '/') do
+  begin
+    Trail := Trail + '/';
+    Work := Copy(Work, 1, Length(Work) - 1);
+  end;
+  if Work = '' then Exit;
+  IsAbs := Work[1] = '/';
+  if IsAbs then
+  begin
+    Root := '/';
+    Work := Copy(Work, 2, MaxInt);
+  end
+  else
+    Root := '';
+  Cur := Root;
+  while Work <> '' do
+  begin
+    p := Pos('/', Work);
+    if p = 0 then
+    begin
+      Part := Work;
+      Work := '';
+    end
+    else
+    begin
+      Part := Copy(Work, 1, p - 1);
+      Work := Copy(Work, p + 1, MaxInt);
+    end;
+    if Part = '' then Continue;
+    if Part = '.' then Continue;
+    if Part = '..' then
+    begin
+      Cur := ExtractFilePath(ExcludeTrailingPathDelimiter(Cur));
+      Continue;
+    end;
+    // roditeljski folder mora postojati da bi smo skenirali zapise
+    if Cur = '' then ScanDir := '.' else ScanDir := Cur;
+    if not DirectoryExists(ScanDir) then Exit;
+    Matched := False;
+    Found := Part;
+    if FindFirst(IncludeTrailingPathDelimiter(ScanDir) + '*', faAnyFile, SR) = 0 then
+    try
+      repeat
+        if (SR.Name <> '.') and (SR.Name <> '..') and SameText(SR.Name, Part) then
+        begin
+          Found := SR.Name;
+          Matched := True;
+          Break;
+        end;
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+    if not Matched then Exit; // komponenta ne postoji -> vrati original
+    if Cur = '' then
+      Cur := Found
+    else if Cur = '/' then
+      Cur := '/' + Found
+    else
+      Cur := IncludeTrailingPathDelimiter(Cur) + Found;
+  end;
+  if Cur = '' then Exit;
+  Result := Cur + Trail;
+end;
+
 function TGameProfile.ResolvePath(const APath: string): string;
 var
   S, B: string;
@@ -311,19 +394,19 @@ begin
   if (Length(S) > 1) and (S[2] = ':') then
   begin
     // Windows apsolutna putanja (npr. C:\ULTRASND) - na Linuxu nema smisla,
-    // ostavi je takvu kakva jeste
-    Result := S;
+    // ostavi je takvu kakva jeste (ali ipak probaj case-insensitive pogodak)
+    Result := CaseInsensitivePath(S);
     Exit;
   end;
   if S[1] = '/' then
   begin
-    Result := S;
+    Result := CaseInsensitivePath(S);
     Exit;
   end;
   B := StringReplace(BaseDir, '\', '/', [rfReplaceAll]);
   if (B <> '') and (B[Length(B)] <> '/') then B := B + '/';
   while Copy(S, 1, 2) = './' do S := Copy(S, 3, MaxInt);
-  Result := B + S;
+  Result := CaseInsensitivePath(B + S);
 end;
 
 function TGameProfile.LoadFromFile(const AFileName: string): Boolean;

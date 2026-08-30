@@ -33,7 +33,12 @@ const
 function BundledDOSBoxPath: string;
 function FindDOSBox: string;
 function WriteProfileConf(AProfile: TGameProfile; const AConfPath: string): Boolean;
+{ Kao WriteProfileConf, ali sa eksplicitnim exe/parametrima (npr. setup). }
+function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
+  const AExe, AParams: string; AAddExit: Boolean): Boolean;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
+{ Pokrece setup exe profila (original: Run setup). }
+function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
 
 implementation
 
@@ -331,11 +336,471 @@ begin
     St.Add('mixer ' + Channel + ' ' + IntToStr(L) + ':' + IntToStr(R) + ' /NOSHOW');
 end;
 
+{ Original D-Fend: Exe moze imati prefiks za emulator ("DOSBox:", "ScummVM:",
+  "Windows:", "QBasic:", "FreeDOS:"). Za DOSBox uklonimo barem "DOSBox:" . }
+function CleanGameExe(const S: string): string;
+begin
+  Result := Trim(S);
+  if (Length(Result) >= 7) and SameText(Copy(Result, 1, 7), 'DOSBox:') then
+    Result := Copy(Result, 8, MaxInt);
+end;
+
+{ DOS-apsolutna putanja sa slovom drajva (C:\..., d:\...) NIJE host staza. }
+function IsDriveLetterPath(const S: string): Boolean;
+begin
+  Result := (Length(S) > 1) and (S[2] = ':') and
+    (S[1] in ['A'..'Z', 'a'..'z']);
+end;
+
 function WriteProfileConf(AProfile: TGameProfile; const AConfPath: string): Boolean;
+begin
+  Result := WriteProfileConfEx(AProfile, AConfPath, AProfile.GameExe,
+    AProfile.GameParameters,
+    AProfile.IniReadBool('Extra', 'CloseOnExit', False) and (AProfile.GameExe <> ''));
+end;
+
+{ --- DOSBox shortname: port oracle D-Fend algoritma 3 ("real DOSBox") ---
+  Izvor: D-Fend/DOSBoxShortNameUnit.pas + D-Fend/FileNameConvertor.pas
+  (TFileNameConvertor je port DOSBoxovog vlastitog SFN generisanja).
+  Linux adaptacije: FindFirst '*.*' -> '*' (na Linuxu '*.*' ne hvata imena
+  bez tacke), LinuxMode=True (CompareStr), WinExpandLongPathName ->
+  case-insensitive scan zapisa, MessageDlg upozorenja izostavljena. }
+
+type
+  TFnInfo = record
+    ShortName: String;
+    LongName: String;
+    IsDir: Boolean;
+    ShortNumber: Integer;
+  end;
+  PFnInfo = ^TFnInfo;
+  TLongNameRec = record
+    FnInfo: PFnInfo;
+    LongName: string;
+  end;
+  PLongNameRec = ^TLongNameRec;
+
+  TFileNameConvertor = class(TObject)
+  private
+    ItemList: TList;
+    LongNameList: TList;
+    function GetItem(Index: Integer): TFnInfo;
+    procedure NewItem(LongName: String; IsDir: Boolean);
+    procedure SortItems;
+    function AddItemSorted(List: TList; Item: Pointer; SCompare: TListSortCompare): Integer;
+    function GetItemsCount: Integer;
+    procedure CreateShortName(var Item: TFnInfo);
+    function CreateShortNameNumber(ShortName: String): Integer;
+    function CompareShortName(const ComparedName, ListedName: String): Integer;
+    function RemoveSpaces(var S: String): Boolean;
+    procedure RemoveTrailingDot(Name: String);
+  public
+    constructor Create(ParentDir: String);
+    destructor Destroy; override;
+    procedure Clear;
+    procedure ReadDir(ParentDir: String);
+    property ItemsCount: Integer read GetItemsCount;
+    property Items[Index: Integer]: TFnInfo read GetItem;
+    function IndexofShortName(ShortName: String): Integer;
+    function IndexofLongName(LongName: String): Integer;
+    function FindLongName(ShortName: String): String;
+    function FindShortName(LongName: String): String;
+  end;
+
+function CompareFnItems(Item1, Item2: Pointer): Integer;
+begin
+  if Item1 = nil then
+  begin
+    if Item2 = nil then Result := 0 else Result := -1;
+  end
+  else if Item2 = nil then
+    Result := -1
+  else
+    Result := CompareStr(PFnInfo(Item1)^.ShortName, PFnInfo(Item2)^.ShortName);
+end;
+
+function CompareFnLongItems(Item1, Item2: Pointer): Integer;
+begin
+  if Item1 = nil then
+  begin
+    if Item2 = nil then Result := 0 else Result := -1;
+  end
+  else if Item2 = nil then
+    Result := -1
+  else
+    Result := CompareStr(PLongNameRec(Item1)^.LongName, PLongNameRec(Item2)^.LongName);
+end;
+
+constructor TFileNameConvertor.Create(ParentDir: String);
+begin
+  inherited Create;
+  ItemList := TList.Create;
+  LongNameList := TList.Create;
+  ReadDir(ParentDir);
+end;
+
+destructor TFileNameConvertor.Destroy;
+begin
+  Clear;
+  ItemList.Free;
+  LongNameList.Free;
+  inherited Destroy;
+end;
+
+procedure TFileNameConvertor.Clear;
+var
+  I: Integer;
+begin
+  if ItemList <> nil then
+  begin
+    for I := 0 to ItemList.Count - 1 do
+      if ItemList[I] <> nil then
+        Dispose(PFnInfo(ItemList[I]));
+    ItemList.Clear;
+  end;
+  if LongNameList <> nil then
+  begin
+    for I := 0 to LongNameList.Count - 1 do
+      if LongNameList[I] <> nil then
+        Dispose(PLongNameRec(LongNameList[I]));
+    LongNameList.Clear;
+  end;
+end;
+
+procedure TFileNameConvertor.ReadDir(ParentDir: String);
+var
+  Rec: TSearchRec;
+  I: Integer;
+begin
+  ParentDir := IncludeTrailingPathDelimiter(ParentDir);
+  if not DirectoryExists(ParentDir) then Exit;
+  I := FindFirst(ParentDir + '*', faAnyFile, Rec);
+  try
+    while I = 0 do
+    begin
+      if (Rec.Name <> '.') and (Rec.Name <> '..') then
+        NewItem(Rec.Name, (Rec.Attr and faDirectory) > 0);
+      I := FindNext(Rec);
+    end;
+  finally
+    FindClose(Rec);
+  end;
+end;
+
+procedure TFileNameConvertor.SortItems;
+begin
+  ItemList.Sort(@CompareFnItems);
+  LongNameList.Sort(@CompareFnLongItems);
+end;
+
+function TFileNameConvertor.AddItemSorted(List: TList; Item: Pointer; SCompare: TListSortCompare): Integer;
+var
+  InsertIndex: Integer;
+  I: Integer;
+begin
+  InsertIndex := -1;
+  if (List.Count > 0) and (SCompare(Item, List.Last) < 0) then
+    for I := 0 to List.Count - 1 do
+      if SCompare(Item, List[I]) < 0 then
+      begin
+        InsertIndex := I;
+        Break;
+      end;
+  if InsertIndex >= 0 then
+  begin
+    List.Insert(InsertIndex, Item);
+    Result := InsertIndex;
+  end
+  else
+    Result := List.Add(Item);
+end;
+
+function TFileNameConvertor.GetItemsCount: Integer;
+begin
+  Result := ItemList.Count;
+end;
+
+function TFileNameConvertor.GetItem(Index: Integer): TFnInfo;
+begin
+  Result := PFnInfo(ItemList[Index])^;
+end;
+
+procedure TFileNameConvertor.RemoveTrailingDot(Name: String);
+begin
+  { kao u oracle izvoru: parametar po vrijednosti, bez efekta }
+  if (Length(Name) > 0) and (Name <> '.') and (Name <> '..') and (Name[Length(Name)] = '.') then
+    Delete(Name, Length(Name), 1);
+end;
+
+function TFileNameConvertor.FindLongName(ShortName: String): String;
+var
+  I: Integer;
+begin
+  I := IndexofShortName(ShortName);
+  if (I >= 0) and (I < ItemList.Count) then
+    Result := PFnInfo(ItemList[I])^.LongName
+  else
+    Result := '';
+end;
+
+function TFileNameConvertor.FindShortName(LongName: String): String;
+var
+  I: Integer;
+begin
+  I := IndexofLongName(LongName);
+  if (I >= 0) and (I < ItemList.Count) then
+    Result := PFnInfo(ItemList[I])^.ShortName
+  else
+    Result := '';
+end;
+
+function TFileNameConvertor.IndexofShortName(ShortName: String): Integer;
+var
+  low, high, mid, res: Integer;
+begin
+  Result := -1;
+  RemoveTrailingDot(ShortName);
+  low := 0;
+  high := ItemList.Count - 1;
+  while low <= high do
+  begin
+    mid := (low + high) div 2;
+    res := CompareStr(ShortName, PFnInfo(ItemList[mid])^.ShortName);
+    if res > 0 then low := mid + 1
+    else if res < 0 then high := mid - 1
+    else
+    begin
+      Result := mid;
+      Exit;
+    end;
+  end;
+end;
+
+function TFileNameConvertor.IndexofLongName(LongName: String): Integer;
+var
+  low, high, mid, res: Integer;
+begin
+  Result := -1;
+  low := 0;
+  high := LongNameList.Count - 1;
+  while low <= high do
+  begin
+    mid := (low + high) div 2;
+    res := CompareStr(LongName, PLongNameRec(LongNameList[mid])^.LongName);
+    if res > 0 then low := mid + 1
+    else if res < 0 then high := mid - 1
+    else
+    begin
+      Result := IndexOfShortName(PLongNameRec(LongNameList[mid])^.FnInfo^.ShortName);
+      Exit;
+    end;
+  end;
+end;
+
+procedure TFileNameConvertor.NewItem(LongName: String; IsDir: Boolean);
+var
+  Item: TFnInfo;
+  PItem: PFnInfo;
+  PLongN: PLongNameRec;
+begin
+  Item.LongName := LongName;
+  Item.ShortName := '';
+  Item.IsDir := IsDir;
+  Item.ShortNumber := 0;
+  CreateShortName(Item);
+  New(PItem);
+  PItem^ := Item;
+  AddItemSorted(ItemList, PItem, @CompareFnItems);
+  New(PLongN);
+  PLongN^.LongName := LongName;
+  PLongN^.FnInfo := PItem;
+  AddItemSorted(LongNameList, PLongN, @CompareFnLongItems);
+end;
+
+function TFileNameConvertor.RemoveSpaces(var S: String): Boolean;
+var
+  I: Integer;
+  S1: String;
+begin
+  S1 := '';
+  for I := 1 to Length(S) do
+    if S[I] <> ' ' then S1 := S1 + S[I];
+  Result := S1 <> S;
+  S := S1;
+end;
+
+function TFileNameConvertor.CompareShortName(const ComparedName, ListedName: String): Integer;
+var
+  cps, compareCount1, numberSize, compareCount2: Integer;
+begin
+  cps := Pos('~', ListedName);
+  if cps > 0 then
+  begin
+    compareCount1 := cps - 1;
+    numberSize := Pos('.', Copy(ListedName, cps, MaxInt)) - 1;
+    if numberSize < 0 then numberSize := Length(ListedName) - cps + 1;
+    compareCount2 := Pos('.', ComparedName) - 1;
+    if compareCount2 < 0 then compareCount2 := Length(ComparedName);
+    if compareCount2 > 8 then compareCount2 := 8;
+    if compareCount2 > (compareCount1 + numberSize) then
+      compareCount1 := compareCount2 - numberSize;
+    Result := CompareStr(Copy(ComparedName, 1, compareCount1), Copy(ListedName, 1, compareCount1));
+  end
+  else
+    Result := CompareStr(ComparedName, ListedName);
+end;
+
+function TFileNameConvertor.CreateShortNameNumber(ShortName: String): Integer;
+var
+  low, high, mid, res: Integer;
+begin
+  Result := 0;
+  low := 0;
+  high := ItemList.Count - 1;
+  while low <= high do
+  begin
+    mid := (low + high) div 2;
+    res := CompareShortName(ShortName, PFnInfo(ItemList[mid])^.ShortName);
+    if res > 0 then low := mid + 1
+    else if res < 0 then high := mid - 1
+    else
+    begin
+      while (mid < ItemList.Count) and (CompareShortName(ShortName, PFnInfo(ItemList[mid])^.ShortName) = 0) do
+      begin
+        Result := PFnInfo(ItemList[mid])^.ShortNumber;
+        Inc(mid);
+      end;
+      Break;
+    end;
+  end;
+  Inc(Result);
+end;
+
+procedure TFileNameConvertor.CreateShortName(var Item: TFnInfo);
+var
+  len, lenExt, ps: Integer;
+  createShort: Boolean;
+  tmpName, numStr: String;
+begin
+  tmpName := UpperCase(Item.LongName);
+  createShort := RemoveSpaces(tmpName);
+  ps := Pos('.', tmpName);
+  if ps > 0 then
+  begin
+    lenExt := Length(tmpName) - ps;
+    if lenExt > 3 then
+    begin
+      while (tmpName <> '') and (tmpName[1] = '.') do
+        Delete(tmpName, 1, 1);
+      createShort := true;
+    end;
+    ps := Pos('.', tmpName);
+    if ps > 0 then len := ps - 1 else len := Length(tmpName);
+  end
+  else
+    len := Length(tmpName);
+
+  createShort := createShort or (len > 8);
+  if not createShort then
+    createShort := FindLongName(tmpName) <> '';
+
+  if createShort then
+  begin
+    Item.ShortNumber := CreateShortNameNumber(tmpName);
+    numStr := IntToStr(Item.ShortNumber);
+    if (len + Length(numStr) + 1) > 8 then
+      Item.ShortName := Copy(tmpName, 1, 8 - 1 - Length(numStr))
+    else
+      Item.ShortName := Copy(tmpName, 1, len);
+    Item.ShortName := Item.ShortName + '~' + numStr;
+    if ps > 0 then
+    begin
+      ps := LastDelimiter('.', tmpName);
+      if ps > 0 then
+        Item.ShortName := Item.ShortName + Copy(tmpName, ps, 4);
+    end;
+  end
+  else
+    Item.ShortName := tmpName;
+  RemoveTrailingDot(Item.ShortName);
+end;
+
+function ExpandLongPiece(const ParentDir, Name: string): string;
+var
+  Rec: TSearchRec;
+  PD: string;
+begin
+  Result := Name;
+  PD := IncludeTrailingPathDelimiter(ParentDir);
+  if FindFirst(PD + '*', faAnyFile, Rec) = 0 then
+  try
+    repeat
+      if SameText(Rec.Name, Name) then
+      begin
+        Result := Rec.Name;
+        Exit;
+      end;
+    until FindNext(Rec) <> 0;
+  finally
+    FindClose(Rec);
+  end;
+end;
+
+function IsOnlyDotsStr(const FileName: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if FileName = '' then Exit;
+  Result := True;
+  for I := 1 to Length(FileName) do
+    if FileName[I] <> '.' then Result := False;
+end;
+
+{ RealDOSBoxShortName / ConvertLongFileNameToShort (LinuxMode), bez
+  MessageDlg upozorenja: na gresku vrati LongName, kao oracle. }
+function DOSBoxShortNameOracle(const RootPath, LongName: string): string;
+var
+  PD, RealLong, S: string;
+  Conv: TFileNameConvertor;
+begin
+  Result := LongName;
+  PD := IncludeTrailingPathDelimiter(RootPath);
+  if (PD = '') or not DirectoryExists(PD) then Exit;
+  if (Pos('\', LongName) > 0) or (Pos('/', LongName) > 0) or (Pos(':', LongName) > 0) then Exit;
+  RealLong := ExpandLongPiece(PD, LongName);
+  if not FileExists(PD + RealLong) and not DirectoryExists(PD + RealLong) then Exit;
+  if IsOnlyDotsStr(LongName) then Exit;
+  Conv := TFileNameConvertor.Create(PD);
+  try
+    S := Conv.FindShortName(RealLong);
+    if S <> '' then Result := S;
+  finally
+    Conv.Free;
+  end;
+end;
+
+function Short83DirName(const ParentDir, CompName: string): string;
+begin
+  Result := DOSBoxShortNameOracle(ParentDir, CompName);
+end;
+
+function Short83FileName(const ParentDir, FileName: string): string;
+begin
+  Result := DOSBoxShortNameOracle(ParentDir, FileName);
+end;
+
+procedure RunLog(const Msg: string); forward;
+
+function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
+  const AExe, AParams: string; AAddExit: Boolean): Boolean;
 var
   Lines: TStringList;
   i: Integer;
-  ExeAbs, ExeDir, BestLetter, BestInside: string;
+  ExeAbs, ExeDir, BestLetter, BestInside, MidiDevice: string;
+  GusDma, SbDmaC, SbHdmaC: Integer;
+  GusOn: Boolean;
+  BestMountSrc, DosPath, CurHost, ExeFile83: string;
   BestLen: Integer;
   St: TStringList;
   MountLine, Inside: string;
@@ -363,18 +828,15 @@ begin
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
     if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
       Lines.Add('window_size=' + AProfile.WindowResolution);
-    Lines.Add('priority=' + IniS('sdl', 'priority', 'higher,normal'));
     Lines.Add('');
 
     Lines.Add('[dosbox]');
     Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
-    if AProfile.CaptureDir <> '' then
-      Lines.Add('captures=' + AProfile.ResolvePath(AProfile.CaptureDir));
+    { capture_dir je u [capture] sekciji kod DOSBox Staging; dodato ispod }
     Lines.Add('memsize=' + AProfile.Memory);
     Lines.Add('');
 
     Lines.Add('[render]');
-    Lines.Add('frameskip=' + IntToStr(IniI('render', 'frameskip', 0)));
     Lines.Add('aspect=' + BoolStr(IniB('render', 'aspect', True)));
     Lines.Add('shader=crt-auto');
     Lines.Add('');
@@ -382,7 +844,12 @@ begin
     Lines.Add('[cpu]');
     Lines.Add('core=' + AProfile.Core);
     Lines.Add('cputype=' + IniS('cpu', 'type', 'auto'));
-    Lines.Add('cpu_cycles=' + AProfile.Cycles);
+    { 'auto' nije validno na DOSBox Staging; izostavi kljuc pa koristi
+      ugradjeni default (3000). Eksplicitnu brojnu vrijednost proslijedi. }
+    if Trim(AProfile.Cycles) = '' then
+      Lines.Add('cpu_cycles=max')
+    else if not SameText(Trim(AProfile.Cycles), 'auto') then
+      Lines.Add('cpu_cycles=' + Trim(AProfile.Cycles));
     Lines.Add('cycleup=' + IntToStr(IniI('cpu', 'cyclesup', 10)));
     Lines.Add('cycledown=' + IntToStr(IniI('cpu', 'cyclesdown', 20)));
     Lines.Add('');
@@ -396,8 +863,17 @@ begin
 
     Lines.Add('[midi]');
     Lines.Add('mpu401=' + IniS('midi', 'mpu401', 'intelligent'));
-    Lines.Add('mididevice=' + IniS('midi', 'device', 'default'));
+    MidiDevice := IniS('midi', 'device', 'port');
+    if (MidiDevice = '') or SameText(MidiDevice, 'default') then MidiDevice := 'port';
+    Lines.Add('mididevice=' + MidiDevice);
     Lines.Add('');
+
+    if AProfile.CaptureDir <> '' then
+    begin
+      Lines.Add('[capture]');
+      Lines.Add('capture_dir=' + AProfile.ResolvePath(AProfile.CaptureDir));
+      Lines.Add('');
+    end;
 
     Lines.Add('[sblaster]');
     Lines.Add('sbtype=' + AProfile.SBType);
@@ -407,25 +883,37 @@ begin
     Lines.Add('hdma=' + IntToStr(IniI('sblaster', 'hdma', 5)));
     Lines.Add('sbmixer=' + BoolStr(IniB('sblaster', 'mixer', True)));
     Lines.Add('oplmode=' + IniS('sblaster', 'oplmode', 'auto'));
-    Lines.Add('oplemu=' + IniS('sblaster', 'oplemu', 'default'));
-    Lines.Add('oplrate=' + IntToStr(IniI('sblaster', 'oplrate', 44100)));
     Lines.Add('');
 
     Lines.Add('[gus]');
-    Lines.Add('gus=' + BoolStr(IniB('gus', 'gus', False)));
-    Lines.Add('gusrate=' + IntToStr(IniI('gus', 'gusrate', 22050)));
+    GusOn := IniB('gus', 'gus', False);
+    Lines.Add('gus=' + BoolStr(GusOn));
     Lines.Add('gusbase=' + IniS('gus', 'gusbase', '240'));
     Lines.Add('gusirq=' + IntToStr(IniI('gus', 'irq1', IniI('gus', 'gusirq', 5))));
-    Lines.Add('gusdma=' + IntToStr(IniI('gus', 'dma1', IniI('gus', 'gusdma', 1))));
+    GusDma := IniI('gus', 'dma1', IniI('gus', 'gusdma', 3));
+    { DOSBox-Staging adaptacija: GUS na DMA kanalu 1 (ili istom kao SB)
+      uz aktivan SB16 pada sa bad_function_call/SIGSEGV kad igra koristi
+      GUS DMA (npr. Airlift Rescue). Preusmjeri na slobodni DMA 3;
+      igra pravi kanal cita iz ULTRASND env varijable koju DOSBox postavi. }
+    if GusOn and (Trim(AProfile.SBType) <> '') and
+       not SameText(Trim(AProfile.SBType), 'none') then
+    begin
+      SbDmaC := IniI('sblaster', 'dma', 1);
+      SbHdmaC := IniI('sblaster', 'hdma', 5);
+      if ((GusDma = 1) or (GusDma = SbDmaC) or (GusDma = SbHdmaC)) and
+         (SbDmaC <> 3) and (SbHdmaC <> 3) then
+      begin
+        RunLog('GUS DMA remap ' + IntToStr(GusDma) + ' -> 3 (SB conflict, Staging crash avoidance) profile=' + AProfile.Name);
+        GusDma := 3;
+      end;
+    end;
+    Lines.Add('gusdma=' + IntToStr(GusDma));
     Lines.Add('ultradir=' + IniS('gus', 'ultradir', 'C:\ULTRASND'));
     Lines.Add('');
 
     Lines.Add('[speaker]');
-    Lines.Add('pcspeaker=' + BoolStr(IniB('speaker', 'pcspeaker', True)));
-    Lines.Add('pcrate=' + IntToStr(IniI('speaker', 'pcrate', 44100)));
+    if IniB('speaker', 'pcspeaker', True) then Lines.Add('pcspeaker=impulse') else Lines.Add('pcspeaker=none');
     Lines.Add('tandy=' + IniS('speaker', 'tandy', 'auto'));
-    Lines.Add('tandyrate=' + IntToStr(IniI('speaker', 'tandyrate', 44100)));
-    Lines.Add('disney=' + BoolStr(IniB('speaker', 'disney', True)));
     Lines.Add('');
 
     Lines.Add('[joystick]');
@@ -524,7 +1012,7 @@ begin
     end;
 
     // Run komande (BuildRunCommands): najduzi preklapajuci mount
-    ExeAbs := AProfile.ResolvePath(AProfile.GameExe);
+    ExeAbs := AProfile.ResolvePath(CleanGameExe(AExe));
     ExeDir := IncludeTrailingPathDelimiter(ExtractFilePath(ExeAbs));
     BestLetter := '';
     BestLen := 0;
@@ -543,6 +1031,7 @@ begin
           begin
             BestLen := Length(Inside);
             BestLetter := Trim(St[2]);
+            BestMountSrc := Inside;
             BestInside := Copy(ExeDir, BestLen + 1, MaxInt);
           end;
         end;
@@ -555,9 +1044,29 @@ begin
     begin
       Lines.Add(BestLetter + ':');
       Lines.Add('cd\');
+      { DOSBox ne prihvata duge/razmaknute 'cd' putanje ni u navodnicima;
+        idi po komponentama njihovim DOS 8.3 shortname-ovima. }
       BestInside := StringReplace(BestInside, '/', '\', [rfReplaceAll]);
-      if Trim(BestInside) <> '' then
-        Lines.Add('cd \' + BestInside);
+      DosPath := '';
+      CurHost := IncludeTrailingPathDelimiter(
+        AProfile.ResolvePath(BestMountSrc));
+      St := TStringList.Create;
+      try
+        St.Delimiter := '\';
+        St.StrictDelimiter := True;
+        St.DelimitedText := Trim(BestInside);
+        for i := 0 to St.Count - 1 do
+        begin
+          if Trim(St[i]) = '' then Continue;
+          DosPath := DosPath + '\' + Short83DirName(CurHost, Trim(St[i]));
+          CurHost := IncludeTrailingPathDelimiter(
+            AProfile.ResolvePath(CurHost + Trim(St[i])));
+        end;
+      finally
+        St.Free;
+      end;
+      if DosPath <> '' then
+        Lines.Add('cd ' + DosPath);
     end
     else if ExeDir <> '' then
     begin
@@ -577,10 +1086,15 @@ begin
 
     if ExtractFileName(ExeAbs) <> '' then
     begin
-      if AProfile.GameParameters <> '' then
-        Lines.Add(ExtractFileName(ExeAbs) + ' ' + AProfile.GameParameters)
+      ExeFile83 := Short83FileName(ExeDir, ExtractFileName(ExeAbs));
+      { oracle BuildRunCommands: .BAT se pokrece sa 'call' da se
+        autoexec nastavi poslije batch fajla }
+      if SameText(ExtractFileExt(ExeAbs), '.BAT') then
+        ExeFile83 := 'call ' + ExeFile83;
+      if AParams <> '' then
+        Lines.Add(ExeFile83 + ' ' + AParams)
       else
-        Lines.Add(ExtractFileName(ExeAbs));
+        Lines.Add(ExeFile83);
     end;
 
     // Finalization iz profa, pa exit ako CloseOnExit
@@ -590,7 +1104,11 @@ begin
     finally
       St.Free;
     end;
-    if IniB('Extra', 'CloseOnExit', False) and (AProfile.GameExe <> '') then
+    // WaitOnError: prije zatvaranja otvori DOS 'pause' ako je greska
+    // (DOSBox Staging nema 'waitonerror' kljuc; emuliramo autoexec 'pause').
+    if (PrgSetup = nil) or PrgSetup.WaitOnError then
+      Lines.Add('@if errorlevel 1 pause');
+    if AAddExit then
       Lines.Add('exit');
 
     Lines.SaveToFile(AConfPath);
@@ -643,29 +1161,133 @@ begin
     Params.Add(Cur);
 end;
 
-function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
+procedure RunLog(const Msg: string);
 var
-  Emulator, ConfPath: string;
+  F: TextFile;
+  FN: string;
+begin
+  FN := GetTempDir + 'lazdfend-run.log';
+  try
+    AssignFile(F, FN);
+    if FileExists(FN) then Append(F) else Rewrite(F);
+    try
+      Writeln(F, FormatDateTime('yyyy-mm-dd hh:nn:ss.zzz', Now) + ' ' + Msg);
+    finally
+      CloseFile(F);
+    end;
+  except
+    { dijagnostika ne smije rusiti pokretanje }
+  end;
+end;
+
+function ValidateMounts(AProfile: TGameProfile; out AError: string): Boolean;
+var
+  i, p: Integer;
+  St: TStringList;
+  T, Src, Resolved, U: string;
+begin
+  Result := True;
+  AError := '';
+  if AProfile = nil then Exit;
+  for i := 0 to AProfile.Mounts.Count - 1 do
+  begin
+    St := ValueToList(AProfile.Mounts[i]);
+    try
+      if St.Count < 3 then Continue;
+      T := UpperCase(Trim(St[1]));
+      if (T <> 'DRIVE') and (T <> 'CDROM') and (T <> 'FLOPPY') and
+         (T <> 'CDROMIMAGE') and (T <> 'FLOPPYIMAGE') and (T <> 'IMAGE') then Continue;
+      Src := Trim(St[0]);
+      // CDROM specijali koje emulator sam rijesava
+      U := UpperCase(Src);
+      if (T = 'CDROM') and ((U = 'ASK') or (Copy(U,1,7)='NUMBER:') or
+         (Copy(U,1,6)='LABEL:') or (Copy(U,1,5)='FILE:') or (Copy(U,1,7)='FOLDER:')) then Continue;
+      // vise putanja odvojenih '$' (image diskovi): provjeri prvu
+      p := Pos('$', Src);
+      if p > 0 then Src := Trim(Copy(Src, 1, p - 1));
+      if Src = '' then Continue;
+      Resolved := AProfile.ResolvePath(Src);
+      if Resolved = '' then Continue;
+      if IsDriveLetterPath(Resolved) then Continue;
+      if not DirectoryExists(Resolved) and not FileExists(Resolved) then
+      begin
+        Result := False;
+        AError := 'Mount source not found:' + LineEnding + Resolved + LineEnding +
+          'Profile mount[' + IntToStr(i) + ']: ' + AProfile.Mounts[i] + LineEnding +
+          'Profile: ' + AProfile.Name;
+        Exit;
+      end;
+    finally
+      St.Free;
+    end;
+  end;
+end;
+
+{ Zajednicki put: napravi conf, provjeri exe, pokreni DOSBox. }
+function LaunchExeInternal(AProfile: TGameProfile; const AExe, AParams,
+  AConfPrefix: string; AAddExit: Boolean; out AError: string): Boolean;
+var
+  Emulator, ConfPath, ExeAbs, DataDir, SafeName, CleanExe: string;
   Proc: TProcess;
-  SafeName: string;
   i: Integer;
 begin
   Result := False;
   AError := '';
+  if (AProfile = nil) then
+  begin
+    AError := 'No profile selected.';
+    RunLog('LaunchExeInternal: nil profile');
+    Exit;
+  end;
+  CleanExe := CleanGameExe(AExe);
+  RunLog('LaunchExeInternal profile=' + AProfile.Name + ' exe=' + CleanExe +
+    ' params=' + AParams + ' confprefix=' + AConfPrefix + ' addexit=' + BoolStr(AAddExit));
+  if Trim(CleanExe) = '' then
+  begin
+    AError := 'No executable set for profile: ' + AProfile.Name;
+    RunLog('FAIL: ' + AError);
+    Exit;
+  end;
   Emulator := FindDOSBoxForProfile(AProfile);
+  RunLog('emulator=' + Emulator);
   if Emulator = '' then
   begin
     AError := 'DOSBox Staging not found.' + LineEnding +
       'Expected bundled copy in DOSBoxStaging folder next to the program.';
+    RunLog('FAIL: ' + AError);
     Exit;
   end;
+
+  { Prije lansiranja provjeri mount izvore (originalni profili mogu pokazati na
+    nepostojece foldere/image fajlove). }
+  if not ValidateMounts(AProfile, AError) then
+  begin
+    RunLog('FAIL: ' + AError);
+    Exit;
+  end;
+
+  { Prije lansiranja provjeri da exe stvarno postoji. Preskoci provjeru
+    za DOSBox-interne putanje sa slovom drajva (C:\..., d:\...) jer ih
+    emulator vidi pod mountnutim drajvovima, a ne host fajl sistem. }
+  ExeAbs := AProfile.ResolvePath(CleanExe);
+  RunLog('exeAbs=' + ExeAbs + ' driveLetter=' + BoolStr(IsDriveLetterPath(ExeAbs)) +
+    ' exists=' + BoolStr(FileExists(ExeAbs)));
+  if (not IsDriveLetterPath(ExeAbs)) and (not FileExists(ExeAbs)) then
+  begin
+    AError := 'Executable not found:' + LineEnding + ExeAbs + LineEnding +
+      'Profile: ' + AProfile.Name + LineEnding +
+      'Check the game folder, file name (case!) and mounts.';
+    RunLog('FAIL: ' + AError);
+    Exit;
+  end;
+
   SafeName := AProfile.Name;
   for i := 1 to Length(SafeName) do
     if not (SafeName[i] in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_']) then
       SafeName[i] := '_';
-  ConfPath := GetTempDir + 'lazdfend-' + SafeName + '.conf';
+  ConfPath := GetTempDir + 'lazdfend-' + AConfPrefix + SafeName + '.conf';
   try
-    if not WriteProfileConf(AProfile, ConfPath) then
+    if not WriteProfileConfEx(AProfile, ConfPath, CleanExe, AParams, AAddExit) then
     begin
       AError := 'Could not write DOSBox configuration file.';
       Exit;
@@ -686,18 +1308,57 @@ begin
     Proc.Parameters.Add(ConfPath);
     if PrgSetup <> nil then
       AddCommandLineParams(Proc.Parameters, PrgSetup.DOSBoxCommandLineParameters);
-    if (AProfile.DataDir <> '') and DirectoryExists(AProfile.DataDir) then
-      Proc.CurrentDirectory := AProfile.DataDir;
+    DataDir := AProfile.ResolvePath(AProfile.DataDir);
+    if (DataDir <> '') and DirectoryExists(DataDir) then
+      Proc.CurrentDirectory := DataDir;
+    RunLog('spawn: ' + Emulator + ' --noprimaryconf --conf ' + ConfPath +
+      ' cwd=' + Proc.CurrentDirectory);
     Proc.Execute;
     Result := True;
+    RunLog('TProcess.Execute OK (app NE potvrdjuje da je igra pokrenula)');
   except
     on E: Exception do
     begin
       AError := 'Could not start DOSBox Staging (' + Emulator + '): ' + E.Message;
       Result := False;
+      RunLog('FAIL spawn: ' + AError);
     end;
   end;
   Proc.Free;
+end;
+
+function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
+var
+  CloseOnExit: Boolean;
+begin
+  if AProfile = nil then
+  begin
+    Result := False;
+    AError := 'No profile selected.';
+    Exit;
+  end;
+  CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False) and
+    (AProfile.GameExe <> '');
+  Result := LaunchExeInternal(AProfile, AProfile.GameExe, AProfile.GameParameters,
+    '', CloseOnExit, AError);
+end;
+
+function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
+var
+  CloseOnExit: Boolean;
+begin
+  Result := False;
+  AError := '';
+  if AProfile = nil then Exit;
+  if Trim(CleanGameExe(AProfile.SetupExe)) = '' then
+  begin
+    AError := 'This profile has no setup executable.';
+    Exit;
+  end;
+  CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False) and
+    (AProfile.SetupExe <> '');
+  Result := LaunchExeInternal(AProfile, AProfile.SetupExe, AProfile.SetupParameters,
+    'setup-', CloseOnExit, AError);
 end;
 
 end.

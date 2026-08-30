@@ -612,6 +612,37 @@ begin
   //  pa normalizujemo: linije bez #13 su ovdje vec ociscene od vecine)
 end;
 
+{ Razdvaja dodatne command line parametre kao sto to radi Windows
+  command line: navodnici grupisju argument, razmaci razdvajaju. }
+procedure AddCommandLineParams(Params: TStrings; const S: string);
+var
+  i: Integer;
+  Cur: string;
+  InQuotes: Boolean;
+  C: Char;
+begin
+  Cur := '';
+  InQuotes := False;
+  for i := 1 to Length(S) do
+  begin
+    C := S[i];
+    if C = '"' then
+      InQuotes := not InQuotes
+    else if (C = ' ') and not InQuotes then
+    begin
+      if Cur <> '' then
+      begin
+        Params.Add(Cur);
+        Cur := '';
+      end;
+    end
+    else
+      Cur := Cur + C;
+  end;
+  if Cur <> '' then
+    Params.Add(Cur);
+end;
+
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
 var
   Emulator, ConfPath: string;
@@ -653,6 +684,8 @@ begin
     Proc.Parameters.Add('--noprimaryconf');
     Proc.Parameters.Add('--conf');
     Proc.Parameters.Add(ConfPath);
+    if PrgSetup <> nil then
+      AddCommandLineParams(Proc.Parameters, PrgSetup.DOSBoxCommandLineParameters);
     if (AProfile.DataDir <> '') and DirectoryExists(AProfile.DataDir) then
       Proc.CurrentDirectory := AProfile.DataDir;
     Proc.Execute;

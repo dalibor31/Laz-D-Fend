@@ -52,9 +52,10 @@ conf-om; snimak `screenshots/windows-wine.png`).
 Za pregled/globalno testiranje pojedinačnih formi korisno je:
 
 ```
-./lib/x86_64-linux/LazDFend --test-form=editor    # otvara editor profila na startu
-./lib/x86_64-linux/LazDFend --test-form=setup     # otvara Program options
-./lib/x86_64-linux/LazDFend --test-form=wizard    # otvara wizard za dodavanje igre
+./bin/Linux/LazDFend --test-form=editor    # otvara editor profila na startu
+./bin/Linux/LazDFend --test-form=setup     # otvara Program options
+./bin/Linux/LazDFend --test-form=wizard    # otvara wizard za dodavanje igre
+./bin/Linux/LazDFend --test-form=setup-page:Security   # otvara datu stranicu podesavanja
 ```
 
 Snimci ekrana su u folderu `screenshots/`.
@@ -65,7 +66,7 @@ Snimci ekrana su u folderu `screenshots/`.
 |---|---|---|
 | `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, stablo grupa lijevo, lista igara desno, dole tabovi Screenshots/Sounds/Videos/Notes/Data files, status bar |
 | `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabovi Game info / Program / DOSBox / Sound / Mounting-Autoexec, polja se čuvaju u profil |
-| `SetupFormUnit` | `SetupForm` | Lista kategorija lijevo, naslov/opis kategorije desno (placeholderi za podešavanja) |
+| `SetupFormUnit` | `SetupForm` | Stablo kategorija lijevo kao u originalu, stranica podešavanja desno (`SetupPagesUnit`); General/Directories/Security/DOSBox/ScummVM + Menu bar/Toolbar/Games list funkcionalne, ostalo placeholderi |
 | `WizardFormUnit` | `WizardForm` | 3 koraka: program/setup fajl (auto-detekcija setupa) → podaci o igri → pregled; profil se snima kao `.prof` sa mountom C: foldera igre, relativne putanje kao u originalu |
 | `GameProfileUnit` | `GameDBUnit` (model) | Minimalan model profila + demo podaci za UI |
 
@@ -120,16 +121,50 @@ i startuje bundlovani Staging sa `--noprimaryconf --conf <generisani>`.
 
 Kao i original (`DFend.ini`), podešavanja se čuvaju u INI fajlu —
 kod nas `LazDFend.ini` u korijenu programa, sa istim imenima ključeva
-u `[ProgramSets]` (`Location` = DOSBox emulator, `ScummVMPath`,
-`DefGameLoc`, `DefDataLoc`, `CaptureDefaultPath`, `LanguageFile`,
-`ShowFilterTree`, `ShowSearchBox`, `AskBeforeDelete`…). Nepoznati
-ključevi se čuvaju.
+u `[ProgramSets]` (`DefLoc` = base folder, `Location` = DOSBox emulator,
+`DefGameLoc`, `DefDataLoc`, `CaptureDefaultPath`, `ScummVMPath`,
+`MinimizeToTray`, `StartWithWindows`, `SingleInstanceOnly`,
+`DeleteOnlyInBaseDir`, `DeleteToRecycleBin`, `UseCheckSumsForProfiles`,
+`OfferRunAsAdmin`, `CommandLineParameters`, `Hideconsole`,
+`CenterDOSBoxWindow`, `DisableScreensaver`, `WaitOnError`,
+`ScummVMAdditionalCommandLine`, `MinimizeOnScummVMStart`,
+`CenterScummVMWindow`, `HideScummVMConsole`, `RestoreWhenScummVMCloses`,
+`LanguageFile`, `ShowFilterTree`, `ShowSearchBox`, `ShowMainMenu`,
+`ShowToolbar`, `ShowToolbarButton*`, `Favorites.Bold/Italic/Underline`,
+`NonFavorites.Bold/Italic/Underline`, `RestoreLastSelectedProfile`,
+`LastSelectedProfile`, `AskBeforeDelete`…).
+Nepoznati ključevi se čuvaju.
 
-Setup kategorije **General, Directories, DOSBox i ScummVM** su
-funkcionalne (DOSBox: bundlovani Staging vs. sopstveni exe/folder,
-što ima prednost nad PATH-om; profilni `DOSBoxDirectory` u `.prof`
-ima prednost nad globalnim). Ostale kategorije su još placeholderi.
-Snimak: `screenshots/setup-dosbox.png`.
+Dijalog **Program options** ima stablo kategorija kao original
+(grupe General, User interface, Profile editor, Programs, Update/Service).
+Funkcionalne stranice su:
+
+- **General** – minimize to tray, start with Windows, single instance
+- **Menu bar** – show menubar
+- **Toolbar** – show toolbar i pojedinačna dugmad (Run, Run setup, Add,
+  Edit, Delete, Setup, Help, Search box)
+- **Games list** – bold/italic/underline za favorite i ostale igre
+  (primjenjuje se na listu igara) i vraćanje zadnje izabrane igre na startu
+- **Directories** – base/game/data/capture folder (capture se čuva
+  relativno prema base folderu, kao `.\Capture\` u originalu)
+- **Security** – ask before delete, zaštita brisanja van base foldera,
+  checksum provjera, recycle bin lista i „run as admin”
+- **DOSBox** – bundlovani Staging vs. sopstveni exe/folder (prednost nad
+  PATH-om; profilni `DOSBoxDirectory` u `.prof` ima prednost nad
+  globalnim), dodatni command line parametri (prosljeđuju se emulatoru),
+  hide console/center/screensaver/wait on error
+- **ScummVM** – putanja, dodatni parametri, minimize/restore/center/hide
+  console
+
+Ostale stranice (Language, Profile editor, FreeDOS, QBasic,
+More emulators, Update/Service…) su placeholderi i dodaju se postepeno.
+Menubar i toolbar se ne mogu oba sakriti odjednom (OK u dijalogu prijavljuje
+grešku), da se ne izgubi pristup podešavanjima.
+
+Snimci: `screenshots/setup-general.png`, `screenshots/setup-menu-bar.png`,
+`screenshots/setup-toolbar.png`, `screenshots/setup-games-list.png`,
+`screenshots/setup-directories.png`, `screenshots/setup-security.png`,
+`screenshots/setup-dosbox.png`, `screenshots/setup-scummvm.png`.
 
 ## Ikone igara
 

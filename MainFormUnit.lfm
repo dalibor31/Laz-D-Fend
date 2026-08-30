@@ -6,6 +6,7 @@ object MainForm: TMainForm
   Caption = 'D-Fend Reloaded'
   Menu = MainMenu1
   Position = poScreenCenter
+  OnClose = FormClose
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   OnShow = FormShow

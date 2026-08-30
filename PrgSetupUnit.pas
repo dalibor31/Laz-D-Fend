@@ -1,18 +1,30 @@
 unit PrgSetupUnit;
 
-{ Podešavanja programa - pandan originalnom PrgSetupUnit.pas.
+{ Podesavanja programa - pandan originalnom PrgSetupUnit.pas.
   Cuvaju se u INI fajlu (kod nas LazDFend.ini u korijenu programa;
   original: DFend.ini prema operation mode-u) sa istim imenima
   sekcija/kljuceva kao u originalu:
     [ProgramSets] Location        - DOSBoxSettings[0].DosBoxDir
                                     (kod nas: exe ili folder emulatora;
                                      prazno = bundlovani DOSBox Staging)
-    [ProgramSets] ScummVMPath
+    [ProgramSets] DefLoc          - osnovni folder (base dir)
     [ProgramSets] DefGameLoc      - podrazumijevani folder igara
-    [ProgramSets] DefDataLoc
+    [ProgramSets] DefDataLoc      - folder dodatnih podataka
     [ProgramSets] CaptureDefaultPath
+    [ProgramSets] ScummVMPath, ScummVMAdditionalCommandLine
+    [ProgramSets] MinimizeToTray, StartWithWindows, SingleInstanceOnly
+    [ProgramSets] DeleteOnlyInBaseDir, DeleteToRecycleBin,
+                  UseCheckSumsForProfiles, OfferRunAsAdmin
+    [ProgramSets] CommandLineParameters, Hideconsole, CenterDOSBoxWindow,
+                  DisableScreensaver, WaitOnError
+    [ProgramSets] MinimizeOnScummVMStart, CenterScummVMWindow,
+                  HideScummVMConsole, RestoreWhenScummVMCloses
     [ProgramSets] LanguageFile
     [ProgramSets] ShowFilterTree / ShowSearchBox / ShowThumbNails
+    [ProgramSets] ShowMainMenu, ShowToolbar, ShowToolbarButton*,
+                  Favorites.Bold/Italic/Underline,
+                  NonFavorites.Bold/Italic/Underline,
+                  RestoreLastSelectedProfile, LastSelectedProfile
     [ProgramSets] AskBeforeDelete
   Nepoznati kljucevi u fajlu se cuvaju (TMemIniFile). }
 
@@ -31,6 +43,7 @@ type
   public
     DOSBoxLocation: string;
     ScummVMPath: string;
+    BaseDir: string;
     GamesDir: string;
     DefaultDataDir: string;
     CaptureDefaultPath: string;
@@ -38,7 +51,41 @@ type
     ShowFilterTree: Boolean;
     ShowSearchBox: Boolean;
     ShowThumbNails: Boolean;
+    ShowMainMenu: Boolean;
+    ShowToolbar: Boolean;
+    ShowToolbarButtonRun: Boolean;
+    ShowToolbarButtonRunSetup: Boolean;
+    ShowToolbarButtonAdd: Boolean;
+    ShowToolbarButtonEdit: Boolean;
+    ShowToolbarButtonDelete: Boolean;
+    ShowToolbarButtonSetup: Boolean;
+    ShowToolbarButtonHelp: Boolean;
+    FavoritesBold: Boolean;
+    FavoritesItalic: Boolean;
+    FavoritesUnderline: Boolean;
+    NonFavoritesBold: Boolean;
+    NonFavoritesItalic: Boolean;
+    NonFavoritesUnderline: Boolean;
+    RestoreLastSelectedProfile: Boolean;
+    LastSelectedProfile: string;
     AskBeforeDelete: Boolean;
+    MinimizeToTray: Boolean;
+    StartWithWindows: Boolean;
+    SingleInstance: Boolean;
+    DeleteOnlyInBaseDir: Boolean;
+    UseChecksumsForProfiles: Boolean;
+    DeleteToRecycleBin: string;
+    OfferRunAsAdmin: Boolean;
+    DOSBoxCommandLineParameters: string;
+    HideDOSBoxConsole: Boolean;
+    CenterDOSBoxWindow: Boolean;
+    DisableScreensaver: Boolean;
+    WaitOnError: Boolean;
+    ScummVMAdditionalCommandLine: string;
+    MinimizeOnScummVMStart: Boolean;
+    CenterScummVMWindow: Boolean;
+    HideScummVMConsole: Boolean;
+    RestoreWhenScummVMCloses: Boolean;
     constructor Create(const AFileName: string);
     destructor Destroy; override;
     procedure Load;
@@ -54,7 +101,57 @@ var
 function FindProgramDir: string;
 procedure EnsurePrgSetup;
 
+{ Pretvara relativnu putanju (kao u originalnim INI fajlovima, npr.
+  ".\Capture\") u apsolutnu u odnosu na ABaseDir i obrnuto. }
+function MakeAbsPath(const APath, ABaseDir: string): string;
+function MakeRelPath(const APath, ABaseDir: string): string;
+
 implementation
+
+function NormalizeSlashes(const S: string): string;
+begin
+  Result := StringReplace(S, '\', '/', [rfReplaceAll]);
+end;
+
+function IsAbsolutePath(const S: string): Boolean;
+begin
+  Result := (S <> '') and
+    ((S[1] = '/') or ((Length(S) > 1) and (S[2] = ':')));
+end;
+
+function MakeAbsPath(const APath, ABaseDir: string): string;
+var
+  S: string;
+begin
+  Result := '';
+  S := NormalizeSlashes(APath);
+  if S = '' then Exit;
+  if IsAbsolutePath(S) then
+  begin
+    Result := S;
+    Exit;
+  end;
+  while Copy(S, 1, 2) = './' do S := Copy(S, 3, MaxInt);
+  if ABaseDir = '' then
+    Result := S
+  else
+    Result := IncludeTrailingPathDelimiter(NormalizeSlashes(ABaseDir)) + S;
+end;
+
+function MakeRelPath(const APath, ABaseDir: string): string;
+var
+  S, B: string;
+begin
+  Result := NormalizeSlashes(APath);
+  if (Result = '') or (ABaseDir = '') then Exit;
+  B := IncludeTrailingPathDelimiter(NormalizeSlashes(ABaseDir));
+  S := Result;
+  if Copy(S, 1, Length(B)) = B then
+  begin
+    Result := './' + Copy(S, Length(B) + 1, MaxInt);
+    Result := StringReplace(Result, '/', '\', [rfReplaceAll]);
+  end;
+end;
 
 function FindProgramDir: string;
 var
@@ -97,6 +194,7 @@ begin
   FIni := TMemIniFile.Create(AFileName);
   DOSBoxLocation := '';
   ScummVMPath := '';
+  BaseDir := '';
   GamesDir := '';
   DefaultDataDir := '';
   CaptureDefaultPath := '.\Capture\';
@@ -104,7 +202,41 @@ begin
   ShowFilterTree := True;
   ShowSearchBox := True;
   ShowThumbNails := True;
+  ShowMainMenu := True;
+  ShowToolbar := True;
+  ShowToolbarButtonRun := True;
+  ShowToolbarButtonRunSetup := False;
+  ShowToolbarButtonAdd := True;
+  ShowToolbarButtonEdit := True;
+  ShowToolbarButtonDelete := True;
+  ShowToolbarButtonSetup := True;
+  ShowToolbarButtonHelp := True;
+  FavoritesBold := True;
+  FavoritesItalic := False;
+  FavoritesUnderline := False;
+  NonFavoritesBold := False;
+  NonFavoritesItalic := False;
+  NonFavoritesUnderline := False;
+  RestoreLastSelectedProfile := False;
+  LastSelectedProfile := '';
   AskBeforeDelete := True;
+  MinimizeToTray := False;
+  StartWithWindows := False;
+  SingleInstance := True;
+  DeleteOnlyInBaseDir := True;
+  UseChecksumsForProfiles := True;
+  DeleteToRecycleBin := '1011110';
+  OfferRunAsAdmin := False;
+  DOSBoxCommandLineParameters := '';
+  HideDOSBoxConsole := True;
+  CenterDOSBoxWindow := False;
+  DisableScreensaver := False;
+  WaitOnError := True;
+  ScummVMAdditionalCommandLine := '';
+  MinimizeOnScummVMStart := False;
+  CenterScummVMWindow := False;
+  HideScummVMConsole := True;
+  RestoreWhenScummVMCloses := False;
 end;
 
 destructor TPrgSetup.Destroy;
@@ -115,8 +247,12 @@ end;
 
 procedure TPrgSetup.Load;
 var
-  HomeDir, BaseDir: string;
+  HomeDir: string;
 begin
+  BaseDir := FIni.ReadString('ProgramSets', 'DefLoc', '');
+  if BaseDir = '' then
+    BaseDir := ExtractFilePath(ExpandFileName(FFileName));
+
   DOSBoxLocation := FIni.ReadString('ProgramSets', 'Location', '');
   ScummVMPath := FIni.ReadString('ProgramSets', 'ScummVMPath', '');
   GamesDir := FIni.ReadString('ProgramSets', 'DefGameLoc', '');
@@ -126,24 +262,59 @@ begin
     if (HomeDir <> '') and DirectoryExists(HomeDir + PathDelim + 'DOS' + PathDelim + 'VirtualHD') then
       GamesDir := HomeDir + PathDelim + 'DOS' + PathDelim + 'VirtualHD' + PathDelim
     else
-    begin
-      BaseDir := ExtractFilePath(FFileName);
-      GamesDir := BaseDir + 'VirtualHD' + PathDelim;
-    end;
+      GamesDir := IncludeTrailingPathDelimiter(BaseDir) + 'VirtualHD' + PathDelim;
   end;
   DefaultDataDir := FIni.ReadString('ProgramSets', 'DefDataLoc', '');
   if DefaultDataDir = '' then
-    DefaultDataDir := ExtractFilePath(FFileName) + 'GameData' + PathDelim;
+    DefaultDataDir := IncludeTrailingPathDelimiter(BaseDir) + 'GameData' + PathDelim;
   CaptureDefaultPath := FIni.ReadString('ProgramSets', 'CaptureDefaultPath', CaptureDefaultPath);
   LanguageFile := FIni.ReadString('ProgramSets', 'LanguageFile', LanguageFile);
   ShowFilterTree := FIni.ReadBool('ProgramSets', 'ShowFilterTree', True);
   ShowSearchBox := FIni.ReadBool('ProgramSets', 'ShowSearchBox', True);
   ShowThumbNails := FIni.ReadBool('ProgramSets', 'ShowThumbNails', True);
+  ShowMainMenu := FIni.ReadBool('ProgramSets', 'ShowMainMenu', True);
+  ShowToolbar := FIni.ReadBool('ProgramSets', 'ShowToolbar', True);
+  ShowToolbarButtonRun := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonRun', True);
+  ShowToolbarButtonRunSetup := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonRunSetup', False);
+  ShowToolbarButtonAdd := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonAdd', True);
+  ShowToolbarButtonEdit := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonEdit', True);
+  ShowToolbarButtonDelete := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonDelete', True);
+  ShowToolbarButtonSetup := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonSetup', True);
+  ShowToolbarButtonHelp := FIni.ReadBool('ProgramSets', 'ShowToolbarButtonHelp', True);
+  FavoritesBold := FIni.ReadBool('ProgramSets', 'Favorites.Bold', True);
+  FavoritesItalic := FIni.ReadBool('ProgramSets', 'Favorites.Italic', False);
+  FavoritesUnderline := FIni.ReadBool('ProgramSets', 'Favorites.Underline', False);
+  NonFavoritesBold := FIni.ReadBool('ProgramSets', 'NonFavorites.Bold', False);
+  NonFavoritesItalic := FIni.ReadBool('ProgramSets', 'NonFavorites.Italic', False);
+  NonFavoritesUnderline := FIni.ReadBool('ProgramSets', 'NonFavorites.Underline', False);
+  RestoreLastSelectedProfile := FIni.ReadBool('ProgramSets', 'RestoreLastSelectedProfile', False);
+  LastSelectedProfile := FIni.ReadString('ProgramSets', 'LastSelectedProfile', '');
   AskBeforeDelete := FIni.ReadBool('ProgramSets', 'AskBeforeDelete', True);
+
+  MinimizeToTray := FIni.ReadBool('ProgramSets', 'MinimizeToTray', False);
+  StartWithWindows := FIni.ReadBool('ProgramSets', 'StartWithWindows', False);
+  SingleInstance := FIni.ReadBool('ProgramSets', 'SingleInstanceOnly', True);
+  DeleteOnlyInBaseDir := FIni.ReadBool('ProgramSets', 'DeleteOnlyInBaseDir', True);
+  UseChecksumsForProfiles := FIni.ReadBool('ProgramSets', 'UseCheckSumsForProfiles', True);
+  DeleteToRecycleBin := FIni.ReadString('ProgramSets', 'DeleteToRecycleBin', '1011110');
+  OfferRunAsAdmin := FIni.ReadBool('ProgramSets', 'OfferRunAsAdmin', False);
+
+  DOSBoxCommandLineParameters := FIni.ReadString('ProgramSets', 'CommandLineParameters', '');
+  HideDOSBoxConsole := FIni.ReadBool('ProgramSets', 'Hideconsole', True);
+  CenterDOSBoxWindow := FIni.ReadBool('ProgramSets', 'CenterDOSBoxWindow', False);
+  DisableScreensaver := FIni.ReadBool('ProgramSets', 'DisableScreensaver', False);
+  WaitOnError := FIni.ReadBool('ProgramSets', 'WaitOnError', True);
+
+  ScummVMAdditionalCommandLine := FIni.ReadString('ProgramSets', 'ScummVMAdditionalCommandLine', '');
+  MinimizeOnScummVMStart := FIni.ReadBool('ProgramSets', 'MinimizeOnScummVMStart', False);
+  CenterScummVMWindow := FIni.ReadBool('ProgramSets', 'CenterScummVMWindow', False);
+  HideScummVMConsole := FIni.ReadBool('ProgramSets', 'HideScummVMConsole', True);
+  RestoreWhenScummVMCloses := FIni.ReadBool('ProgramSets', 'RestoreWhenScummVMCloses', False);
 end;
 
 procedure TPrgSetup.Save;
 begin
+  FIni.WriteString('ProgramSets', 'DefLoc', BaseDir);
   FIni.WriteString('ProgramSets', 'Location', DOSBoxLocation);
   FIni.WriteString('ProgramSets', 'ScummVMPath', ScummVMPath);
   FIni.WriteString('ProgramSets', 'DefGameLoc', GamesDir);
@@ -153,7 +324,45 @@ begin
   FIni.WriteBool('ProgramSets', 'ShowFilterTree', ShowFilterTree);
   FIni.WriteBool('ProgramSets', 'ShowSearchBox', ShowSearchBox);
   FIni.WriteBool('ProgramSets', 'ShowThumbNails', ShowThumbNails);
+  FIni.WriteBool('ProgramSets', 'ShowMainMenu', ShowMainMenu);
+  FIni.WriteBool('ProgramSets', 'ShowToolbar', ShowToolbar);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonRun', ShowToolbarButtonRun);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonRunSetup', ShowToolbarButtonRunSetup);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonAdd', ShowToolbarButtonAdd);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonEdit', ShowToolbarButtonEdit);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonDelete', ShowToolbarButtonDelete);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonSetup', ShowToolbarButtonSetup);
+  FIni.WriteBool('ProgramSets', 'ShowToolbarButtonHelp', ShowToolbarButtonHelp);
+  FIni.WriteBool('ProgramSets', 'Favorites.Bold', FavoritesBold);
+  FIni.WriteBool('ProgramSets', 'Favorites.Italic', FavoritesItalic);
+  FIni.WriteBool('ProgramSets', 'Favorites.Underline', FavoritesUnderline);
+  FIni.WriteBool('ProgramSets', 'NonFavorites.Bold', NonFavoritesBold);
+  FIni.WriteBool('ProgramSets', 'NonFavorites.Italic', NonFavoritesItalic);
+  FIni.WriteBool('ProgramSets', 'NonFavorites.Underline', NonFavoritesUnderline);
+  FIni.WriteBool('ProgramSets', 'RestoreLastSelectedProfile', RestoreLastSelectedProfile);
+  FIni.WriteString('ProgramSets', 'LastSelectedProfile', LastSelectedProfile);
   FIni.WriteBool('ProgramSets', 'AskBeforeDelete', AskBeforeDelete);
+
+  FIni.WriteBool('ProgramSets', 'MinimizeToTray', MinimizeToTray);
+  FIni.WriteBool('ProgramSets', 'StartWithWindows', StartWithWindows);
+  FIni.WriteBool('ProgramSets', 'SingleInstanceOnly', SingleInstance);
+  FIni.WriteBool('ProgramSets', 'DeleteOnlyInBaseDir', DeleteOnlyInBaseDir);
+  FIni.WriteBool('ProgramSets', 'UseCheckSumsForProfiles', UseChecksumsForProfiles);
+  FIni.WriteString('ProgramSets', 'DeleteToRecycleBin', DeleteToRecycleBin);
+  FIni.WriteBool('ProgramSets', 'OfferRunAsAdmin', OfferRunAsAdmin);
+
+  FIni.WriteString('ProgramSets', 'CommandLineParameters', DOSBoxCommandLineParameters);
+  FIni.WriteBool('ProgramSets', 'Hideconsole', HideDOSBoxConsole);
+  FIni.WriteBool('ProgramSets', 'CenterDOSBoxWindow', CenterDOSBoxWindow);
+  FIni.WriteBool('ProgramSets', 'DisableScreensaver', DisableScreensaver);
+  FIni.WriteBool('ProgramSets', 'WaitOnError', WaitOnError);
+
+  FIni.WriteString('ProgramSets', 'ScummVMAdditionalCommandLine', ScummVMAdditionalCommandLine);
+  FIni.WriteBool('ProgramSets', 'MinimizeOnScummVMStart', MinimizeOnScummVMStart);
+  FIni.WriteBool('ProgramSets', 'CenterScummVMWindow', CenterScummVMWindow);
+  FIni.WriteBool('ProgramSets', 'HideScummVMConsole', HideScummVMConsole);
+  FIni.WriteBool('ProgramSets', 'RestoreWhenScummVMCloses', RestoreWhenScummVMCloses);
+
   FIni.UpdateFile;
 end;
 

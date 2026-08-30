@@ -1,12 +1,10 @@
 unit SetupFormUnit;
 
 { Program options - po ugledu na originalni SetupForm (709x434):
-  kategorije lijevo, sadrzaj desno.
-  Funkcionalne kategorije (UI faza 2): General (stablo/search),
-  Directories (folder igara), DOSBox (bundlovani vs. sopstveni emulator,
-  AskBeforeDelete), ScummVM (putanja do exe-a).
-  Ostale kategorije su jos placeholderi (kao frame-ovi u originalu,
-  po jedan frame po kategoriji - dolaze postepeno). }
+  TreeView kategorija lijevo (kao original), stranica desno.
+  Stranice su u SetupPagesUnit; funkcionalne su General, Directories,
+  Security, DOSBox i ScummVM, ostale su placeholderi dok se ne prenesu
+  odgovarajuci SetupFrame*Unit iz originala. }
 
 {$mode objfpc}{$H+}
 
@@ -14,41 +12,40 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  PrgSetupUnit;
+  ComCtrls, SetupPagesUnit;
+
 
 type
   TSetupForm = class(TForm)
     PanelLeft: TPanel;
-    lbCategories: TListBox;
+    Tree: TTreeView;
     PanelRight: TPanel;
-    lblCategoryTitle: TLabel;
-    lblCategoryDesc: TLabel;
-    chkPlaceholder1: TCheckBox;
-    chkPlaceholder2: TCheckBox;
-    lblPathCaption: TLabel;
-    edtPathPlaceholder: TEdit;
-    btnBrowsePlaceholder: TButton;
-    lblNotImpl: TLabel;
     PanelButtons: TPanel;
+    btnRestoreDefaults: TButton;
     btnOk: TButton;
     btnCancel: TButton;
-    OpenDialogExe: TOpenDialog;
-    SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
-    procedure lbCategoriesClick(Sender: TObject);
+    procedure TreeChange(Sender: TObject; Node: TTreeNode);
     procedure btnOkClick(Sender: TObject);
-    procedure BrowsePlaceholderClick(Sender: TObject);
-    procedure Chk1Click(Sender: TObject);
+    procedure btnRestoreDefaultsClick(Sender: TObject);
   private
     FInitialCategory: Integer;
+    FInitialPage: string;
+    FPages: TList;
+    FCurrentPage: TSetupPage;
+    function AddPage(AParent: TTreeNode; APage: TSetupPage): TTreeNode;
+    procedure BuildPages;
+    procedure ShowPage(APage: TSetupPage);
+    procedure LoadAll;
+    procedure SaveAll;
     procedure SetInitialCategory(AValue: Integer);
-    procedure UpdateCategory;
-    procedure LoadCategoryControls;
-    procedure SaveCurrentCategory;
-    function CurrentCategory: string;
+    procedure SetInitialPage(const AValue: string);
+    procedure SelectFirstPage;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     property InitialCategory: Integer read FInitialCategory write SetInitialCategory;
+    property InitialPage: string read FInitialPage write SetInitialPage;
   end;
 
 var
@@ -57,185 +54,206 @@ var
 implementation
 
 uses
-  DosBoxUnit;
+  PrgSetupUnit;
 
 {$R *.lfm}
 
-const
-  Categories: array[0..11] of string = (
-    'General', 'Appearance', 'Games list', 'Directories', 'Language',
-    'Profile editor', 'Default values', 'DOSBox', 'ScummVM',
-    'Programs', 'Compression', 'Update / Service'
-  );
-  CategoryDesc: array[0..11] of string = (
-    'Basic behaviour of the program window and startup.',
-    'Colours, fonts and general look of the interface.',
-    'Columns, icons and screenshots shown in the games list.',
-    'Folders for games, captures, icons and temporary files.',
-    'Language of the user interface and DOSBox language files.',
-    'Which profile editor is used and its default tabs.',
-    'Default values used when creating a new profile.',
-    'DOSBox emulator used to run DOS games.',
-    'ScummVM path and global ScummVM options.',
-    'External helper programs (encoders, image tools...).',
-    'ZIP/7Z programs and compression level for packages.',
-    'Update checks, statistics, logs and data privacy.'
-  );
-
 constructor TSetupForm.Create(AOwner: TComponent);
 begin
-  FInitialCategory := 0;
+  FInitialCategory := -1;
+  FInitialPage := '';
+  FCurrentPage := nil;
+  FPages := TList.Create;
   inherited Create(AOwner);
+end;
+
+destructor TSetupForm.Destroy;
+begin
+  FPages.Free;
+  inherited Destroy;
+end;
+
+function TSetupForm.AddPage(AParent: TTreeNode; APage: TSetupPage): TTreeNode;
+begin
+  Result := Tree.Items.AddChildObject(AParent, APage.Title, APage);
+  FPages.Add(APage);
+end;
+
+procedure TSetupForm.BuildPages;
+var
+  Root, N: TTreeNode;
+begin
+  Root := AddPage(nil, TBasePage.Create(Self));
+  AddPage(Root, TDirectoriesPage.Create(Self));
+  AddPage(Root, TSecurityPage.Create(Self));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Data privacy',
+    'Data privacy options for statistics, logs and update checks.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Compression',
+    'ZIP/7Z programs and compression level for packages.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Wine support',
+    'Wine integration options (Linux shell scripts, mount remapping).'));
+  Root.Expanded := True;
+
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'User interface',
+    'Colours, fonts and general look of the interface.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Language',
+    'Language of the user interface and DOSBox language files.'));
+  AddPage(Root, TMenuBarPage.Create(Self));
+  AddPage(Root, TSetupToolbarPage.Create(Self));
+  N := AddPage(Root, TSetupGamesListPage.Create(Self));
+  AddPage(N, TPlaceholderPage.Create(Self, 'Columns',
+    'Visible columns and their order in the games list.'));
+  AddPage(N, TPlaceholderPage.Create(Self, 'Screenshot mode',
+    'Appearance of the games list in screenshot mode.'));
+  AddPage(N, TPlaceholderPage.Create(Self, 'Icon mode',
+    'Appearance of the games list in icon mode.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Games list tree',
+    'Appearance of the groups tree.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Screenshots',
+    'Screenshot preview size and appearance.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Image scaling',
+    'Image scaling filter for screenshots and previews.'));
+  Root.Expanded := True;
+
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Profile editor',
+    'Which profile editor is used and its default tabs.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Default values',
+    'Default values used when creating a new profile.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Automatic configuration',
+    'Automatic configuration of new profiles (mounts, screenshot folder).'));
+  Root.Expanded := True;
+
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Programs',
+    'External programs used by the program.'));
+  AddPage(Root, TDOSBoxPage.Create(Self));
+  N := AddPage(Root, TPlaceholderPage.Create(Self, 'Global DOSBox settings',
+    'Global settings that apply to all DOSBox installations.'));
+  AddPage(N, TPlaceholderPage.Create(Self, 'DOSBox extended',
+    'Extended DOSBox features and CVS settings.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'FreeDOS',
+    'Path to FreeDOS and FreeDOS options.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'QBasic',
+    'QBasic program file and parameters.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'User interpreters',
+    'DOSBox based user interpreters.'));
+  AddPage(Root, TScummVMPage.Create(Self));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'More emulators',
+    'Windows based emulators and their parameters.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Wave encoder',
+    'MP3/OGG encoder used for captured sounds.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'ZIP programs',
+    'ZIP/7Z programs used for packages.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Text editor',
+    'External text editor used for configuration files.'));
+  Root.Expanded := True;
+
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Update / Service',
+    'Update checks, statistics, logs and service functions.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Service',
+    'Service functions for profiles and data folders.'));
+  AddPage(Root, TPlaceholderPage.Create(Self, 'Update',
+    'Update checks and download options.'));
+  Root.Expanded := True;
+end;
+
+procedure TSetupForm.ShowPage(APage: TSetupPage);
+begin
+  if APage = nil then Exit;
+  if APage = FCurrentPage then Exit;
+  if FCurrentPage <> nil then
+    FCurrentPage.Visible := False;
+  FCurrentPage := APage;
+  if APage.Parent <> PanelRight then
+    APage.Parent := PanelRight;
+  APage.Align := alClient;
+  APage.Visible := True;
+end;
+
+procedure TSetupForm.TreeChange(Sender: TObject; Node: TTreeNode);
+begin
+  if (Node <> nil) and (Node.Data <> nil) then
+    ShowPage(TSetupPage(Node.Data));
+end;
+
+procedure TSetupForm.LoadAll;
+var
+  i: Integer;
+begin
+  for i := 0 to FPages.Count - 1 do
+    TSetupPage(FPages[i]).LoadSettings;
+end;
+
+procedure TSetupForm.SaveAll;
+var
+  i: Integer;
+begin
+  for i := 0 to FPages.Count - 1 do
+    TSetupPage(FPages[i]).SaveSettings;
+end;
+
+procedure TSetupForm.SelectFirstPage;
+begin
+  if Tree.Items.Count > 0 then
+    Tree.Selected := Tree.Items[0];
 end;
 
 procedure TSetupForm.SetInitialCategory(AValue: Integer);
 begin
   FInitialCategory := AValue;
-  if (lbCategories <> nil) and (AValue >= 0) and (AValue <= High(Categories)) then
-  begin
-    lbCategories.ItemIndex := AValue;
-    UpdateCategory;
-  end;
+  if (Tree <> nil) and (Tree.Items.Count > 0) and
+     (AValue >= 0) and (AValue < Tree.Items.Count) then
+    Tree.Selected := Tree.Items[AValue];
 end;
 
-function TSetupForm.CurrentCategory: string;
-begin
-  Result := '';
-  if (lbCategories.ItemIndex >= 0) and (lbCategories.ItemIndex <= High(Categories)) then
-    Result := Categories[lbCategories.ItemIndex];
-end;
-
-procedure TSetupForm.SaveCurrentCategory;
-begin
-  if PrgSetup = nil then Exit;
-  if CurrentCategory = 'General' then
-  begin
-    PrgSetup.ShowFilterTree := chkPlaceholder1.Checked;
-    PrgSetup.ShowSearchBox := chkPlaceholder2.Checked;
-  end
-  else if CurrentCategory = 'Directories' then
-  begin
-    PrgSetup.GamesDir := Trim(edtPathPlaceholder.Text);
-  end
-  else if CurrentCategory = 'DOSBox' then
-  begin
-    if chkPlaceholder1.Checked then
-      PrgSetup.DOSBoxLocation := ''
-    else
-      PrgSetup.DOSBoxLocation := Trim(edtPathPlaceholder.Text);
-    PrgSetup.AskBeforeDelete := chkPlaceholder2.Checked;
-  end
-  else if CurrentCategory = 'ScummVM' then
-  begin
-    PrgSetup.ScummVMPath := Trim(edtPathPlaceholder.Text);
-  end;
-end;
-
-procedure TSetupForm.LoadCategoryControls;
+procedure TSetupForm.SetInitialPage(const AValue: string);
 var
-  Cat: string;
-  ShowChecks, ShowPath, IsImplemented: Boolean;
+  i: Integer;
+  Page: TSetupPage;
 begin
-  Cat := CurrentCategory;
-  ShowChecks := (Cat = 'General') or (Cat = 'DOSBox');
-  ShowPath := (Cat = 'Directories') or (Cat = 'DOSBox') or (Cat = 'ScummVM');
-  IsImplemented := ShowChecks or ShowPath;
-  chkPlaceholder1.Visible := ShowChecks;
-  chkPlaceholder2.Visible := ShowChecks;
-  lblPathCaption.Visible := ShowPath;
-  edtPathPlaceholder.Visible := ShowPath;
-  btnBrowsePlaceholder.Visible := ShowPath;
-  lblNotImpl.Visible := not IsImplemented;
-  if PrgSetup = nil then Exit;
-
-  if Cat = 'General' then
+  FInitialPage := AValue;
+  if (Tree = nil) or (AValue = '') then Exit;
+  for i := 0 to Tree.Items.Count - 1 do
   begin
-    chkPlaceholder1.Caption := 'Show groups tree';
-    chkPlaceholder1.Checked := PrgSetup.ShowFilterTree;
-    chkPlaceholder2.Caption := 'Show search box';
-    chkPlaceholder2.Checked := PrgSetup.ShowSearchBox;
-  end
-  else if Cat = 'Directories' then
-  begin
-    lblPathCaption.Caption := 'Games folder:';
-    edtPathPlaceholder.Text := PrgSetup.GamesDir;
-  end
-  else if Cat = 'DOSBox' then
-  begin
-    chkPlaceholder1.Caption := 'Use bundled DOSBox Staging (DOSBoxStaging folder)';
-    chkPlaceholder1.Checked := PrgSetup.DOSBoxLocation = '';
-    chkPlaceholder2.Caption := 'Ask before deleting a profile';
-    chkPlaceholder2.Checked := PrgSetup.AskBeforeDelete;
-    lblPathCaption.Caption := 'DOSBox executable or folder (blank = bundled):';
-    edtPathPlaceholder.Text := PrgSetup.DOSBoxLocation;
-    edtPathPlaceholder.Enabled := not chkPlaceholder1.Checked;
-  end
-  else if Cat = 'ScummVM' then
-  begin
-    lblPathCaption.Caption := 'ScummVM executable:';
-    edtPathPlaceholder.Text := PrgSetup.ScummVMPath;
+    Page := TSetupPage(Tree.Items[i].Data);
+    if (Page <> nil) and SameText(Page.Title, AValue) then
+    begin
+      Tree.Selected := Tree.Items[i];
+      Exit;
+    end;
   end;
 end;
 
 procedure TSetupForm.FormCreate(Sender: TObject);
-var
-  i: Integer;
 begin
   EnsurePrgSetup;
-  for i := Low(Categories) to High(Categories) do
-    lbCategories.Items.Add(Categories[i]);
-  lbCategories.ItemIndex := FInitialCategory;
-  UpdateCategory;
-end;
-
-procedure TSetupForm.UpdateCategory;
-var
-  Idx: Integer;
-begin
-  Idx := lbCategories.ItemIndex;
-  if (Idx < 0) or (Idx > High(Categories)) then Exit;
-  lblCategoryTitle.Caption := Categories[Idx];
-  lblCategoryDesc.Caption := CategoryDesc[Idx];
-  if Categories[Idx] = 'DOSBox' then
-    lblCategoryDesc.Caption := lblCategoryDesc.Caption + LineEnding +
-      'Bundled DOSBox Staging ' + BundledDOSBoxVersion + ' (DOSBoxStaging folder).';
-  LoadCategoryControls;
-end;
-
-procedure TSetupForm.lbCategoriesClick(Sender: TObject);
-begin
-  SaveCurrentCategory;
-  UpdateCategory;
+  BuildPages;
+  LoadAll;
+  if FInitialPage <> '' then
+    SetInitialPage(FInitialPage)
+  else if (FInitialCategory >= 0) and (FInitialCategory < Tree.Items.Count) then
+    SetInitialCategory(FInitialCategory)
+  else
+    SelectFirstPage;
 end;
 
 procedure TSetupForm.btnOkClick(Sender: TObject);
 begin
-  SaveCurrentCategory;
+  SaveAll;
+  if (PrgSetup <> nil) and (not PrgSetup.ShowMainMenu) and
+     (not PrgSetup.ShowToolbar) then
+  begin
+    MessageDlg('You cannot hide both the menubar and the toolbar.',
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
   if PrgSetup <> nil then PrgSetup.Save;
   ModalResult := mrOk;
 end;
 
-procedure TSetupForm.Chk1Click(Sender: TObject);
+procedure TSetupForm.btnRestoreDefaultsClick(Sender: TObject);
 begin
-  if CurrentCategory = 'DOSBox' then
-    edtPathPlaceholder.Enabled := not chkPlaceholder1.Checked;
-end;
-
-procedure TSetupForm.BrowsePlaceholderClick(Sender: TObject);
-begin
-  if CurrentCategory = 'Directories' then
-  begin
-    SelectDirectoryDialog1.Title := 'Choose games folder';
-    SelectDirectoryDialog1.InitialDir := edtPathPlaceholder.Text;
-    if SelectDirectoryDialog1.Execute then
-      edtPathPlaceholder.Text := IncludeTrailingPathDelimiter(SelectDirectoryDialog1.FileName);
-  end
-  else
-  begin
-    OpenDialogExe.FileName := edtPathPlaceholder.Text;
-    if OpenDialogExe.Execute then
-      edtPathPlaceholder.Text := OpenDialogExe.FileName;
-  end;
+  if FCurrentPage <> nil then
+    FCurrentPage.RestoreDefaults;
 end;
 
 end.

@@ -130,12 +130,16 @@ type
     procedure ViewSearchClick(Sender: TObject);
     procedure ViewReportClick(Sender: TObject);
     procedure ViewIconsClick(Sender: TObject);
+    procedure GamesListCustomDrawItem(Sender: TCustomListView; Item: TListItem;
+      State: TCustomDrawState; var DefaultDraw: Boolean);
+    procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
   private
     FProfiles: TList;
     FUpdatingNotes: Boolean;
     FTestShown: Boolean;
     FProfilesDir: string;
     FSetupInitialCategory: Integer;
+    FSetupInitialPage: string;
     FCurrentCaptureDir: string;
     FThumbs: TList; // TBitmap thumbnaili, paralelno FThumbFiles
     FIconCache: TStringList; // puni put ikone -> index u GameIconImageList
@@ -144,6 +148,7 @@ type
     function ResolveIconFile(P: TGameProfile): string;
     function IconIndexForProfile(P: TGameProfile): Integer;
     procedure ApplySettingsVisibility;
+    procedure RestoreLastSelected;
     procedure UpdateCaptureLists;
     procedure FillTree;
     procedure RefreshList;
@@ -408,7 +413,8 @@ begin
   GamesListView.SmallImages := GameIconImageList;
   GamesListView.LargeImages := GameIconImageList;
   FUpdatingNotes := False;
-  FSetupInitialCategory := 0;
+  FSetupInitialCategory := -1;
+  FSetupInitialPage := '';
   EnsurePrgSetup;
   LoadInitialProfiles;
 
@@ -424,21 +430,92 @@ begin
   Col := SoundListView.Columns.Add; Col.Caption := 'Sound'; Col.Width := 300;
   Col := VideoListView.Columns.Add; Col.Caption := 'Video'; Col.Width := 300;
 
+  GamesListView.OnCustomDrawItem := @GamesListCustomDrawItem;
+
   FillTree;
   RefreshList;
   ApplySettingsVisibility;
+  RestoreLastSelected;
   SetStatus('Ready');
 end;
 
 procedure TMainForm.ApplySettingsVisibility;
 begin
   if PrgSetup = nil then Exit;
+
+  if PrgSetup.ShowMainMenu then Menu := MainMenu1 else Menu := nil;
+  MenuViewMenubar.Checked := PrgSetup.ShowMainMenu;
+
+  PanelTop.Visible := PrgSetup.ShowToolbar;
+  MenuViewToolbar.Checked := PrgSetup.ShowToolbar;
+  btnRun.Visible := PrgSetup.ShowToolbarButtonRun;
+  btnRunSetup.Visible := PrgSetup.ShowToolbarButtonRunSetup;
+  btnAdd.Visible := PrgSetup.ShowToolbarButtonAdd;
+  btnEdit.Visible := PrgSetup.ShowToolbarButtonEdit;
+  btnDelete.Visible := PrgSetup.ShowToolbarButtonDelete;
+  btnSetup.Visible := PrgSetup.ShowToolbarButtonSetup;
+  btnHelp.Visible := PrgSetup.ShowToolbarButtonHelp;
+
   PanelLeft.Visible := PrgSetup.ShowFilterTree;
   SplitterLeft.Visible := PrgSetup.ShowFilterTree;
   MenuViewTree.Checked := PrgSetup.ShowFilterTree;
   SearchEdit.Visible := PrgSetup.ShowSearchBox;
   lblSearch.Visible := PrgSetup.ShowSearchBox;
   MenuViewSearch.Checked := PrgSetup.ShowSearchBox;
+end;
+
+procedure TMainForm.RestoreLastSelected;
+var
+  i: Integer;
+  P: TGameProfile;
+begin
+  if (PrgSetup = nil) or (not PrgSetup.RestoreLastSelectedProfile) then Exit;
+  if PrgSetup.LastSelectedProfile = '' then Exit;
+  for i := 0 to GamesListView.Items.Count - 1 do
+  begin
+    P := TGameProfile(GamesListView.Items[i].Data);
+    if (P <> nil) and SameText(P.ProfileFile, PrgSetup.LastSelectedProfile) then
+    begin
+      GamesListView.Items[i].Selected := True;
+      GamesListView.Items[i].Focused := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TMainForm.GamesListCustomDrawItem(Sender: TCustomListView;
+  Item: TListItem; State: TCustomDrawState; var DefaultDraw: Boolean);
+var
+  P: TGameProfile;
+  Style: TFontStyles;
+begin
+  if (PrgSetup = nil) or (Item = nil) then Exit;
+  P := TGameProfile(Item.Data);
+  if P = nil then Exit;
+  Style := [];
+  if P.Favorite then
+  begin
+    if PrgSetup.FavoritesBold then Include(Style, fsBold);
+    if PrgSetup.FavoritesItalic then Include(Style, fsItalic);
+    if PrgSetup.FavoritesUnderline then Include(Style, fsUnderline);
+  end
+  else
+  begin
+    if PrgSetup.NonFavoritesBold then Include(Style, fsBold);
+    if PrgSetup.NonFavoritesItalic then Include(Style, fsItalic);
+    if PrgSetup.NonFavoritesUnderline then Include(Style, fsUnderline);
+  end;
+  Sender.Canvas.Font.Style := Style;
+end;
+
+procedure TMainForm.FormClose(Sender: TObject; var CloseAction: TCloseAction);
+var
+  P: TGameProfile;
+begin
+  if PrgSetup = nil then Exit;
+  P := SelectedProfile;
+  if P <> nil then PrgSetup.LastSelectedProfile := P.ProfileFile;
+  PrgSetup.Save;
 end;
 
 procedure TMainForm.FormDestroy(Sender: TObject);
@@ -499,7 +576,12 @@ begin
     else if Arg = '--test-form=setup' then SetupClick(Self)
     else if Arg = '--test-form=setup-dosbox' then
     begin
-      FSetupInitialCategory := 7; // DOSBox kategorija
+      FSetupInitialPage := 'DOSBox';
+      SetupClick(Self);
+    end
+    else if Copy(Arg, 1, Length('--test-form=setup-page:')) = '--test-form=setup-page:' then
+    begin
+      FSetupInitialPage := Copy(Arg, Length('--test-form=setup-page:') + 1, MaxInt);
       SetupClick(Self);
     end
     else if Arg = '--test-form=wizard' then AddWizardClick(Self)
@@ -692,7 +774,9 @@ var
 begin
   F := TSetupForm.Create(Self);
   try
-    if FSetupInitialCategory >= 0 then
+    if FSetupInitialPage <> '' then
+      F.InitialPage := FSetupInitialPage
+    else if FSetupInitialCategory >= 0 then
       F.InitialCategory := FSetupInitialCategory;
     if F.ShowModal = mrOk then
     begin
@@ -1280,12 +1364,22 @@ procedure TMainForm.ViewMenubarClick(Sender: TObject);
 begin
   TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
   if TMenuItem(Sender).Checked then Menu := MainMenu1 else Menu := nil;
+  if PrgSetup <> nil then
+  begin
+    PrgSetup.ShowMainMenu := TMenuItem(Sender).Checked;
+    PrgSetup.Save;
+  end;
 end;
 
 procedure TMainForm.ViewToolbarClick(Sender: TObject);
 begin
   TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
   PanelTop.Visible := TMenuItem(Sender).Checked;
+  if PrgSetup <> nil then
+  begin
+    PrgSetup.ShowToolbar := TMenuItem(Sender).Checked;
+    PrgSetup.Save;
+  end;
 end;
 
 procedure TMainForm.ViewTreeClick(Sender: TObject);

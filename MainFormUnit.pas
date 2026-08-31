@@ -958,6 +958,7 @@ var
   P: TGameProfile;
 begin
   P := TGameProfile.Create;
+  P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
   F := TProfileEditorForm.Create(Self);
   try
     F.Profile := P;
@@ -1010,9 +1011,14 @@ var
 begin
   F := TWizardForm.Create(Self);
   try
+    F.ProfilesBaseDir :=
+      ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
     if F.ShowModal = mrOk then
     begin
       P := TGameProfile.Create;
+      P.BaseDir := F.ProfilesBaseDir;
+      if F.StoredCaptureDir <> '' then
+        P.CaptureDir := F.StoredCaptureDir;
       P.GameExe := StoredPath(F.GameExeFile);
       if F.GameName <> '' then
         P.Name := F.GameName

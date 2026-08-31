@@ -117,20 +117,23 @@ uses
 
 procedure TProfileEditorForm.InternetClick(Sender: TObject);
 var
-  NM, GN, DV, PB, YR, NT, CaptureDir: string;
-  B: TBitBtn;
+  NM, GN, DV, PB, YR, NT, CaptureDir, AbsBase, StoredCapture: string;
 begin
   CaptureDir := '';
+  StoredCapture := '';
   if (FProfile <> nil) and (Trim(FProfile.CaptureDir) <> '') then
     CaptureDir := FProfile.ResolvePath(FProfile.CaptureDir);
   if CaptureDir = '' then
   begin
-    if (PrgSetup <> nil) and (FProfile <> nil) then
-      CaptureDir := MakeAbsPath(PrgSetup.CaptureDefaultPath, FProfile.BaseDir);
-    if CaptureDir <> '' then
-      CaptureDir := CaptureDir + Trim(edtName.Text);
+    { novi profil / prazan captures: skidaj u Capture\<Ime>\ ispod
+      BaseDir profila (kao oracle profili) i upisi tu relativnu putanju
+      u edtCaptureDir, da se slike poslije vide u Screenshots tabu }
+    AbsBase := '';
+    if FProfile <> nil then AbsBase := FProfile.BaseDir;
+    if AbsBase = '' then AbsBase := FindProgramDir;
+    StoredCapture := '.\Capture\' + Trim(edtName.Text) + '\';
+    CaptureDir := MakeAbsPath(StoredCapture, AbsBase);
   end;
-  B := nil;
   if ShowTGDBDataReader(Self, Trim(edtName.Text), CaptureDir,
       NM, GN, DV, PB, YR, NT) then
   begin
@@ -140,6 +143,8 @@ begin
     if PB <> '' then edtPublisher.Text := PB;
     if YR <> '' then edtYear.Text := YR;
     if NT <> '' then memoNotes.Text := NT;
+    if (StoredCapture <> '') and (Trim(edtCaptureDir.Text) = '') then
+      edtCaptureDir.Text := '.\Capture\' + Trim(edtName.Text) + '\';
   end;
 end;
 

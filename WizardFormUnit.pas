@@ -73,6 +73,11 @@ type
     function GameFavorite: Boolean;
     function GameNotes: string;
     function OpenEditorAfter: Boolean;
+    { MainForm postavi: roditelj Confs foldera (BaseDir novog profila);
+      StoredCaptureDir: relativna captures putanja kad se slike skinu }
+  public
+    ProfilesBaseDir: string;
+    StoredCaptureDir: string;
   end;
 
 var
@@ -163,12 +168,12 @@ end;
 
 procedure TWizardForm.InternetClick(Sender: TObject);
 var
-  NM, GN, DV, PB, YR, NT, CaptureDir: string;
+  NM, GN, DV, PB, YR, NT, CaptureDir, AbsBase: string;
 begin
-  CaptureDir := '';
-  if PrgSetup <> nil then
-    CaptureDir := MakeAbsPath(PrgSetup.CaptureDefaultPath, FindProgramDir) +
-      Trim(edtGameName.Text);
+  AbsBase := ProfilesBaseDir;
+  if AbsBase = '' then AbsBase := FindProgramDir;
+  StoredCaptureDir := '.\Capture\' + Trim(edtGameName.Text) + '\';
+  CaptureDir := MakeAbsPath(StoredCaptureDir, AbsBase);
   if ShowTGDBDataReader(Self, Trim(edtGameName.Text), CaptureDir,
       NM, GN, DV, PB, YR, NT) then
   begin
@@ -178,7 +183,10 @@ begin
     if PB <> '' then edtPublisher.Text := PB;
     if YR <> '' then edtYear.Text := YR;
     if NT <> '' then memoNotes.Text := NT;
-  end;
+    StoredCaptureDir := '.\Capture\' + Trim(edtGameName.Text) + '\';
+  end
+  else
+    StoredCaptureDir := '';
 end;
 
 procedure TWizardForm.UpdateStep;

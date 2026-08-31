@@ -21,7 +21,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     Height = 24
     TabOrder = 0
   end
-  object btnBrowseFolder: TButton
+  object btnBrowseFolder: TBitBtn
     Left = 598
     Top = 12
     Width = 70
@@ -30,7 +30,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     OnClick = btnBrowseFolderClick
     TabOrder = 1
   end
-  object btnScan: TButton
+  object btnScan: TBitBtn
     Left = 676
     Top = 12
     Width = 68
@@ -105,7 +105,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     OnChange = cbProgramFileChange
     TabOrder = 7
   end
-  object btnSelectAll: TButton
+  object btnSelectAll: TBitBtn
     Left = 598
     Top = 388
     Width = 70
@@ -114,7 +114,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     OnClick = btnSelectAllClick
     TabOrder = 8
   end
-  object btnSelectNone: TButton
+  object btnSelectNone: TBitBtn
     Left = 676
     Top = 388
     Width = 70
@@ -131,7 +131,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 10
-    object btnAddSelected: TButton
+    object btnAddSelected: TBitBtn
       Left = 542
       Top = 10
       Width = 130
@@ -141,7 +141,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
       OnClick = btnAddSelectedClick
       TabOrder = 0
     end
-    object btnClose: TButton
+    object btnClose: TBitBtn
       Left = 680
       Top = 10
       Width = 70

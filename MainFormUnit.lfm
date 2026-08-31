@@ -19,7 +19,7 @@ object MainForm: TMainForm
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
-    object btnRun: TButton
+    object btnRun: TBitBtn
       Left = 8
       Top = 6
       Width = 75
@@ -28,7 +28,7 @@ object MainForm: TMainForm
       OnClick = RunClick
       TabOrder = 0
     end
-    object btnRunSetup: TButton
+    object btnRunSetup: TBitBtn
       Left = 88
       Top = 6
       Width = 85
@@ -37,7 +37,7 @@ object MainForm: TMainForm
       OnClick = RunSetupClick
       TabOrder = 1
     end
-    object btnAdd: TButton
+    object btnAdd: TBitBtn
       Left = 178
       Top = 6
       Width = 75
@@ -46,7 +46,7 @@ object MainForm: TMainForm
       OnClick = AddClick
       TabOrder = 2
     end
-    object btnEdit: TButton
+    object btnEdit: TBitBtn
       Left = 258
       Top = 6
       Width = 75
@@ -55,7 +55,7 @@ object MainForm: TMainForm
       OnClick = EditClick
       TabOrder = 3
     end
-    object btnDelete: TButton
+    object btnDelete: TBitBtn
       Left = 338
       Top = 6
       Width = 75
@@ -64,7 +64,7 @@ object MainForm: TMainForm
       OnClick = DeleteClick
       TabOrder = 4
     end
-    object btnSetup: TButton
+    object btnSetup: TBitBtn
       Left = 418
       Top = 6
       Width = 130
@@ -73,7 +73,7 @@ object MainForm: TMainForm
       OnClick = SetupClick
       TabOrder = 5
     end
-    object btnHelp: TButton
+    object btnHelp: TBitBtn
       Left = 553
       Top = 6
       Width = 75
@@ -231,6 +231,7 @@ object MainForm: TMainForm
           RowSelect = True
           TabOrder = 0
           ViewStyle = vsReport
+          OnDblClick = VideoDblClick
         end
         object lblVideosInfo: TLabel
           Left = 0

@@ -12,7 +12,7 @@ unit WizardFormUnit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Buttons;
 
 type
   TWizardForm = class(TForm)
@@ -22,10 +22,10 @@ type
     lblStepDesc: TLabel;
     lblGameExe: TLabel;
     edtGameExe: TEdit;
-    btnBrowse: TButton;
+    btnBrowse: TBitBtn;
     lblSetupExe: TLabel;
     edtSetupExe: TEdit;
-    btnBrowseSetup: TButton;
+    btnBrowseSetup: TBitBtn;
     lblFolderInfo: TLabel;
     lblGameName: TLabel;
     edtGameName: TEdit;
@@ -43,10 +43,10 @@ type
     memoSummary: TMemo;
     chkOpenEditor: TCheckBox;
     PanelButtons: TPanel;
-    btnBack: TButton;
-    btnNext: TButton;
-    btnFinish: TButton;
-    btnCancel: TButton;
+    btnBack: TBitBtn;
+    btnNext: TBitBtn;
+    btnFinish: TBitBtn;
+    btnCancel: TBitBtn;
     OpenDialogExe: TOpenDialog;
     procedure FormCreate(Sender: TObject);
     procedure btnNextClick(Sender: TObject);
@@ -56,6 +56,8 @@ type
     procedure btnBrowseSetupClick(Sender: TObject);
   private
     FStep: Integer;
+    FBtnInternet: TBitBtn;
+    procedure InternetClick(Sender: TObject);
     procedure UpdateStep;
     procedure UpdateFolderInfo;
     function DetectedSetupFile: string;
@@ -78,6 +80,9 @@ var
 
 implementation
 
+uses
+  DialogIconsUnit, PrgSetupUnit, DataReaderFormUnit;
+
 {$R *.lfm}
 
 const
@@ -96,6 +101,12 @@ const
 
 procedure TWizardForm.FormCreate(Sender: TObject);
 begin
+  SetBtnGlyph(btnBack, 'resultset_previous.gif');
+  SetBtnGlyph(btnNext, 'resultset_next.gif');
+  SetBtnGlyph(btnFinish, 'accept.gif');
+  SetBtnGlyph(btnCancel, 'door_in.gif');
+  SetBtnGlyph(btnBrowse, 'folder_page.gif');
+  SetBtnGlyph(btnBrowseSetup, 'folder_page.gif');
   FStep := 0;
   UpdateStep;
 end;
@@ -150,6 +161,26 @@ begin
       'No setup program found in this folder.';
 end;
 
+procedure TWizardForm.InternetClick(Sender: TObject);
+var
+  NM, GN, DV, PB, YR, NT, CaptureDir: string;
+begin
+  CaptureDir := '';
+  if PrgSetup <> nil then
+    CaptureDir := MakeAbsPath(PrgSetup.CaptureDefaultPath, FindProgramDir) +
+      Trim(edtGameName.Text);
+  if ShowTGDBDataReader(Self, Trim(edtGameName.Text), CaptureDir,
+      NM, GN, DV, PB, YR, NT) then
+  begin
+    if NM <> '' then edtGameName.Text := NM;
+    if GN <> '' then cbGenre.Text := GN;
+    if DV <> '' then edtDeveloper.Text := DV;
+    if PB <> '' then edtPublisher.Text := PB;
+    if YR <> '' then edtYear.Text := YR;
+    if NT <> '' then memoNotes.Text := NT;
+  end;
+end;
+
 procedure TWizardForm.UpdateStep;
 var
   IsStep0, IsStep1, IsStep2: Boolean;
@@ -171,6 +202,7 @@ begin
   btnBrowseSetup.Visible := IsStep0;
   lblFolderInfo.Visible := IsStep0;
 
+  if FBtnInternet <> nil then FBtnInternet.Visible := IsStep1;
   lblGameName.Visible := IsStep1;
   edtGameName.Visible := IsStep1;
   lblGenre.Visible := IsStep1;

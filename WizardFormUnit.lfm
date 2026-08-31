@@ -56,7 +56,7 @@ object WizardForm: TWizardForm
     Height = 24
     TabOrder = 0
   end
-  object btnBrowse: TButton
+  object btnBrowse: TBitBtn
     Left = 424
     Top = 170
     Width = 110
@@ -79,7 +79,7 @@ object WizardForm: TWizardForm
     Height = 24
     TabOrder = 2
   end
-  object btnBrowseSetup: TButton
+  object btnBrowseSetup: TBitBtn
     Left = 424
     Top = 234
     Width = 110
@@ -221,7 +221,7 @@ object WizardForm: TWizardForm
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 13
-    object btnBack: TButton
+    object btnBack: TBitBtn
       Left = 16
       Top = 10
       Width = 90
@@ -230,7 +230,7 @@ object WizardForm: TWizardForm
       OnClick = btnBackClick
       TabOrder = 0
     end
-    object btnNext: TButton
+    object btnNext: TBitBtn
       Left = 254
       Top = 10
       Width = 90
@@ -240,7 +240,7 @@ object WizardForm: TWizardForm
       OnClick = btnNextClick
       TabOrder = 1
     end
-    object btnFinish: TButton
+    object btnFinish: TBitBtn
       Left = 352
       Top = 10
       Width = 90
@@ -251,7 +251,7 @@ object WizardForm: TWizardForm
       OnClick = btnFinishClick
       TabOrder = 2
     end
-    object btnCancel: TButton
+    object btnCancel: TBitBtn
       Left = 450
       Top = 10
       Width = 90

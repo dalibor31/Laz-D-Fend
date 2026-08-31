@@ -10,7 +10,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, GameProfileUnit;
+  ComCtrls, Buttons, GameProfileUnit;
 
 type
   TProfileEditorForm = class(TForm)
@@ -27,7 +27,7 @@ type
     lblYear: TLabel;
     lblIcon: TLabel;
     edtIcon: TEdit;
-    btnBrowseIcon: TButton;
+    btnBrowseIcon: TBitBtn;
     edtName: TEdit;
     cbGenre: TComboBox;
     edtDeveloper: TEdit;
@@ -38,15 +38,15 @@ type
     memoNotes: TMemo;
     lblGameExe: TLabel;
     edtGameExe: TEdit;
-    btnBrowseGameExe: TButton;
+    btnBrowseGameExe: TBitBtn;
     lblGameParams: TLabel;
     edtGameParams: TEdit;
     lblSetupExe: TLabel;
     edtSetupExe: TEdit;
-    btnBrowseSetupExe: TButton;
+    btnBrowseSetupExe: TBitBtn;
     lblDataDir: TLabel;
     edtDataDir: TEdit;
-    btnBrowseDataDir: TButton;
+    btnBrowseDataDir: TBitBtn;
     lblCaptureDir: TLabel;
     edtCaptureDir: TEdit;
     chkFullscreen: TCheckBox;
@@ -72,13 +72,13 @@ type
     memoAutoexec: TMemo;
     lblMounts: TLabel;
     lbMounts: TListBox;
-    btnMountAdd: TButton;
-    btnMountEdit: TButton;
-    btnMountDelete: TButton;
-    btnMountDeleteAll: TButton;
+    btnMountAdd: TBitBtn;
+    btnMountEdit: TBitBtn;
+    btnMountDelete: TBitBtn;
+    btnMountDeleteAll: TBitBtn;
     PanelButtons: TPanel;
-    btnOk: TButton;
-    btnCancel: TButton;
+    btnOk: TBitBtn;
+    btnCancel: TBitBtn;
     OpenDialogExe: TOpenDialog;
     OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
@@ -95,6 +95,7 @@ type
   private
     FProfile: TGameProfile;
     FDataDirAtLoad: string;
+    procedure InternetClick(Sender: TObject);
     function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
     procedure SaveToProfile;
@@ -108,12 +109,69 @@ var
 implementation
 
 uses
+  DialogIconsUnit,
+  PrgSetupUnit, DataReaderFormUnit,
   ProfileMountEditorFormUnit;
 
 {$R *.lfm}
 
-procedure TProfileEditorForm.FormShow(Sender: TObject);
+procedure TProfileEditorForm.InternetClick(Sender: TObject);
+var
+  NM, GN, DV, PB, YR, NT, CaptureDir: string;
+  B: TBitBtn;
 begin
+  CaptureDir := '';
+  if (FProfile <> nil) and (Trim(FProfile.CaptureDir) <> '') then
+    CaptureDir := FProfile.ResolvePath(FProfile.CaptureDir);
+  if CaptureDir = '' then
+  begin
+    if (PrgSetup <> nil) and (FProfile <> nil) then
+      CaptureDir := MakeAbsPath(PrgSetup.CaptureDefaultPath, FProfile.BaseDir);
+    if CaptureDir <> '' then
+      CaptureDir := CaptureDir + Trim(edtName.Text);
+  end;
+  B := nil;
+  if ShowTGDBDataReader(Self, Trim(edtName.Text), CaptureDir,
+      NM, GN, DV, PB, YR, NT) then
+  begin
+    if NM <> '' then edtName.Text := NM;
+    if GN <> '' then cbGenre.Text := GN;
+    if DV <> '' then edtDeveloper.Text := DV;
+    if PB <> '' then edtPublisher.Text := PB;
+    if YR <> '' then edtYear.Text := YR;
+    if NT <> '' then memoNotes.Text := NT;
+  end;
+end;
+
+procedure TProfileEditorForm.FormShow(Sender: TObject);
+var
+  B: TBitBtn;
+begin
+  if FindComponent('btnInternet') = nil then
+  begin
+    B := TBitBtn.Create(Self);
+    B.Name := 'btnInternet';
+    B.Parent := PanelButtons;
+    B.Left := 8;
+    B.Top := btnOk.Top;
+    B.Width := 120;
+    B.Height := btnOk.Height;
+    B.Caption := 'Internet...';
+    B.OnClick := @InternetClick;
+  end
+  else
+    B := TBitBtn(FindComponent('btnInternet'));
+  SetBtnGlyph(B, 'page_world.gif');
+  SetBtnGlyph(btnOk, 'accept.gif');
+  SetBtnGlyph(btnCancel, 'door_in.gif');
+  SetBtnGlyph(btnBrowseGameExe, 'folder_page.gif');
+  SetBtnGlyph(btnBrowseSetupExe, 'folder_page.gif');
+  SetBtnGlyph(btnBrowseDataDir, 'folder_go.gif');
+  SetBtnGlyph(btnBrowseIcon, 'picture.gif');
+  SetBtnGlyph(btnMountAdd, 'add.gif');
+  SetBtnGlyph(btnMountEdit, 'pencil.gif');
+  SetBtnGlyph(btnMountDelete, 'delete.gif');
+  SetBtnGlyph(btnMountDeleteAll, 'delete.gif');
   if FProfile <> nil then LoadFromProfile;
 end;
 

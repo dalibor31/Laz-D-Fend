@@ -111,7 +111,7 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 24
         TabOrder = 5
       end
-      object btnBrowseIcon: TButton
+      object btnBrowseIcon: TBitBtn
         Left = 503
         Top = 204
         Width = 115
@@ -161,7 +161,7 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 24
         TabOrder = 0
       end
-      object btnBrowseGameExe: TButton
+      object btnBrowseGameExe: TBitBtn
         Left = 592
         Top = 16
         Width = 115
@@ -198,7 +198,7 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 24
         TabOrder = 3
       end
-      object btnBrowseSetupExe: TButton
+      object btnBrowseSetupExe: TBitBtn
         Left = 592
         Top = 92
         Width = 115
@@ -221,7 +221,7 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 24
         TabOrder = 5
       end
-      object btnBrowseDataDir: TButton
+      object btnBrowseDataDir: TBitBtn
         Left = 592
         Top = 130
         Width = 115
@@ -464,7 +464,7 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 110
         TabOrder = 0
       end
-      object btnMountAdd: TButton
+      object btnMountAdd: TBitBtn
         Left = 16
         Top = 158
         Width = 110
@@ -473,7 +473,7 @@ object ProfileEditorForm: TProfileEditorForm
         OnClick = MountAddClick
         TabOrder = 1
       end
-      object btnMountEdit: TButton
+      object btnMountEdit: TBitBtn
         Left = 134
         Top = 158
         Width = 110
@@ -482,7 +482,7 @@ object ProfileEditorForm: TProfileEditorForm
         OnClick = MountEditClick
         TabOrder = 2
       end
-      object btnMountDelete: TButton
+      object btnMountDelete: TBitBtn
         Left = 252
         Top = 158
         Width = 110
@@ -491,7 +491,7 @@ object ProfileEditorForm: TProfileEditorForm
         OnClick = MountDeleteClick
         TabOrder = 3
       end
-      object btnMountDeleteAll: TButton
+      object btnMountDeleteAll: TBitBtn
         Left = 370
         Top = 158
         Width = 110
@@ -524,7 +524,7 @@ object ProfileEditorForm: TProfileEditorForm
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 1
-    object btnOk: TButton
+    object btnOk: TBitBtn
       Left = 560
       Top = 10
       Width = 100
@@ -534,7 +534,7 @@ object ProfileEditorForm: TProfileEditorForm
       OnClick = btnOkClick
       TabOrder = 0
     end
-    object btnCancel: TButton
+    object btnCancel: TBitBtn
       Left = 668
       Top = 10
       Width = 100

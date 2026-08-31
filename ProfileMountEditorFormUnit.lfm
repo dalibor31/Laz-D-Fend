@@ -38,7 +38,7 @@ object ProfileMountEditorForm: TProfileMountEditorForm
     Height = 24
     TabOrder = 1
   end
-  object btnBrowsePath: TButton
+  object btnBrowsePath: TBitBtn
     Left = 452
     Top = 50
     Width = 92
@@ -54,7 +54,7 @@ object ProfileMountEditorForm: TProfileMountEditorForm
     Height = 110
     TabOrder = 3
   end
-  object btnAddFiles: TButton
+  object btnAddFiles: TBitBtn
     Left = 452
     Top = 50
     Width = 92
@@ -63,7 +63,7 @@ object ProfileMountEditorForm: TProfileMountEditorForm
     OnClick = AddFilesClick
     TabOrder = 4
   end
-  object btnRemoveFile: TButton
+  object btnRemoveFile: TBitBtn
     Left = 452
     Top = 84
     Width = 92
@@ -170,7 +170,7 @@ object ProfileMountEditorForm: TProfileMountEditorForm
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 11
-    object btnOk: TButton
+    object btnOk: TBitBtn
       Left = 350
       Top = 10
       Width = 100
@@ -180,7 +180,7 @@ object ProfileMountEditorForm: TProfileMountEditorForm
       OnClick = btnOkClick
       TabOrder = 0
     end
-    object btnCancel: TButton
+    object btnCancel: TBitBtn
       Left = 458
       Top = 10
       Width = 100

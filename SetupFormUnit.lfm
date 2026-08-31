@@ -42,7 +42,7 @@ object SetupForm: TSetupForm
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 2
-    object btnRestoreDefaults: TButton
+    object btnRestoreDefaults: TBitBtn
       Left = 12
       Top = 10
       Width = 150
@@ -51,7 +51,7 @@ object SetupForm: TSetupForm
       OnClick = btnRestoreDefaultsClick
       TabOrder = 0
     end
-    object btnOk: TButton
+    object btnOk: TBitBtn
       Left = 500
       Top = 10
       Width = 100
@@ -61,7 +61,7 @@ object SetupForm: TSetupForm
       OnClick = btnOkClick
       TabOrder = 1
     end
-    object btnCancel: TButton
+    object btnCancel: TBitBtn
       Left = 608
       Top = 10
       Width = 100

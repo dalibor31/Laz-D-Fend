@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, Dialogs, CheckLst,
-  PrgSetupUnit;
+  Buttons, PrgSetupUnit;
 
 type
   TSetupPage = class(TPanel)
@@ -29,7 +29,7 @@ type
     function AddCheckBox(const ACaption: string; ALeft, ATop, AWidth: Integer): TCheckBox;
     function AddEdit(ALeft, ATop, AWidth: Integer): TEdit;
     function AddPathRow(const ACaption: string; ATop, ATag: Integer;
-      out AEdit: TEdit; AOnBrowse: TNotifyEvent): TButton;
+      out AEdit: TEdit; AOnBrowse: TNotifyEvent): TBitBtn;
   public
     constructor Create(AOwner: TComponent); override;
     procedure LoadSettings; virtual;
@@ -176,7 +176,7 @@ type
 implementation
 
 uses
-  DosBoxUnit;
+  DosBoxUnit, DialogIconsUnit;
 
 { TSetupPage }
 
@@ -259,17 +259,18 @@ begin
 end;
 
 function TSetupPage.AddPathRow(const ACaption: string; ATop, ATag: Integer;
-  out AEdit: TEdit; AOnBrowse: TNotifyEvent): TButton;
+  out AEdit: TEdit; AOnBrowse: TNotifyEvent): TBitBtn;
 begin
   AddLabel(ACaption, 16, ATop, 470);
   AEdit := AddEdit(16, ATop + 18, 380);
-  Result := TButton.Create(Self);
+  Result := TBitBtn.Create(Self);
   Result.Parent := Self;
   Result.Left := 404;
   Result.Top := ATop + 17;
   Result.Width := 80;
   Result.Height := 26;
   Result.Caption := 'Browse...';
+  SetBtnGlyph(Result, 'folder_page.gif');
   Result.Tag := ATag;
   Result.OnClick := AOnBrowse;
 end;
@@ -367,7 +368,7 @@ var
   Edit: TEdit;
   StartDir: string;
 begin
-  case (Sender as TButton).Tag of
+  case (Sender as TBitBtn).Tag of
     0: Edit := FBaseDirEdit;
     1: Edit := FGameDirEdit;
     2: Edit := FDataDirEdit;
@@ -503,20 +504,21 @@ end;
 
 procedure TDOSBoxPage.BuildPage;
 var
-  B: TButton;
+  B: TBitBtn;
 begin
   FBundled := AddCheckBox('Use bundled DOSBox Staging (DOSBoxStaging folder)', 16, 78, 460);
   FBundled.OnClick := @BundledClick;
 
   AddLabel('DOSBox executable or folder (blank = bundled):', 16, 106, 470);
   FDosBoxEdit := AddEdit(16, 124, 380);
-  B := TButton.Create(Self);
+  B := TBitBtn.Create(Self);
   B.Parent := Self;
   B.Left := 404;
   B.Top := 123;
   B.Width := 80;
   B.Height := 26;
   B.Caption := 'Browse...';
+  SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @BrowseClick;
 
   AddLabel('Additional command line parameters when calling DOSBox:', 16, 160, 470);
@@ -759,17 +761,18 @@ end;
 
 procedure TScummVMPage.BuildPage;
 var
-  B: TButton;
+  B: TBitBtn;
 begin
   AddLabel('ScummVM folder:', 16, 78, 470);
   FPathEdit := AddEdit(16, 96, 380);
-  B := TButton.Create(Self);
+  B := TBitBtn.Create(Self);
   B.Parent := Self;
   B.Left := 404;
   B.Top := 95;
   B.Width := 80;
   B.Height := 26;
   B.Caption := 'Browse...';
+  SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @BrowseClick;
 
   FMinimizeOnStart := AddCheckBox('Minimize program when ScummVM starts', 16, 134, 460);

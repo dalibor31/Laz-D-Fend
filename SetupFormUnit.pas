@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, SetupPagesUnit;
+  ComCtrls, Buttons, SetupPagesUnit;
 
 
 type
@@ -21,9 +21,9 @@ type
     Tree: TTreeView;
     PanelRight: TPanel;
     PanelButtons: TPanel;
-    btnRestoreDefaults: TButton;
-    btnOk: TButton;
-    btnCancel: TButton;
+    btnRestoreDefaults: TBitBtn;
+    btnOk: TBitBtn;
+    btnCancel: TBitBtn;
     procedure FormCreate(Sender: TObject);
     procedure TreeChange(Sender: TObject; Node: TTreeNode);
     procedure btnOkClick(Sender: TObject);
@@ -33,6 +33,9 @@ type
     FInitialPage: string;
     FPages: TList;
     FCurrentPage: TSetupPage;
+    FTreeImages: TImageList;
+    procedure LoadSetupTreeIcons;
+    function SetupTreeImageIndex(const ATitle: string): Integer;
     function AddPage(AParent: TTreeNode; APage: TSetupPage): TTreeNode;
     procedure BuildPages;
     procedure ShowPage(APage: TSetupPage);
@@ -54,6 +57,7 @@ var
 implementation
 
 uses
+  DialogIconsUnit,
   PrgSetupUnit;
 
 {$R *.lfm}
@@ -73,9 +77,105 @@ begin
   inherited Destroy;
 end;
 
+function TSetupForm.SetupTreeImageIndex(const ATitle: string): Integer;
+begin
+  { oracle SetupFormUnit.AddTreeNode ImageIndex po kategorijama,
+    [SetupForm] sekcija Icons.ini (slot = index) }
+  if SameText(ATitle, 'General') then Result := 0
+  else if SameText(ATitle, 'Directories') then Result := 1
+  else if SameText(ATitle, 'Language') then Result := 2
+  else if SameText(ATitle, 'Games list') or SameText(ATitle, 'Columns') then Result := 3
+  else if SameText(ATitle, 'DOSBox') or SameText(ATitle, 'Global DOSBox settings') or
+          SameText(ATitle, 'DOSBox extended') then Result := 4
+  else if SameText(ATitle, 'Security') or SameText(ATitle, 'Data privacy') then Result := 5
+  else if SameText(ATitle, 'Default values') then Result := 6
+  else if SameText(ATitle, 'Update / Service') or SameText(ATitle, 'Service') then Result := 7
+  else if SameText(ATitle, 'Profile editor') then Result := 8
+  else if SameText(ATitle, 'Wave encoder') then Result := 9
+  else if SameText(ATitle, 'ScummVM') then Result := 10
+  else if SameText(ATitle, 'QBasic') then Result := 11
+  else if SameText(ATitle, 'User interface') then Result := 12
+  else if SameText(ATitle, 'Menu bar') or SameText(ATitle, 'Toolbar') then Result := 13
+  else if SameText(ATitle, 'Update') then Result := 14
+  else if SameText(ATitle, 'FreeDOS') then Result := 15
+  else if SameText(ATitle, 'Compression') or SameText(ATitle, 'ZIP programs') then Result := 16
+  else if SameText(ATitle, 'Text editor') then Result := 17
+  else if SameText(ATitle, 'Screenshots') or SameText(ATitle, 'Image scaling') then Result := 18
+  else if SameText(ATitle, 'Wine support') then Result := 19
+  else if SameText(ATitle, 'Screenshot mode') then Result := 20
+  else if SameText(ATitle, 'Icon mode') then Result := 21
+  else if SameText(ATitle, 'Games list tree') then Result := 22
+  else if SameText(ATitle, 'User interpreters') or SameText(ATitle, 'More emulators') then Result := 23
+  else if SameText(ATitle, 'Automatic configuration') then Result := 24
+  else if SameText(ATitle, 'Programs') then Result := 0
+  else Result := -1;
+end;
+
+procedure TSetupForm.LoadSetupTreeIcons;
+const
+  SlotGif: array[0..24] of string = (
+    'list_components.gif', 'folder.gif', 'comment.gif', 'table.gif', '',
+    'lock.gif', 'table_lightning.gif', 'list_errors.gif', 'list_settings.gif',
+    'sound.gif', 'scummvm.gif', '', 'list_images.gif', 'application_form.gif',
+    'icon_get_world.gif', 'application_xp_terminal.gif', 'compress.gif',
+    'text_allcaps.gif', 'picture.gif', 'tux.gif', 'application_view_tile.gif',
+    'application_view_icons.gif', 'application_side_tree.gif', '', 'wand.gif');
+var
+  i: Integer;
+  Bmp: TBitmap;
+  Pic: TPicture;
+begin
+  FTreeImages := TImageList.Create(Self);
+  FTreeImages.Width := 16;
+  FTreeImages.Height := 16;
+  Tree.Images := FTreeImages;
+  for i := 0 to 24 do
+  begin
+    Bmp := nil;
+    if SlotGif[i] <> '' then
+      Bmp := LoadDialogIconBitmap(SlotGif[i]);
+    if (Bmp = nil) and (i = 4) then
+    begin
+      { slot 4 = DOSBox ikona (oracle builtin): IconLibrary/dosbox.ico }
+      Pic := TPicture.Create;
+      try
+        try
+          Pic.LoadFromFile(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico');
+          Bmp := TBitmap.Create;
+          Bmp.SetSize(16, 16);
+          Bmp.Canvas.Draw(0, 0, Pic.Graphic);
+        except
+          Bmp.Free;
+          Bmp := nil;
+        end;
+      finally
+        Pic.Free;
+      end;
+    end;
+    if Bmp = nil then
+    begin
+      Bmp := TBitmap.Create;
+      Bmp.SetSize(16, 16);
+    end;
+    try
+      FTreeImages.AddMasked(Bmp, clNone);
+    finally
+      Bmp.Free;
+    end;
+  end;
+end;
+
 function TSetupForm.AddPage(AParent: TTreeNode; APage: TSetupPage): TTreeNode;
+var
+  Idx: Integer;
 begin
   Result := Tree.Items.AddChildObject(AParent, APage.Title, APage);
+  Idx := SetupTreeImageIndex(APage.Title);
+  if Idx >= 0 then
+  begin
+    Result.ImageIndex := Idx;
+    Result.SelectedIndex := Idx;
+  end;
   FPages.Add(APage);
 end;
 
@@ -226,6 +326,10 @@ end;
 procedure TSetupForm.FormCreate(Sender: TObject);
 begin
   EnsurePrgSetup;
+  SetBtnGlyph(btnOk, 'accept.gif');
+  SetBtnGlyph(btnCancel, 'door_in.gif');
+  SetBtnGlyph(btnRestoreDefaults, 'arrow_refresh.gif');
+  LoadSetupTreeIcons;
   BuildPages;
   LoadAll;
   if FInitialPage <> '' then

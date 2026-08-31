@@ -9,16 +9,16 @@ unit ViewImageFormUnit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Buttons;
 
 type
   TViewImageForm = class(TForm)
     ScrollBox1: TScrollBox;
     ImgView: TImage;
     PanelButtons: TPanel;
-    btnPrevious: TButton;
-    btnNext: TButton;
-    btnClose: TButton;
+    btnPrevious: TBitBtn;
+    btnNext: TBitBtn;
+    btnClose: TBitBtn;
     lblInfo: TLabel;
     procedure btnPreviousClick(Sender: TObject);
     procedure btnNextClick(Sender: TObject);
@@ -39,6 +39,9 @@ var
   ViewImageForm: TViewImageForm;
 
 implementation
+
+uses
+  DialogIconsUnit;
 
 {$R *.lfm}
 
@@ -81,6 +84,9 @@ end;
 
 procedure TViewImageForm.FormShow(Sender: TObject);
 begin
+  SetBtnGlyph(btnPrevious, 'resultset_previous.gif');
+  SetBtnGlyph(btnNext, 'resultset_next.gif');
+  SetBtnGlyph(btnClose, 'door_in.gif');
   LoadCurrent;
 end;
 

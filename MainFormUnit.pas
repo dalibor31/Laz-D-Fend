@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
-  ComCtrls, ExtCtrls, GameProfileUnit;
+  ComCtrls, ExtCtrls, Buttons, GameProfileUnit;
 
 type
   TMainForm = class(TForm)
@@ -57,13 +57,13 @@ type
     MenuHelpContents: TMenuItem;
     MenuHelpAbout: TMenuItem;
     PanelTop: TPanel;
-    btnRun: TButton;
-    btnRunSetup: TButton;
-    btnAdd: TButton;
-    btnEdit: TButton;
-    btnDelete: TButton;
-    btnSetup: TButton;
-    btnHelp: TButton;
+    btnRun: TBitBtn;
+    btnRunSetup: TBitBtn;
+    btnAdd: TBitBtn;
+    btnEdit: TBitBtn;
+    btnDelete: TBitBtn;
+    btnSetup: TBitBtn;
+    btnHelp: TBitBtn;
     lblSearch: TLabel;
     SearchEdit: TEdit;
     PanelLeft: TPanel;
@@ -119,10 +119,14 @@ type
     procedure GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure GamesDblClick(Sender: TObject);
     procedure ScreenshotDblClick(Sender: TObject);
+    procedure VideoDblClick(Sender: TObject);
+    procedure PlayVideoFile(const AFileName: string);
     procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
     procedure TestRunAsync(Data: PtrInt);
+    procedure TestPlayVideoAsync(Data: PtrInt);
+    procedure TestDataReaderAsync(Data: PtrInt);
     procedure NotesExit(Sender: TObject);
     procedure ViewMenubarClick(Sender: TObject);
     procedure ViewToolbarClick(Sender: TObject);
@@ -151,6 +155,8 @@ type
     function ResolveIconFile(P: TGameProfile): string;
     function IconIndexForProfile(P: TGameProfile): Integer;
     procedure ApplySettingsVisibility;
+    procedure ApplyToolbarIcons;
+    function IconSetFile(const AName: string): string;
     procedure RestoreLastSelected;
     procedure UpdateCaptureLists;
     procedure FillTree;
@@ -172,7 +178,8 @@ var
 implementation
 
 uses
-  ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
+  Process, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
+  DataReaderFormUnit,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
@@ -438,8 +445,97 @@ begin
   FillTree;
   RefreshList;
   ApplySettingsVisibility;
+  ApplyToolbarIcons;
   RestoreLastSelected;
   SetStatus('Ready');
+end;
+
+{ UI ikone iz IconSets/<IconSet> (oracle: UserIconLoader + Icons.ini).
+  Classic set kod oraclea nema fajlove = ugradjene ikone; kod nas to
+  znaci bez glyphova. Nepoznat/nedostajuci fajl -> dugme ostaje tekstualno. }
+function TMainForm.IconSetFile(const AName: string): string;
+begin
+  Result := '';
+  if (PrgSetup = nil) or (Trim(PrgSetup.IconSet) = '') or
+     SameText(Trim(PrgSetup.IconSet), 'Classic') then Exit;
+  Result := FindProgramDir + 'IconSets' + PathDelim + Trim(PrgSetup.IconSet) +
+    PathDelim + AName;
+  if not FileExists(Result) then Result := '';
+end;
+
+procedure TMainForm.ApplyToolbarIcons;
+
+  function LoadIconBitmap(const Gif: string): TBitmap;
+  var
+    F: string;
+    Pic: TPicture;
+  begin
+    Result := nil;
+    F := IconSetFile(Gif);
+    if F = '' then Exit;
+    Pic := TPicture.Create;
+    try
+      try
+        Pic.LoadFromFile(F);
+      except
+        Exit;
+      end;
+      if Pic.Graphic = nil then Exit;
+      Result := TBitmap.Create;
+      Result.SetSize(Pic.Width, Pic.Height);
+      Result.Canvas.Draw(0, 0, Pic.Graphic);
+    finally
+      Pic.Free;
+    end;
+  end;
+
+  procedure SetBtnGlyph(B: TBitBtn; const Gif: string);
+  var
+    Bmp: TBitmap;
+  begin
+    Bmp := LoadIconBitmap(Gif);
+    if Bmp = nil then Exit;
+    try
+      B.Glyph.Assign(Bmp);
+      B.Layout := blGlyphLeft;
+      B.Spacing := 4;
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+  procedure SetMenuIcon(M: TMenuItem; const Gif: string);
+  var
+    Bmp: TBitmap;
+  begin
+    Bmp := LoadIconBitmap(Gif);
+    if Bmp = nil then Exit;
+    try
+      M.Bitmap.Assign(Bmp);
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+begin
+  if PrgSetup = nil then Exit;
+  { Modern set, [Main] indeksi iz oracle Icons.ini:
+    2=action_go (Run), 3=cog (Run setup), 4=add, 5=pencil (Edit),
+    6=delete, 7=wrench (Setup), 18=icon_info (Help) }
+  SetBtnGlyph(btnRun, 'action_go.gif');
+  SetBtnGlyph(btnRunSetup, 'cog.gif');
+  SetBtnGlyph(btnAdd, 'add.gif');
+  SetBtnGlyph(btnEdit, 'pencil.gif');
+  SetBtnGlyph(btnDelete, 'delete.gif');
+  SetBtnGlyph(btnSetup, 'wrench.gif');
+  SetBtnGlyph(btnHelp, 'icon_info.gif');
+
+  SetMenuIcon(MenuRunGame, 'action_go.gif');
+  SetMenuIcon(MenuRunSetup, 'cog.gif');
+  SetMenuIcon(MenuProfileAdd, 'add.gif');
+  SetMenuIcon(MenuProfileEdit, 'pencil.gif');
+  SetMenuIcon(MenuProfileDelete, 'delete.gif');
+  SetMenuIcon(MenuFileSetup, 'wrench.gif');
 end;
 
 procedure TMainForm.ApplySettingsVisibility;
@@ -646,7 +742,11 @@ begin
       FTestRunName := Copy(Arg, Length('--test-form=runsetup:') + 1, MaxInt);
       FTestRunSetup := True;
       Application.QueueAsyncCall(@TestRunAsync, 0);
-    end;
+    end
+    else if Arg = '--test-form=playvideo' then
+      Application.QueueAsyncCall(@TestPlayVideoAsync, 0)
+    else if Arg = '--test-form=datareader' then
+      Application.QueueAsyncCall(@TestDataReaderAsync, 0);
   end;
 end;
 
@@ -1367,6 +1467,164 @@ procedure TMainForm.ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; S
 begin
   FLastMouseX := X;
   FLastMouseY := Y;
+end;
+
+{ Oracle ekvivalent: CommonTools.OpenMediaFile + PlayVideoForm.
+  Windows kod nas: interni mediaplr.dll + ZMBV codec (InstallVideoCodec.exe)
+  postoji samo na Windowsu; na Linuxu "internal" = prvi nadjeni
+  vlc/mpv/ffplay/totem, "Default" = xdg-open, inace custom putanja. }
+procedure TMainForm.PlayVideoFile(const AFileName: string);
+
+  function FindExeInPath(const AName: string): string;
+  var
+    PathEnv, Dir: string;
+    i, Len: Integer;
+    Sep: Char;
+  begin
+    Result := '';
+{$IFDEF WINDOWS}
+    Sep := ';';
+{$ELSE}
+    Sep := ':';
+{$ENDIF}
+    PathEnv := GetEnvironmentVariable('PATH');
+    i := 1;
+    while i <= Length(PathEnv) do
+    begin
+      Len := Pos(Sep, Copy(PathEnv, i, Length(PathEnv)));
+      if Len = 0 then Len := Length(PathEnv) - i + 2;
+      Dir := Copy(PathEnv, i, Len - 1);
+      if Dir <> '' then
+      begin
+        if FileExists(Dir + PathDelim + AName) then
+        begin
+          Result := Dir + PathDelim + AName;
+          Exit;
+        end;
+      end;
+      i := i + Len;
+    end;
+  end;
+
+var
+  S, Player, Base: string;
+  Proc: TProcess;
+begin
+  if not FileExists(AFileName) then
+  begin
+    ShowMessage('Video file not found:' + LineEnding + AFileName);
+    Exit;
+  end;
+  Player := '';
+  S := '';
+  Base := '';
+  if PrgSetup <> nil then
+  begin
+    S := Trim(PrgSetup.VideoPlayer);
+    Base := PrgSetup.BaseDir;
+  end;
+  if SameText(S, 'DEFAULT') then
+  begin
+    Player := FindExeInPath('xdg-open');
+    if Player = '' then Player := FindExeInPath('vlc');
+    if Player = '' then Player := FindExeInPath('mpv');
+  end
+  else if (S <> '') and not SameText(S, 'INTERNAL') then
+  begin
+    Player := MakeAbsPath(S, Base);
+    if not FileExists(Player) then
+    begin
+      ShowMessage('Video player not found:' + LineEnding + Player);
+      Exit;
+    end;
+  end
+  else
+  begin
+    Player := FindExeInPath('vlc');
+    if Player = '' then Player := FindExeInPath('mpv');
+    if Player = '' then Player := FindExeInPath('ffplay');
+    if Player = '' then Player := FindExeInPath('totem');
+  end;
+  if Player = '' then
+  begin
+    ShowMessage('No video player found.' + LineEnding +
+      'Install vlc/mpv/ffmpeg, or set a player path in LazDFend.ini' + LineEnding +
+      '[ProgramSets] VideoPlayer=<putanja>');
+    Exit;
+  end;
+  Proc := TProcess.Create(nil);
+  try
+    {$IFDEF UNIX}
+    { FPC 3.2 nema poRunAndFree: pokreni preko shella koji playera
+      pozadinski odvoji, pa cekaj samo shell (player poslije pripada init) }
+    Proc.Executable := '/bin/sh';
+    Proc.Parameters.Add('-c');
+    Proc.Parameters.Add('nohup "$1" "$2" >/dev/null 2>&1 &');
+    Proc.Parameters.Add('lazdfend-player');
+    Proc.Parameters.Add(Player);
+    Proc.Parameters.Add(AFileName);
+    Proc.Options := [poWaitOnExit];
+    {$ELSE}
+    Proc.Executable := Player;
+    Proc.Parameters.Add(AFileName);
+    {$ENDIF}
+    Proc.Execute;
+    SetStatus('Playing video: ' + ExtractFileName(AFileName) +
+      ' (' + Player + ')');
+  except
+    on E: Exception do
+      ShowMessage('Could not start video player (' + Player + '): ' + E.Message);
+  end;
+end;
+
+procedure TMainForm.VideoDblClick(Sender: TObject);
+begin
+  if VideoListView.Selected = nil then Exit;
+  PlayVideoFile(IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+    VideoListView.Selected.Caption);
+end;
+
+procedure TMainForm.TestPlayVideoAsync(Data: PtrInt);
+var
+  j: Integer;
+  P: TGameProfile;
+  Dir: string;
+  Exts, Files: TStringList;
+begin
+  Exts := TStringList.Create;
+  try
+    Exts.Add('avi'); Exts.Add('mpg'); Exts.Add('mpeg'); Exts.Add('wmv');
+    for j := 0 to FProfiles.Count - 1 do
+    begin
+      P := TGameProfile(FProfiles[j]);
+      if Trim(P.CaptureDir) = '' then Continue;
+      Dir := P.ResolvePath(P.CaptureDir);
+      Files := CollectCaptureFiles(Dir, Exts);
+      try
+        if Files.Count > 0 then
+        begin
+          PlayVideoFile(IncludeTrailingPathDelimiter(Dir) + Files[0]);
+          Exit;
+        end;
+      finally
+        Files.Free;
+      end;
+    end;
+  finally
+    Exts.Free;
+  end;
+  SetStatus('test-playvideo: no profile with videos found');
+end;
+
+procedure TMainForm.TestDataReaderAsync(Data: PtrInt);
+var
+  NM, GN, DV, PB, YR, NT: string;
+begin
+  if ShowTGDBDataReader(Self, 'Doom', '/tmp/opencode/tgdb-test/',
+      NM, GN, DV, PB, YR, NT) then
+    SetStatus('test-datareader: ' + NM + ' | ' + GN + ' | ' + DV + ' | ' + PB + ' | ' + YR)
+  else
+    SetStatus('test-datareader: cancelled');
 end;
 
 procedure TMainForm.ScreenshotDblClick(Sender: TObject);

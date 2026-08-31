@@ -16,7 +16,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, GameProfileUnit, PrgSetupUnit;
+  ComCtrls, Buttons, GameProfileUnit, PrgSetupUnit;
 
 type
   TNewGame = class
@@ -31,8 +31,8 @@ type
   TScanGamesFolderForm = class(TForm)
     lblFolder: TLabel;
     edtFolder: TEdit;
-    btnBrowseFolder: TButton;
-    btnScan: TButton;
+    btnBrowseFolder: TBitBtn;
+    btnScan: TBitBtn;
     rbNameFolder: TRadioButton;
     rbNameFile: TRadioButton;
     GamesList: TListView;
@@ -41,11 +41,11 @@ type
     edtProfileName: TEdit;
     lblProgramFile: TLabel;
     cbProgramFile: TComboBox;
-    btnSelectAll: TButton;
-    btnSelectNone: TButton;
+    btnSelectAll: TBitBtn;
+    btnSelectNone: TBitBtn;
     PanelButtons: TPanel;
-    btnAddSelected: TButton;
-    btnClose: TButton;
+    btnAddSelected: TBitBtn;
+    btnClose: TBitBtn;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
     procedure btnScanClick(Sender: TObject);
@@ -79,6 +79,9 @@ var
   ScanGamesFolderForm: TScanGamesFolderForm;
 
 implementation
+
+uses
+  DialogIconsUnit;
 
 {$R *.lfm}
 
@@ -171,6 +174,12 @@ procedure TScanGamesFolderForm.FormCreate(Sender: TObject);
 var
   Col: TListColumn;
 begin
+  SetBtnGlyph(btnClose, 'door_in.gif');
+  SetBtnGlyph(btnBrowseFolder, 'folder_go.gif');
+  SetBtnGlyph(btnScan, 'find.gif');
+  SetBtnGlyph(btnSelectAll, 'accept.gif');
+  SetBtnGlyph(btnSelectNone, 'delete.gif');
+  SetBtnGlyph(btnAddSelected, 'add.gif');
   FNewGames := TList.Create;
   FLastSelected := -1;
   EnsurePrgSetup;

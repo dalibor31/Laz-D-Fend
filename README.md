@@ -132,7 +132,11 @@ u `[ProgramSets]` (`DefLoc` = base folder, `Location` = DOSBox emulator,
 `LanguageFile`, `ShowFilterTree`, `ShowSearchBox`, `ShowMainMenu`,
 `ShowToolbar`, `ShowToolbarButton*`, `Favorites.Bold/Italic/Underline`,
 `NonFavorites.Bold/Italic/Underline`, `RestoreLastSelectedProfile`,
-`LastSelectedProfile`, `AskBeforeDelete`…).
+`LastSelectedProfile`, `VideoPlayer` (prazno/`Internal` = auto
+vlc/mpv/ffplay, `Default` = xdg-open, inače putanja do plejera;
+dvoklik na Videos tab pušta snimak — DOSBox ZMBV AVI na Linuxu
+dekodiraju ffmpeg/VLC biblioteke, VfW codec instaler kao kod
+originala je Windows-only), `AskBeforeDelete`…).
 Nepoznati ključevi se čuvaju.
 
 Dijalog **Program options** ima stablo kategorija kao original
@@ -155,6 +159,14 @@ Funkcionalne stranice su:
   hide console/center/screensaver/wait on error
 - **ScummVM** – putanja, dodatni parametri, minimize/restore/center/hide
   console
+
+**Internet podaci o igri (TheGamesDB):** dugme *Internet...* u profile
+editoru i wizardu otvara dijalog koji pretražuje TheGamesDB po imenu
+(`DataReaderTGDBUnit`, novi API v1) i preuzima žanr, developer, publisher,
+godinu, opis i slike (boxart/screenshot/fanart…) u capture folder profila.
+API ključ se upisuje u dijalog i čuva u `LazDFend.ini`
+(`[ProgramSets] TheGamesDBApiKey`). Oracleov stari XML API je mrtav,
+pa koristimo aktuelni (traži besplatan ključ sa api.thegamesdb.net).
 
 Ostale stranice (Language, Profile editor, FreeDOS, QBasic,
 More emulators, Update/Service…) su placeholderi i dodaju se postepeno.

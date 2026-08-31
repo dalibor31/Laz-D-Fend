@@ -12,7 +12,7 @@ unit ProfileMountEditorFormUnit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Buttons;
 
 type
   TProfileMountEditorForm = class(TForm)
@@ -20,10 +20,10 @@ type
     cbType: TComboBox;
     lblPath: TLabel;
     edtPath: TEdit;
-    btnBrowsePath: TButton;
+    btnBrowsePath: TBitBtn;
     lbFiles: TListBox;
-    btnAddFiles: TButton;
-    btnRemoveFile: TButton;
+    btnAddFiles: TBitBtn;
+    btnRemoveFile: TBitBtn;
     lblLetter: TLabel;
     cbLetter: TComboBox;
     lblWarn: TLabel;
@@ -36,8 +36,8 @@ type
     lblSize: TLabel;
     edtSize: TEdit;
     PanelButtons: TPanel;
-    btnOk: TButton;
-    btnCancel: TButton;
+    btnOk: TBitBtn;
+    btnCancel: TBitBtn;
     OpenDialogMulti: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
@@ -70,6 +70,9 @@ var
 
 implementation
 
+uses
+  DialogIconsUnit;
+
 {$R *.lfm}
 
 const
@@ -89,6 +92,11 @@ procedure TProfileMountEditorForm.FormCreate(Sender: TObject);
 var
   i: Integer;
 begin
+  SetBtnGlyph(btnOk, 'accept.gif');
+  SetBtnGlyph(btnCancel, 'door_in.gif');
+  SetBtnGlyph(btnBrowsePath, 'folder_page.gif');
+  SetBtnGlyph(btnAddFiles, 'page_white_add.gif');
+  SetBtnGlyph(btnRemoveFile, 'delete.gif');
   for i := 0 to 5 do
     cbType.Items.Add(TypeCaptions[i]);
   cbType.ItemIndex := 0;

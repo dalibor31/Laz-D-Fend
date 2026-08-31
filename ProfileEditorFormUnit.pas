@@ -95,6 +95,8 @@ type
   private
     FProfile: TGameProfile;
     FDataDirAtLoad: string;
+    FPendingGameMD5: string;
+    FPendingSetupMD5: string;
     procedure InternetClick(Sender: TObject);
     function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
@@ -109,7 +111,7 @@ var
 implementation
 
 uses
-  DialogIconsUnit,
+  DialogIconsUnit, DosBoxUnit,
   PrgSetupUnit, DataReaderFormUnit,
   ProfileMountEditorFormUnit;
 
@@ -151,6 +153,7 @@ end;
 procedure TProfileEditorForm.FormShow(Sender: TObject);
 var
   B: TBitBtn;
+  StoredTmp, ActualTmp: string;
 begin
   if FindComponent('btnInternet') = nil then
   begin
@@ -178,6 +181,24 @@ begin
   SetBtnGlyph(btnMountDelete, 'delete.gif');
   SetBtnGlyph(btnMountDeleteAll, 'delete.gif');
   if FProfile <> nil then LoadFromProfile;
+  FPendingGameMD5 := '';
+  FPendingSetupMD5 := '';
+  if (FProfile <> nil) and (PrgSetup <> nil) and
+     PrgSetup.UseChecksumsForProfiles then
+  begin
+    { oracle ProfileEditorOpenCheck }
+    if ProfileChecksumMismatch(FProfile, False, StoredTmp, ActualTmp) then
+      case ConfirmChecksumMismatch(FProfile.ResolvePath(FProfile.GameExe)) of
+        0: FPendingGameMD5 := ActualTmp;
+        2: begin FPendingGameMD5 := 'Off'; FPendingSetupMD5 := 'Off'; end;
+      end;
+    if (FPendingGameMD5 <> 'Off') and
+       ProfileChecksumMismatch(FProfile, True, StoredTmp, ActualTmp) then
+      case ConfirmChecksumMismatch(FProfile.ResolvePath(FProfile.SetupExe)) of
+        0: FPendingSetupMD5 := ActualTmp;
+        2: begin FPendingGameMD5 := 'Off'; FPendingSetupMD5 := 'Off'; end;
+      end;
+  end;
 end;
 
 procedure TProfileEditorForm.LoadFromProfile;
@@ -251,6 +272,13 @@ begin
   FProfile.Memory := edtMemory.Text;
   FProfile.SBType := cbSBType.Text;
   FProfile.Autoexec := memoAutoexec.Text;
+  if FPendingGameMD5 <> '' then FProfile.GameExeMD5 := FPendingGameMD5;
+  if FPendingSetupMD5 <> '' then FProfile.SetupExeMD5 := FPendingSetupMD5;
+  { baseline checksum za nove profile (oracle CreateGameCheckSum) }
+  if FProfile.GameExeMD5 = '' then
+    FProfile.GameExeMD5 := FileMD5Hex(FProfile.ResolvePath(FProfile.GameExe));
+  if FProfile.SetupExeMD5 = '' then
+    FProfile.SetupExeMD5 := FileMD5Hex(FProfile.ResolvePath(FProfile.SetupExe));
 end;
 
 function TProfileEditorForm.UsedLettersExcept(AExceptIndex: Integer): string;

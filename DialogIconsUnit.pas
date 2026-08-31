@@ -16,8 +16,12 @@ uses
 function IconSetImageFile(const AGif: string): string;
 function LoadDialogIconBitmap(const AGif: string): TBitmap;
 procedure SetBtnGlyph(B: TBitBtn; const AGif: string);
+{ 0=update checksum+continue, 1=cancel/keep, 2=turn off for profile }
+function ConfirmChecksumMismatch(const AFilePath: string): Integer;
 
 implementation
+
+uses Dialogs, Controls;
 
 function IconSetImageFile(const AGif: string): string;
 begin
@@ -66,6 +70,27 @@ begin
     B.Spacing := 4;
   finally
     Bmp.Free;
+  end;
+end;
+
+function ConfirmChecksumMismatch(const AFilePath: string): Integer;
+var
+  R: LongInt;
+begin
+  R := MessageDlg('Checksum error',
+    'The checksum of ' + AFilePath + ' does not match with the checksum ' +
+    'stored in this profile.' + LineEnding + LineEnding +
+    'If this profile was imported it could be made for some other game ' +
+    'and should not be used with this game.' + LineEnding + LineEnding +
+    'Yes = update the stored checksum and continue' + LineEnding +
+    'No = cancel' + LineEnding +
+    'Abort = disable checksums for this profile',
+    mtWarning, [mbYes, mbNo, mbAbort], 0);
+  case R of
+    mrYes: Result := 0;
+    mrAbort: Result := 2;
+  else
+    Result := 1;
   end;
 end;
 

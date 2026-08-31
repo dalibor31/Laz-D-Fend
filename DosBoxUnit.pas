@@ -39,8 +39,15 @@ function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
 { Pokrece setup exe profila (original: Run setup). }
 function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
+{ Checksum provjera kao oracle RunCheck/ProfileEditorOpenCheck:
+  True ako je checksum OK ili se ne provjerava. }
+function FileMD5Hex(const AFileName: string): string;
+function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
+  out AStored, AActual: string): Boolean;
 
 implementation
+
+uses md5;
 
 function DecodeToList(const S: string): TStringList; forward;
 
@@ -1224,11 +1231,52 @@ begin
 end;
 
 { Zajednicki put: napravi conf, provjeri exe, pokreni DOSBox. }
+function FileMD5Hex(const AFileName: string): string;
+begin
+  Result := '';
+  if (AFileName = '') or not FileExists(AFileName) then Exit;
+  try
+    Result := MD5Print(MD5File(AFileName));
+  except
+    Result := '';
+  end;
+end;
+
+function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
+  out AStored, AActual: string): Boolean;
+var
+  ExeAbs: string;
+begin
+  Result := False;
+  AStored := '';
+  AActual := '';
+  if AProfile = nil then Exit;
+  if ASetup then
+  begin
+    AStored := Trim(AProfile.SetupExeMD5);
+    if (AStored = '') or SameText(AStored, 'OFF') then Exit;
+    if Trim(AProfile.SetupExe) = '' then Exit;
+    ExeAbs := AProfile.ResolvePath(AProfile.SetupExe);
+  end
+  else
+  begin
+    AStored := Trim(AProfile.GameExeMD5);
+    if (AStored = '') or SameText(AStored, 'OFF') then Exit;
+    if Trim(AProfile.GameExe) = '' then Exit;
+    ExeAbs := AProfile.ResolvePath(AProfile.GameExe);
+  end;
+  if (ExeAbs = '') or not FileExists(ExeAbs) then Exit;
+  AActual := FileMD5Hex(ExeAbs);
+  if AActual = '' then Exit;
+  Result := not SameText(AActual, AStored);
+end;
+
 function LaunchExeInternal(AProfile: TGameProfile; const AExe, AParams,
   AConfPrefix: string; AAddExit: Boolean; out AError: string): Boolean;
 var
-  Emulator, ConfPath, ExeAbs, DataDir, SafeName, CleanExe: string;
+  Emulator, ConfPath, ExeAbs, DataDir, SafeName, CleanExe, LogFile: string;
   Proc: TProcess;
+  Params: TStringList;
   i: Integer;
 begin
   Result := False;
@@ -1300,19 +1348,53 @@ begin
     end;
   end;
 
+  Params := TStringList.Create;
+  try
+    Params.Add('--noprimaryconf');
+    Params.Add('--conf');
+    Params.Add(ConfPath);
+    if PrgSetup <> nil then
+      AddCommandLineParams(Params, PrgSetup.DOSBoxCommandLineParameters);
+  finally
+    { Params se kopira u Proc ispod; osloboditi poslije spawn-a nije ovdje }
+  end;
   Proc := TProcess.Create(nil);
   try
-    Proc.Executable := Emulator;
-    Proc.Parameters.Add('--noprimaryconf');
-    Proc.Parameters.Add('--conf');
-    Proc.Parameters.Add(ConfPath);
-    if PrgSetup <> nil then
-      AddCommandLineParams(Proc.Parameters, PrgSetup.DOSBoxCommandLineParameters);
     DataDir := AProfile.ResolvePath(AProfile.DataDir);
     if (DataDir <> '') and DirectoryExists(DataDir) then
       Proc.CurrentDirectory := DataDir;
+{$IFDEF UNIX}
+    if (PrgSetup <> nil) and PrgSetup.HideDOSBoxConsole then
+    begin
+      { Hideconsole: DOSBox izlaz sa terminala u log fajl (GUI prozor
+        ionako pokrece SDL) }
+      LogFile := GetTempDir + 'lazdfend-dosbox.log';
+      Proc.Executable := '/bin/sh';
+      Proc.Parameters.Add('-c');
+      Proc.Parameters.Add('exec "$@" >>"' + LogFile + '" 2>&1');
+      Proc.Parameters.Add('lazdfend-dosbox');
+      Proc.Parameters.Add(Emulator);
+      for i := 0 to Params.Count - 1 do
+        Proc.Parameters.Add(Params[i]);
+      RunLog('spawn (hideconsole -> ' + LogFile + '): ' + Emulator +
+        ' --noprimaryconf --conf ' + ConfPath + ' cwd=' + Proc.CurrentDirectory);
+    end
+    else
+    begin
+      Proc.Executable := Emulator;
+      for i := 0 to Params.Count - 1 do
+        Proc.Parameters.Add(Params[i]);
+      RunLog('spawn: ' + Emulator + ' --noprimaryconf --conf ' + ConfPath +
+        ' cwd=' + Proc.CurrentDirectory);
+    end;
+{$ELSE}
+    Proc.Executable := Emulator;
+    for i := 0 to Params.Count - 1 do
+      Proc.Parameters.Add(Params[i]);
     RunLog('spawn: ' + Emulator + ' --noprimaryconf --conf ' + ConfPath +
       ' cwd=' + Proc.CurrentDirectory);
+{$ENDIF}
+    Params.Free;
     Proc.Execute;
     Result := True;
     RunLog('TProcess.Execute OK (app NE potvrdjuje da je igra pokrenula)');

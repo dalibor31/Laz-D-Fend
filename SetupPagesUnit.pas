@@ -451,6 +451,12 @@ begin
 end;
 
 procedure TSecurityPage.LoadSettings;
+const
+  { UI redoslijed -> bit pozicija u DeleteToRecycleBin stringu
+    (oracle TDeleteFileType: QuickStart0 Temp1 Profile2 Uninstall3
+     DataViewer4 MediaViewer5 ZipOperation6; UI lista je
+     Profile, MediaViewer, DataViewer, Uninstall, QuickStart, Zip, Temp) }
+  UiToBit: array[0..6] of Integer = (2, 5, 4, 3, 0, 6, 1);
 var
   S: string;
   i: Integer;
@@ -458,14 +464,16 @@ begin
   FAskBeforeDelete.Checked := PrgSetup.AskBeforeDelete;
   FDeleteOnlyInBaseDir.Checked := PrgSetup.DeleteOnlyInBaseDir;
   FUseChecksums.Checked := PrgSetup.UseChecksumsForProfiles;
-  S := PrgSetup.DeleteToRecycleBin;
-  while Length(S) < 7 do S := S + '1';
+  S := Copy(PrgSetup.DeleteToRecycleBin, 1, 7);
+  S := S + Copy('1011110', Length(S) + 1, MaxInt);
   for i := 0 to 6 do
-    FRecycleBin.Checked[i] := (i + 1 <= Length(S)) and (S[i + 1] = '1');
+    FRecycleBin.Checked[i] := S[UiToBit[i] + 1] = '1';
   FOfferRunAsAdmin.Checked := PrgSetup.OfferRunAsAdmin;
 end;
 
 procedure TSecurityPage.SaveSettings;
+const
+  UiToBit: array[0..6] of Integer = (2, 5, 4, 3, 0, 6, 1);
 var
   S: string;
   i: Integer;
@@ -473,9 +481,10 @@ begin
   PrgSetup.AskBeforeDelete := FAskBeforeDelete.Checked;
   PrgSetup.DeleteOnlyInBaseDir := FDeleteOnlyInBaseDir.Checked;
   PrgSetup.UseChecksumsForProfiles := FUseChecksums.Checked;
-  S := '1111111';
+  S := '1011110';
   for i := 0 to 6 do
-    if not FRecycleBin.Checked[i] then S[i + 1] := '0';
+    if FRecycleBin.Checked[i] then S[UiToBit[i] + 1] := '1'
+    else S[UiToBit[i] + 1] := '0';
   PrgSetup.DeleteToRecycleBin := S;
   PrgSetup.OfferRunAsAdmin := FOfferRunAsAdmin.Checked;
 end;

@@ -39,8 +39,10 @@ type
     Notes: string;
     GameExe: string;
     GameParameters: string;
+    GameExeMD5: string;
     SetupExe: string;
     SetupParameters: string;
+    SetupExeMD5: string;
     DataDir: string;
     CaptureDir: string;
     Language: string;
@@ -257,7 +259,9 @@ begin
   Result.Notes := Notes;
   Result.GameExe := GameExe;
   Result.GameParameters := GameParameters;
+  Result.GameExeMD5 := GameExeMD5;
   Result.SetupExe := SetupExe;
+  Result.SetupExeMD5 := SetupExeMD5;
   Result.SetupParameters := SetupParameters;
   Result.DataDir := DataDir;
   Result.CaptureDir := CaptureDir;
@@ -434,7 +438,9 @@ begin
   Language := Ini.ReadString('ExtraInfo', 'Language', '');
 
   GameExe := Ini.ReadString('Extra', 'Exe', '');
+  GameExeMD5 := Ini.ReadString('Extra', 'ExeMD5', '');
   SetupExe := Ini.ReadString('Extra', 'Setup', '');
+  SetupExeMD5 := Ini.ReadString('Extra', 'SetupMD5', '');
   GameParameters := Ini.ReadString('Extra', 'GameParameters', '');
   SetupParameters := Ini.ReadString('Extra', 'SetupParameters', '');
   DataDir := Ini.ReadString('Extra', 'DataDir', '');
@@ -511,7 +517,11 @@ begin
     Ini.WriteString('ExtraInfo', 'Language', Language);
 
   Ini.WriteString('Extra', 'Exe', GameExe);
+  if GameExeMD5 <> '' then
+    Ini.WriteString('Extra', 'ExeMD5', GameExeMD5);
   Ini.WriteString('Extra', 'Setup', SetupExe);
+  if SetupExeMD5 <> '' then
+    Ini.WriteString('Extra', 'SetupMD5', SetupExeMD5);
   Ini.WriteString('Extra', 'GameParameters', GameParameters);
   Ini.WriteString('Extra', 'SetupParameters', SetupParameters);
   Ini.WriteString('Extra', 'DataDir', DataDir);

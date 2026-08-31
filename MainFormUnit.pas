@@ -114,6 +114,7 @@ type
     procedure FavoriteClick(Sender: TObject);
     procedure RunClick(Sender: TObject);
     procedure RunSetupClick(Sender: TObject);
+    function CheckChecksumBeforeRun(P: TGameProfile; ASetup: Boolean): Boolean;
     procedure SearchChange(Sender: TObject);
     procedure TreeChange(Sender: TObject; Node: TTreeNode);
     procedure GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -178,8 +179,11 @@ var
 implementation
 
 uses
+{$IFDEF WINDOWS}
+  Windows, ShellAPI,
+{$ENDIF}
   Process, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  DataReaderFormUnit,
+  DataReaderFormUnit, DialogIconsUnit,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
@@ -1101,26 +1105,222 @@ begin
   end;
 end;
 
+{ Freedesktop trash (Linux) / recycle bin (Windows), kao oracle
+  ExtDeleteFile sa ftProfile bitom iz DeleteToRecycleBin. }
+function TrashEscapePath(const S: string): string;
+var
+  i: Integer;
+  C: Char;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+  begin
+    C := S[i];
+    if C in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~', '/'] then
+      Result := Result + C
+    else
+      Result := Result + '%' + IntToHex(Ord(C), 2);
+  end;
+end;
+
+function TrashPath(const APath: string): Boolean;
+{$IFDEF UNIX}
+var
+  TrashRoot, FilesDir, InfoDir, BaseName, Dest, InfoFile: string;
+  n: Integer;
+  F: TextFile;
+  Proc: TProcess;
+  SrcS, DstS: TFileStream;
+begin
+  Result := False;
+  TrashRoot := GetEnvironmentVariable('XDG_DATA_HOME');
+  if TrashRoot = '' then
+  begin
+    TrashRoot := GetEnvironmentVariable('HOME');
+    if TrashRoot <> '' then
+      TrashRoot := TrashRoot + PathDelim + '.local' + PathDelim + 'share';
+  end;
+  if TrashRoot = '' then Exit;
+  TrashRoot := IncludeTrailingPathDelimiter(TrashRoot + PathDelim + 'Trash');
+  FilesDir := TrashRoot + 'files';
+  InfoDir := TrashRoot + 'info';
+  ForceDirectories(FilesDir);
+  ForceDirectories(InfoDir);
+  BaseName := ExtractFileName(ExcludeTrailingPathDelimiter(APath));
+  if BaseName = '' then Exit;
+  Dest := FilesDir + PathDelim + BaseName;
+  n := 1;
+  while FileExists(Dest) or DirectoryExists(Dest) do
+  begin
+    Dest := FilesDir + PathDelim + BaseName + '.' + IntToStr(n);
+    Inc(n);
+  end;
+  InfoFile := InfoDir + PathDelim + ExtractFileName(Dest) + '.trashinfo';
+  try
+    AssignFile(F, InfoFile);
+    Rewrite(F);
+    try
+      Writeln(F, '[Trash Info]');
+      Writeln(F, 'Path=' + TrashEscapePath(ExpandFileName(APath)));
+      Writeln(F, 'DeletionDate=' + FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now));
+    finally
+      CloseFile(F);
+    end;
+  except
+    Exit;
+  end;
+  if RenameFile(APath, Dest) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  { cross-device: kopiraj pa obriši izvor (rekurzivno za foldere) }
+  if FileExists(APath) then
+  begin
+    try
+      SrcS := TFileStream.Create(APath, fmOpenRead);
+      try
+        DstS := TFileStream.Create(Dest, fmCreate);
+        try
+          DstS.CopyFrom(SrcS, SrcS.Size);
+        finally
+          DstS.Free;
+        end;
+      finally
+        SrcS.Free;
+      end;
+      if DeleteFile(APath) then
+      begin
+        Result := True;
+        Exit;
+      end;
+      DeleteFile(Dest);
+    except
+      DeleteFile(Dest);
+    end;
+  end
+  else if DirectoryExists(APath) then
+  begin
+    { folderi idu preko gio fallbacka ispod (rekurzivno kopiranje
+      za profile delete nije potrebno - .prof je fajl) }
+  end;
+  DeleteFile(InfoFile);
+  { fallback (npr. drugi filesystem): gio trash }
+  Proc := TProcess.Create(nil);
+  try
+    Proc.Executable := 'gio';
+    Proc.Parameters.Add('trash');
+    Proc.Parameters.Add(APath);
+    Proc.Options := [poWaitOnExit];
+    try
+      Proc.Execute;
+      Result := not FileExists(APath);
+    except
+      Result := False;
+    end;
+  finally
+    Proc.Free;
+  end;
+end;
+{$ELSE}
+var
+  Op: TSHFileOperationW;
+  FromW: UnicodeString;
+begin
+  Result := False;
+  if (not FileExists(APath)) and (not DirectoryExists(APath)) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  FromW := UnicodeString(ExcludeTrailingPathDelimiter(APath)) + #0 + #0;
+  FillChar(Op, SizeOf(Op), 0);
+  Op.wnd := 0;
+  Op.wFunc := FO_DELETE;
+  Op.pFrom := PWideChar(FromW);
+  Op.pTo := nil;
+  Op.fFlags := FOF_ALLOWUNDO or FOF_NOCONFIRMATION or FOF_SILENT or FOF_NOERRORUI;
+  if SHFileOperationW(@Op) <> 0 then Exit;
+  Result := (not FileExists(APath)) and (not DirectoryExists(APath));
+end;
+{$ENDIF}
+
+function IsPathUnderDir(const APath, ADir: string): Boolean;
+var
+  P, D: string;
+begin
+  P := ExpandFileName(APath);
+  D := IncludeTrailingPathDelimiter(ExpandFileName(ADir));
+{$IFDEF WINDOWS}
+  Result := SameText(Copy(P, 1, Length(D)), D);
+{$ELSE}
+  Result := Copy(P, 1, Length(D)) = D;
+{$ENDIF}
+end;
+
 procedure TMainForm.DeleteClick(Sender: TObject);
 var
   P: TGameProfile;
+  ProfFile, ProfName, S, MoveText: string;
+  ToTrash, FileOK: Boolean;
 begin
   P := SelectedProfile;
   if P = nil then Exit;
+  ProfName := P.Name;
+  ProfFile := P.ProfileFile;
+  { ftProfile bit (pozicija 3, enum 2) iz DeleteToRecycleBin }
+  ToTrash := True;
+  if PrgSetup <> nil then
+  begin
+    S := Copy(PrgSetup.DeleteToRecycleBin, 1, 7);
+    S := S + Copy('1011110', Length(S) + 1, MaxInt);
+    ToTrash := S[3] = '1';
+  end;
+  MoveText := 'deleted permanently';
+  if ToTrash then MoveText := 'moved to the recycle bin';
   if (PrgSetup = nil) or PrgSetup.AskBeforeDelete then
   begin
-    if MessageDlg('Delete profile?', 'Remove "' + P.Name + '" from the list?' + LineEnding +
-      '(The .prof file is kept on disk for now.)',
-      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+    if MessageDlg('Delete profile?',
+        'Remove "' + ProfName + '" from the list?' + LineEnding +
+        'The profile file will be ' +
+        MoveText +
+        ':' + LineEnding + ProfFile, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+      Exit;
   end;
+  if (ProfFile <> '') and FileExists(ProfFile) then
   begin
-    FProfiles.Remove(P);
-    P.Free;
-    NotesMemo.Text := '';
-    FillTree;
-    RefreshList;
-    SetStatus('Profile removed from list (file kept on disk)');
+    if (PrgSetup <> nil) and PrgSetup.DeleteOnlyInBaseDir and
+       (P.BaseDir <> '') and (not IsPathUnderDir(ProfFile, P.BaseDir)) then
+    begin
+      MessageDlg('The profile file is outside the base folder and will ' +
+        'be kept on disk:' + LineEnding + ProfFile, mtWarning, [mbOK], 0);
+    end
+    else if ToTrash then
+    begin
+      FileOK := TrashPath(ProfFile);
+      if not FileOK then
+      begin
+        MessageDlg('Could not move the profile file to the recycle bin:' +
+          LineEnding + ProfFile, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end
+    else
+    begin
+      if not DeleteFile(ProfFile) then
+      begin
+        MessageDlg('Could not delete the profile file:' + LineEnding +
+          ProfFile, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
   end;
+  FProfiles.Remove(P);
+  P.Free;
+  NotesMemo.Text := '';
+  FillTree;
+  RefreshList;
+  SetStatus('Profile deleted: ' + ProfName);
 end;
 
 procedure TMainForm.CopyClick(Sender: TObject);
@@ -1202,6 +1402,37 @@ begin
   RefreshList;
 end;
 
+{ Oracle RunCheck: True = nastavi pokretanje }
+function TMainForm.CheckChecksumBeforeRun(P: TGameProfile;
+  ASetup: Boolean): Boolean;
+var
+  Stored, Actual, ExeAbs: string;
+  Choice: Integer;
+begin
+  Result := True;
+  if (P = nil) or (PrgSetup = nil) or
+     (not PrgSetup.UseChecksumsForProfiles) then Exit;
+  if not ProfileChecksumMismatch(P, ASetup, Stored, Actual) then Exit;
+  if ASetup then
+    ExeAbs := P.ResolvePath(P.SetupExe)
+  else
+    ExeAbs := P.ResolvePath(P.GameExe);
+  Choice := ConfirmChecksumMismatch(ExeAbs);
+  case Choice of
+    0: begin
+         if ASetup then P.SetupExeMD5 := Actual else P.GameExeMD5 := Actual;
+         SaveProfileQuiet(P);
+       end;
+    2: begin
+         P.GameExeMD5 := 'Off';
+         P.SetupExeMD5 := 'Off';
+         SaveProfileQuiet(P);
+       end;
+  else
+    Result := False;
+  end;
+end;
+
 procedure TMainForm.RunClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -1220,6 +1451,11 @@ begin
     SetStatus('No game executable set for profile: ' + P.Name);
     ShowMessage('This profile has no game executable.' + LineEnding +
       'Open the profile editor (Edit...) and set the main executable file.');
+    Exit;
+  end;
+  if not CheckChecksumBeforeRun(P, False) then
+  begin
+    SetStatus('Start cancelled (checksum mismatch): ' + P.Name);
     Exit;
   end;
   if LaunchProfile(P, Err) then
@@ -1250,6 +1486,11 @@ begin
     SetStatus('No setup executable set for profile: ' + P.Name);
     ShowMessage('This profile has no setup executable.' + LineEnding +
       'Open the profile editor (Edit...) and set the setup file.');
+    Exit;
+  end;
+  if not CheckChecksumBeforeRun(P, True) then
+  begin
+    SetStatus('Setup cancelled (checksum mismatch): ' + P.Name);
     Exit;
   end;
   if LaunchSetupProfile(P, Err) then

@@ -25,7 +25,7 @@ unit DosBoxUnit;
 interface
 
 uses
-  Classes, SysUtils, Process, GameProfileUnit, PrgSetupUnit;
+  Classes, SysUtils, Process, IniFiles, GameProfileUnit, PrgSetupUnit;
 
 const
   BundledDOSBoxVersion = '0.83.1';
@@ -39,6 +39,11 @@ function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
 { Pokrece setup exe profila (original: Run setup). }
 function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
+{ Import DOSBox .conf fajla u profil (oracle ImportConfFileData +
+  MakeMountsFromAutoexec): sekcije -> polja, mount linije iz
+  [autoexec] -> Mounts, ostatak autoexec-a -> Autoexec. }
+function ImportConfFileToProfile(const AConfFile: string;
+  AProfile: TGameProfile): Boolean;
 { Checksum provjera kao oracle RunCheck/ProfileEditorOpenCheck:
   True ako je checksum OK ili se ne provjerava. }
 function FileMD5Hex(const AFileName: string): string;
@@ -1231,6 +1236,235 @@ begin
 end;
 
 { Zajednicki put: napravi conf, provjeri exe, pokreni DOSBox. }
+{ Port oracle GetFolderAndDriveLetter + MakeMountsFromAutoexec }
+function ParseMountParams(var Params: string; out Letter, Folder: string): Boolean;
+var
+  J, K: Integer;
+begin
+  Result := False;
+  Params := Trim(Params);
+  J := Pos(' ', Params);
+  if J = 0 then Exit;
+  Letter := Trim(Copy(Params, 1, J - 1));
+  Params := Trim(Copy(Params, J + 1, MaxInt));
+  if Length(Letter) = 3 then
+  begin
+    if (Letter[2] <> ':') or (Letter[3] <> '\') then Exit;
+    Letter := Letter[1];
+  end;
+  if Length(Letter) = 2 then
+  begin
+    if Letter[2] <> ':' then Exit;
+    Letter := Letter[1];
+  end;
+  Letter := UpperCase(Letter);
+  if (Letter < 'A') or (Letter > 'Z') then Exit;
+  if (Params <> '') and (Params[1] = '"') then
+  begin
+    Params := Trim(Copy(Params, 2, MaxInt));
+    K := Pos('"', Params);
+    if K = 0 then
+    begin
+      Folder := '';
+      Params := '"' + Params;
+    end
+    else
+    begin
+      Folder := Trim(Copy(Params, 1, K - 1));
+      Params := Trim(Copy(Params, K + 1, MaxInt));
+    end;
+  end
+  else
+  begin
+    J := Pos(' ', Params);
+    if J > 0 then
+    begin
+      Folder := Trim(Copy(Params, 1, J - 1));
+      Params := Trim(Copy(Params, J + 1, MaxInt));
+    end
+    else
+    begin
+      Folder := Params;
+      Params := '';
+    end;
+  end;
+  Result := True;
+end;
+
+function ImportConfFileToProfile(const AConfFile: string;
+  AProfile: TGameProfile): Boolean;
+var
+  Ini: TMemIniFile;
+  Lines, AutoLines: TStringList;
+  i, J: Integer;
+  S, U, Letter, Folder, Rest, RelFolder, MountType: string;
+  LabelTok, FreeTok, IoctlTok: string;
+  InAuto, InGeneral: Boolean;
+
+  function IniBool(const Sec, Key: string; ADef: Boolean): Boolean;
+  var
+    V: string;
+  begin
+    V := Trim(Ini.ReadString(Sec, Key, ''));
+    if V = '' then
+      Result := ADef
+    else
+      Result := SameText(V, 'true') or (V = '1') or SameText(V, 'yes');
+  end;
+
+begin
+  Result := False;
+  if (AProfile = nil) or not FileExists(AConfFile) then Exit;
+  Ini := TMemIniFile.Create(AConfFile);
+  try
+    AProfile.Name := ChangeFileExt(ExtractFileName(AConfFile), '');
+    AProfile.Fullscreen := IniBool('sdl', 'fullscreen', False);
+    AProfile.WindowResolution := Ini.ReadString('sdl', 'windowresolution', '');
+    if AProfile.WindowResolution = '' then
+      AProfile.WindowResolution := Ini.ReadString('sdl', 'window_size', '');
+    AProfile.FullscreenResolution := Ini.ReadString('sdl', 'fullresolution', '');
+    AProfile.Output := Ini.ReadString('sdl', 'output', AProfile.Output);
+    AProfile.Memory := IntToStr(Ini.ReadInteger('dosbox', 'memsize', 16));
+    AProfile.CaptureDir := Ini.ReadString('dosbox', 'captures', '');
+    if AProfile.CaptureDir = '' then
+      AProfile.CaptureDir := Ini.ReadString('capture', 'capture_dir', '');
+    AProfile.Core := Ini.ReadString('cpu', 'core', 'auto');
+    AProfile.Cycles := Ini.ReadString('cpu', 'cycles', '');
+    if AProfile.Cycles = '' then
+      AProfile.Cycles := Ini.ReadString('cpu', 'cpu_cycles', 'auto');
+    AProfile.SBType := Ini.ReadString('sblaster', 'sbtype', 'sb16');
+  finally
+    Ini.Free;
+  end;
+
+  Lines := TStringList.Create;
+  AutoLines := TStringList.Create;
+  try
+    try
+      Lines.LoadFromFile(AConfFile);
+    except
+      Exit;
+    end;
+    InAuto := False;
+    InGeneral := False;
+    for i := 0 to Lines.Count - 1 do
+    begin
+      S := Trim(Lines[i]);
+      if (S <> '') and (S[1] = '[') and (Pos(']', S) > 0) then
+      begin
+        U := Trim(Copy(S, 2, Pos(']', S) - 2));
+        InGeneral := SameText(U, 'general');
+        InAuto := SameText(U, 'autoexec');
+        Continue;
+      end;
+      if InGeneral then
+      begin
+        if (Length(S) > 1) and (S[1] = '#') and (Pos('=', S) > 0) then
+        begin
+          U := Trim(Copy(S, 2, MaxInt));
+          if SameText(Copy(U, 1, Pos('=', U) - 1), 'snapshotimage') then
+            AProfile.CaptureDir := Trim(Copy(U, Pos('=', U) + 1, MaxInt));
+          if SameText(Copy(U, 1, Pos('=', U) - 1), 'manualfile') then
+            AProfile.DataDir := ExtractFilePath(
+              Trim(Copy(U, Pos('=', U) + 1, MaxInt)));
+        end;
+        Continue;
+      end;
+      if InAuto then
+        AutoLines.Add(Lines[i]);
+    end;
+
+    { mount linije -> Mounts (kao oracle MakeMountsFromAutoexec) }
+    i := 0;
+    while i < AutoLines.Count do
+    begin
+      if AProfile.Mounts.Count >= 10 then Break;
+      S := Trim(AutoLines[i]);
+      if (S <> '') and (S[1] = '@') then S := Trim(Copy(S, 2, MaxInt));
+      U := UpperCase(S);
+      if (S = '') or (Copy(U, 1, 4) = 'ECHO') or (Copy(U, 1, 3) = 'REM') or
+         (Copy(U, 1, 4) = 'SET ') or (Copy(U, 1, 5) = 'KEYB ') then
+      begin
+        Inc(i);
+        Continue;
+      end;
+      if Copy(U, 1, 6) = 'MOUNT ' then
+      begin
+        Rest := Trim(Copy(S, 7, MaxInt));
+        if not ParseMountParams(Rest, Letter, Folder) then
+        begin
+          Inc(i);
+          Continue;
+        end;
+        U := UpperCase(Rest);
+        MountType := 'Drive';
+        if Pos('-T CDROM', U) > 0 then MountType := 'CDROM'
+        else if Pos('-T FLOPPY', U) > 0 then MountType := 'FLOPPY';
+        { tokeni: -label X (slot 4), -freesize N (slot 5), -ioctl* (slot 3) }
+        LabelTok := '';
+        FreeTok := '';
+        IoctlTok := '';
+        J := Pos('-LABEL', U);
+        if J > 0 then
+        begin
+          LabelTok := Trim(Copy(Rest, J + 6, MaxInt));
+          J := Pos(' ', LabelTok);
+          if J > 0 then LabelTok := Copy(LabelTok, 1, J - 1);
+        end;
+        J := Pos('-FREESIZE', U);
+        if J > 0 then
+        begin
+          FreeTok := Trim(Copy(Rest, J + 9, MaxInt));
+          J := Pos(' ', FreeTok);
+          if J > 0 then FreeTok := Copy(FreeTok, 1, J - 1);
+        end;
+        if Pos('-NOIOCTL', U) > 0 then IoctlTok := 'NOIOCTL'
+        else if Pos('-IOCTL_DX', U) > 0 then IoctlTok := 'DX'
+        else if Pos('-IOCTL', U) > 0 then IoctlTok := 'TRUE';
+        RelFolder := Folder;
+        if AProfile.BaseDir <> '' then
+          RelFolder := MakeRelPath(Folder, AProfile.BaseDir);
+        AProfile.Mounts.Add(RelFolder + ';' + MountType + ';' + Letter +
+          ';' + IoctlTok + ';' + LabelTok + ';' + FreeTok);
+        AutoLines.Delete(i);
+        Continue;
+      end;
+      if Copy(U, 1, 9) = 'IMGMOUNT ' then
+      begin
+        Rest := Trim(Copy(S, 10, MaxInt));
+        if not ParseMountParams(Rest, Letter, Folder) then
+        begin
+          Inc(i);
+          Continue;
+        end;
+        U := UpperCase(Rest);
+        if Pos('ISO', U) > 0 then MountType := 'CDROMIMAGE'
+        else if Pos('FLOPPY', U) > 0 then MountType := 'FLOPPYIMAGE'
+        else
+        begin
+          Inc(i);
+          Continue;
+        end;
+        RelFolder := Folder;
+        if AProfile.BaseDir <> '' then
+          RelFolder := MakeRelPath(Folder, AProfile.BaseDir);
+        AProfile.Mounts.Add(RelFolder + ';' + MountType + ';' + Letter + ';;;');
+        AutoLines.Delete(i);
+        Continue;
+      end;
+      Inc(i);
+    end;
+
+    while (AutoLines.Count > 0) and (Trim(AutoLines[0]) = '') do
+      AutoLines.Delete(0);
+    AProfile.Autoexec := AutoLines.Text;
+  finally
+    Lines.Free;
+    AutoLines.Free;
+  end;
+  Result := True;
+end;
+
 function FileMD5Hex(const AFileName: string): string;
 begin
   Result := '';

@@ -102,6 +102,9 @@ type
     procedure FormShow(Sender: TObject);
     procedure QuitClick(Sender: TObject);
     procedure ImportProfilesClick(Sender: TObject);
+    procedure MenuFileImportClick(Sender: TObject);
+    procedure MenuFileExportClick(Sender: TObject);
+    procedure MenuFileCreateConfClick(Sender: TObject);
     procedure StubClick(Sender: TObject);
     procedure SetupClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
@@ -128,6 +131,8 @@ type
     procedure TestRunAsync(Data: PtrInt);
     procedure TestPlayVideoAsync(Data: PtrInt);
     procedure TestDataReaderAsync(Data: PtrInt);
+    procedure TestCreateConfAsync(Data: PtrInt);
+    procedure TestExportListAsync(Data: PtrInt);
     procedure NotesExit(Sender: TObject);
     procedure ViewMenubarClick(Sender: TObject);
     procedure ViewToolbarClick(Sender: TObject);
@@ -183,7 +188,7 @@ uses
   Windows, ShellAPI,
 {$ENDIF}
   Process, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  DataReaderFormUnit, DialogIconsUnit,
+  DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
@@ -750,7 +755,11 @@ begin
     else if Arg = '--test-form=playvideo' then
       Application.QueueAsyncCall(@TestPlayVideoAsync, 0)
     else if Arg = '--test-form=datareader' then
-      Application.QueueAsyncCall(@TestDataReaderAsync, 0);
+      Application.QueueAsyncCall(@TestDataReaderAsync, 0)
+    else if Arg = '--test-form=createconf' then
+      Application.QueueAsyncCall(@TestCreateConfAsync, 0)
+    else if Arg = '--test-form=exportlist' then
+      Application.QueueAsyncCall(@TestExportListAsync, 0);
   end;
 end;
 
@@ -1391,6 +1400,59 @@ begin
   end;
 end;
 
+procedure TMainForm.MenuFileImportClick(Sender: TObject);
+var
+  D: TOpenDialog;
+  i, Added, Failed: Integer;
+  P: TGameProfile;
+begin
+  D := TOpenDialog.Create(Self);
+  try
+    D.Title := 'Import DOSBox conf file(s)';
+    D.Filter := 'DOSBox configuration files (*.conf)|*.conf|All files (*.*)|*.*';
+    D.Options := D.Options + [ofAllowMultiSelect, ofFileMustExist];
+    if not D.Execute then Exit;
+    Added := 0;
+    Failed := 0;
+    for i := 0 to D.Files.Count - 1 do
+    begin
+      P := TGameProfile.Create;
+      P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+      if ImportConfFileToProfile(D.Files[i], P) and SaveProfileAsNew(P) then
+      begin
+        FProfiles.Add(P);
+        Inc(Added);
+      end
+      else
+      begin
+        P.Free;
+        Inc(Failed);
+      end;
+    end;
+    FillTree;
+    RefreshList;
+    SetStatus('Imported ' + IntToStr(Added) + ' conf profile(s), ' +
+      IntToStr(Failed) + ' failed');
+    if Failed > 0 then
+      MessageDlg(IntToStr(Failed) + ' conf file(s) could not be imported.',
+        mtWarning, [mbOK], 0);
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.MenuFileExportClick(Sender: TObject);
+begin
+  if ShowExportListDialog(Self, FProfiles) then
+    SetStatus('Games list exported');
+end;
+
+procedure TMainForm.MenuFileCreateConfClick(Sender: TObject);
+begin
+  if ShowCreateConfDialog(Self, FProfiles) then
+    SetStatus('Conf files created');
+end;
+
 procedure TMainForm.FavoriteClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -1872,6 +1934,18 @@ begin
     SetStatus('test-datareader: ' + NM + ' | ' + GN + ' | ' + DV + ' | ' + PB + ' | ' + YR)
   else
     SetStatus('test-datareader: cancelled');
+end;
+
+procedure TMainForm.TestCreateConfAsync(Data: PtrInt);
+begin
+  ShowCreateConfDialog(Self, FProfiles);
+  SetStatus('test-createconf done');
+end;
+
+procedure TMainForm.TestExportListAsync(Data: PtrInt);
+begin
+  ShowExportListDialog(Self, FProfiles);
+  SetStatus('test-exportlist done');
 end;
 
 procedure TMainForm.ScreenshotDblClick(Sender: TObject);

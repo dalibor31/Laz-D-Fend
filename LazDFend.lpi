@@ -132,6 +132,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="FileExportFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="ViewImageFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="ViewImageForm"/>

@@ -326,15 +326,15 @@ object MainForm: TMainForm
       Caption = '&File'
       object MenuFileImport: TMenuItem
         Caption = '&Import...'
-        OnClick = StubClick
+        OnClick = MenuFileImportClick
       end
       object MenuFileExport: TMenuItem
         Caption = '&Export...'
-        OnClick = StubClick
+        OnClick = MenuFileExportClick
       end
       object MenuFileCreateConf: TMenuItem
         Caption = 'Create &conf files...'
-        OnClick = StubClick
+        OnClick = MenuFileCreateConfClick
       end
       object MenuFileImportProfiles: TMenuItem
         Caption = 'Import profiles from folder...'

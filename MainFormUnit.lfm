@@ -404,7 +404,7 @@ object MainForm: TMainForm
       end
       object MenuRunScummVM: TMenuItem
         Caption = 'Run &ScummVM'
-        OnClick = StubClick
+        OnClick = MenuRunScummVMClick
       end
     end
     object MenuProfile: TMenuItem

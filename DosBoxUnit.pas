@@ -46,6 +46,8 @@ function ImportConfFileToProfile(const AConfFile: string;
   AProfile: TGameProfile): Boolean;
 { Checksum provjera kao oracle RunCheck/ProfileEditorOpenCheck:
   True ako je checksum OK ili se ne provjerava. }
+{ Razdvaja command line parametre poštujući navodnike }
+procedure AddCommandLineParams(Params: TStrings; const S: string);
 function FileMD5Hex(const AFileName: string): string;
 function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
   out AStored, AActual: string): Boolean;

@@ -136,6 +136,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="ScummVMUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="ViewImageFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="ViewImageForm"/>

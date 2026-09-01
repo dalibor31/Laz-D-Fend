@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
-  ComCtrls, ExtCtrls, Buttons, GameProfileUnit;
+  ComCtrls, ExtCtrls, Buttons, Process, GameProfileUnit;
 
 type
   TMainForm = class(TForm)
@@ -117,6 +117,9 @@ type
     procedure FavoriteClick(Sender: TObject);
     procedure RunClick(Sender: TObject);
     procedure RunSetupClick(Sender: TObject);
+    procedure MenuRunScummVMClick(Sender: TObject);
+    function LaunchSelectedScummVM(P: TGameProfile): Boolean;
+    procedure AppIdleScumm(Sender: TObject; var Done: Boolean);
     function CheckChecksumBeforeRun(P: TGameProfile; ASetup: Boolean): Boolean;
     procedure SearchChange(Sender: TObject);
     procedure TreeChange(Sender: TObject; Node: TTreeNode);
@@ -149,6 +152,8 @@ type
     FUpdatingNotes: Boolean;
     FTestShown: Boolean;
     FProfilesDir: string;
+    FScummProc: TProcess;
+    FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
     FSetupInitialPage: string;
     FTestRunName: string;
@@ -187,8 +192,8 @@ uses
 {$IFDEF WINDOWS}
   Windows, ShellAPI,
 {$ENDIF}
-  Process, ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit,
+  ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
+  DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
@@ -450,6 +455,7 @@ begin
   Col := VideoListView.Columns.Add; Col.Caption := 'Video'; Col.Width := 300;
 
   GamesListView.OnCustomDrawItem := @GamesListCustomDrawItem;
+  Application.OnIdle := @AppIdleScumm;
 
   FillTree;
   RefreshList;
@@ -1495,6 +1501,78 @@ begin
   end;
 end;
 
+function TMainForm.LaunchSelectedScummVM(P: TGameProfile): Boolean;
+var
+  Err: string;
+  Proc: TProcess;
+begin
+  Result := False;
+  if P = nil then Exit;
+  if (FScummProc <> nil) and FScummProc.Active then
+  begin
+    SetStatus('ScummVM is already running: ' + P.Name);
+    Exit;
+  end;
+  FScummMinimizedByUs := False;
+  if (PrgSetup <> nil) and PrgSetup.MinimizeOnScummVMStart then
+  begin
+    FScummMinimizedByUs := WindowState <> wsMinimized;
+    Application.Minimize;
+  end;
+  if LaunchScummVMProfile(P, Err, Proc) then
+  begin
+    FScummProc := Proc;
+    SetStatus('Started with ScummVM: ' + P.Name);
+    Result := True;
+  end
+  else
+  begin
+    if FScummMinimizedByUs and (PrgSetup <> nil) and
+       PrgSetup.RestoreWhenScummVMCloses then
+      Application.Restore;
+    FScummMinimizedByUs := False;
+    SetStatus(Err);
+    ShowMessage(Err);
+  end;
+end;
+
+procedure TMainForm.MenuRunScummVMClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then
+  begin
+    SetStatus('No game selected');
+    ShowMessage('No game selected.' + LineEnding +
+      'Select a ScummVM profile in the games list first.');
+    Exit;
+  end;
+  if not ProfileIsScummVM(P) then
+  begin
+    SetStatus('Not a ScummVM profile: ' + P.Name);
+    ShowMessage('"' + P.Name + '" is not a ScummVM profile.' + LineEnding +
+      'Its [Extra] ProfileMode is not ScummVM.');
+    Exit;
+  end;
+  LaunchSelectedScummVM(P);
+end;
+
+procedure TMainForm.AppIdleScumm(Sender: TObject; var Done: Boolean);
+begin
+  Done := True;
+  if (FScummProc <> nil) and (not FScummProc.Active) then
+  begin
+    if FScummMinimizedByUs and (PrgSetup <> nil) and
+       PrgSetup.RestoreWhenScummVMCloses then
+      Application.Restore;
+    FScummMinimizedByUs := False;
+    FScummProc.Free;
+    FScummProc := nil;
+    SetStatus('ScummVM closed');
+  end;
+end;
+
 procedure TMainForm.RunClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -1506,6 +1584,11 @@ begin
     SetStatus('No game selected');
     ShowMessage('No game selected.' + LineEnding +
       'Select a profile in the games list first.');
+    Exit;
+  end;
+  if ProfileIsScummVM(P) then
+  begin
+    LaunchSelectedScummVM(P);
     Exit;
   end;
   if P.GameExe = '' then
@@ -1541,6 +1624,11 @@ begin
     SetStatus('No game selected');
     ShowMessage('No game selected.' + LineEnding +
       'Select a profile in the games list first.');
+    Exit;
+  end;
+  if ProfileIsScummVM(P) then
+  begin
+    LaunchSelectedScummVM(P);
     Exit;
   end;
   if P.SetupExe = '' then

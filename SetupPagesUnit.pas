@@ -155,6 +155,25 @@ type
     procedure BuildPage; override;
   end;
 
+  TViewerPage = class(TSetupPage)
+  private
+    FImgInternal, FImgDefault, FImgCustom: TRadioButton;
+    FSndInternal, FSndDefault, FSndCustom: TRadioButton;
+    FVidInternal, FVidDefault, FVidCustom: TRadioButton;
+    FImgEdit, FSndEdit, FVidEdit: TEdit;
+    FModalViewer: TCheckBox;
+    procedure ModeClick(Sender: TObject);
+    procedure BrowseClick(Sender: TObject);
+    procedure SyncEnabled;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TScummVMPage = class(TSetupPage)
   private
     FPathEdit: TEdit;
@@ -756,6 +775,158 @@ begin
   FNormItalic.Checked := False;
   FNormUnderline.Checked := False;
   FRestoreSelected.Checked := False;
+end;
+
+{ TViewerPage }
+
+constructor TViewerPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Viewer programs';
+  FDescription := 'External programs for images, sounds and videos.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+function AddViewerRadio(AParent: TPanel; const ACaption: string;
+  ALeft, ATop, ATag: Integer; AHandler: TNotifyEvent): TRadioButton;
+begin
+  Result := TRadioButton.Create(AParent);
+  Result.Parent := AParent;
+  Result.Left := ALeft;
+  Result.Top := ATop;
+  Result.Width := 150;
+  Result.Caption := ACaption;
+  Result.Tag := ATag;
+  Result.OnClick := AHandler;
+end;
+
+procedure TViewerPage.SyncEnabled;
+begin
+  if FSndEdit = nil then Exit;
+  FImgEdit.Enabled := FImgCustom.Checked;
+  FSndEdit.Enabled := FSndCustom.Checked;
+  FVidEdit.Enabled := FVidCustom.Checked;
+end;
+
+procedure TViewerPage.ModeClick(Sender: TObject);
+begin
+  SyncEnabled;
+end;
+
+procedure TViewerPage.BrowseClick(Sender: TObject);
+var
+  D: TOpenDialog;
+  Target: TEdit;
+begin
+  case (Sender as TControl).Tag of
+    0: Target := FImgEdit;
+    1: Target := FSndEdit;
+  else
+    Target := FVidEdit;
+  end;
+  D := TOpenDialog.Create(Self);
+  try
+    D.Filter := 'Program files|*.*';
+    D.FileName := Target.Text;
+    if D.Execute then Target.Text := D.FileName;
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TViewerPage.BuildPage;
+
+  procedure BrowseBtn(ATop, ATag: Integer);
+  var
+    B: TBitBtn;
+  begin
+    B := TBitBtn.Create(Self);
+    B.Parent := Self;
+    B.Left := 404;
+    B.Top := ATop;
+    B.Width := 80;
+    B.Height := 26;
+    B.Caption := 'Browse...';
+    B.Tag := ATag;
+    B.OnClick := @BrowseClick;
+    SetBtnGlyph(B, 'folder_page.gif');
+  end;
+
+begin
+  AddLabel('Images:', 16, 78, 470);
+  FImgInternal := AddViewerRadio(Self, 'Internal', 32, 98, 0, @ModeClick);
+  FImgDefault := AddViewerRadio(Self, 'Default program', 32, 120, 0, @ModeClick);
+  FImgCustom := AddViewerRadio(Self, 'Custom program:', 32, 142, 0, @ModeClick);
+  FImgEdit := AddEdit(190, 140, 206);
+  BrowseBtn(139, 0);
+
+  AddLabel('Sounds:', 16, 176, 470);
+  FSndInternal := AddViewerRadio(Self, 'Internal', 32, 196, 1, @ModeClick);
+  FSndDefault := AddViewerRadio(Self, 'Default program', 32, 218, 1, @ModeClick);
+  FSndCustom := AddViewerRadio(Self, 'Custom program:', 32, 240, 1, @ModeClick);
+  FSndEdit := AddEdit(190, 238, 206);
+  BrowseBtn(237, 1);
+
+  AddLabel('Videos:', 16, 274, 470);
+  FVidInternal := AddViewerRadio(Self, 'Internal', 32, 294, 2, @ModeClick);
+  FVidDefault := AddViewerRadio(Self, 'Default program', 32, 316, 2, @ModeClick);
+  FVidCustom := AddViewerRadio(Self, 'Custom program:', 32, 338, 2, @ModeClick);
+  FVidEdit := AddEdit(190, 336, 206);
+  BrowseBtn(335, 2);
+
+  FModalViewer := AddCheckBox('Modal image viewer', 16, 378, 460);
+  FImgInternal.Checked := True;
+  FSndInternal.Checked := True;
+  FVidInternal.Checked := True;
+end;
+
+function ViewerFromStr(const V: string; R1, R2, R3: TRadioButton;
+  E: TEdit): Boolean;
+var
+  S: string;
+begin
+  S := UpperCase(Trim(V));
+  R1.Checked := (S = '') or (S = 'INTERNAL');
+  R2.Checked := S = 'DEFAULT';
+  R3.Checked := not R1.Checked and not R2.Checked;
+  if R3.Checked then E.Text := MakeRelPath(V, PrgSetup.BaseDir);
+  Result := True;
+end;
+
+function ViewerToStr(R1, R2, R3: TRadioButton; E: TEdit): string;
+begin
+  if R1.Checked then
+    Result := 'Internal'
+  else if R2.Checked then
+    Result := 'Default'
+  else
+    Result := MakeRelPath(Trim(E.Text), PrgSetup.BaseDir);
+end;
+
+procedure TViewerPage.LoadSettings;
+begin
+  ViewerFromStr(PrgSetup.ImageViewer, FImgInternal, FImgDefault, FImgCustom, FImgEdit);
+  ViewerFromStr(PrgSetup.SoundPlayer, FSndInternal, FSndDefault, FSndCustom, FSndEdit);
+  ViewerFromStr(PrgSetup.VideoPlayer, FVidInternal, FVidDefault, FVidCustom, FVidEdit);
+  FModalViewer.Checked := not PrgSetup.NonModalViewer;
+  SyncEnabled;
+end;
+
+procedure TViewerPage.SaveSettings;
+begin
+  PrgSetup.ImageViewer := ViewerToStr(FImgInternal, FImgDefault, FImgCustom, FImgEdit);
+  PrgSetup.SoundPlayer := ViewerToStr(FSndInternal, FSndDefault, FSndCustom, FSndEdit);
+  PrgSetup.VideoPlayer := ViewerToStr(FVidInternal, FVidDefault, FVidCustom, FVidEdit);
+  PrgSetup.NonModalViewer := not FModalViewer.Checked;
+end;
+
+procedure TViewerPage.RestoreDefaults;
+begin
+  FImgInternal.Checked := True;
+  FSndInternal.Checked := True;
+  FVidInternal.Checked := True;
+  FModalViewer.Checked := True;
+  SyncEnabled;
 end;
 
 { TScummVMPage }

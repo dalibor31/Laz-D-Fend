@@ -206,6 +206,7 @@ object MainForm: TMainForm
           RowSelect = True
           TabOrder = 0
           ViewStyle = vsReport
+          OnDblClick = SoundDblClick
         end
         object lblSoundsInfo: TLabel
           Left = 0

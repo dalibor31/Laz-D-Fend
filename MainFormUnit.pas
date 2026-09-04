@@ -127,7 +127,11 @@ type
     procedure GamesDblClick(Sender: TObject);
     procedure ScreenshotDblClick(Sender: TObject);
     procedure VideoDblClick(Sender: TObject);
+    procedure SoundDblClick(Sender: TObject);
     procedure PlayVideoFile(const AFileName: string);
+    procedure PlaySoundFile(const AFileName: string);
+    procedure PlayMediaFile(const AFileName, ASetting, AKind,
+      AIniKey: string);
     procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
@@ -1870,7 +1874,8 @@ end;
   Windows kod nas: interni mediaplr.dll + ZMBV codec (InstallVideoCodec.exe)
   postoji samo na Windowsu; na Linuxu "internal" = prvi nadjeni
   vlc/mpv/ffplay/totem, "Default" = xdg-open, inace custom putanja. }
-procedure TMainForm.PlayVideoFile(const AFileName: string);
+procedure TMainForm.PlayMediaFile(const AFileName, ASetting, AKind,
+  AIniKey: string);
 
   function FindExeInPath(const AName: string): string;
   var
@@ -1909,7 +1914,7 @@ var
 begin
   if not FileExists(AFileName) then
   begin
-    ShowMessage('Video file not found:' + LineEnding + AFileName);
+    ShowMessage(AKind + ' file not found:' + LineEnding + AFileName);
     Exit;
   end;
   Player := '';
@@ -1917,7 +1922,7 @@ begin
   Base := '';
   if PrgSetup <> nil then
   begin
-    S := Trim(PrgSetup.VideoPlayer);
+    S := Trim(ASetting);
     Base := PrgSetup.BaseDir;
   end;
   if SameText(S, 'DEFAULT') then
@@ -1931,7 +1936,7 @@ begin
     Player := MakeAbsPath(S, Base);
     if not FileExists(Player) then
     begin
-      ShowMessage('Video player not found:' + LineEnding + Player);
+      ShowMessage(AKind + ' player not found:' + LineEnding + Player);
       Exit;
     end;
   end
@@ -1944,9 +1949,8 @@ begin
   end;
   if Player = '' then
   begin
-    ShowMessage('No video player found.' + LineEnding +
-      'Install vlc/mpv/ffmpeg, or set a player path in LazDFend.ini' + LineEnding +
-      '[ProgramSets] VideoPlayer=<putanja>');
+    ShowMessage('No ' + LowerCase(AKind) + ' player found.' + LineEnding +
+      'Install vlc/mpv/ffmpeg, or set a player path in Program options > Viewer programs.');
     Exit;
   end;
   Proc := TProcess.Create(nil);
@@ -1966,12 +1970,37 @@ begin
     Proc.Parameters.Add(AFileName);
     {$ENDIF}
     Proc.Execute;
-    SetStatus('Playing video: ' + ExtractFileName(AFileName) +
+    SetStatus('Playing ' + LowerCase(AKind) + ': ' + ExtractFileName(AFileName) +
       ' (' + Player + ')');
   except
     on E: Exception do
-      ShowMessage('Could not start video player (' + Player + '): ' + E.Message);
+      ShowMessage('Could not start ' + LowerCase(AKind) + ' player (' + Player + '): ' + E.Message);
   end;
+end;
+
+procedure TMainForm.PlayVideoFile(const AFileName: string);
+var
+  S: string;
+begin
+  S := '';
+  if PrgSetup <> nil then S := PrgSetup.VideoPlayer;
+  PlayMediaFile(AFileName, S, 'Video', 'VideoPlayer');
+end;
+
+procedure TMainForm.PlaySoundFile(const AFileName: string);
+var
+  S: string;
+begin
+  S := '';
+  if PrgSetup <> nil then S := PrgSetup.SoundPlayer;
+  PlayMediaFile(AFileName, S, 'Sound', 'SoundPlayer');
+end;
+
+procedure TMainForm.SoundDblClick(Sender: TObject);
+begin
+  if SoundListView.Selected = nil then Exit;
+  PlaySoundFile(IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+    SoundListView.Selected.Caption);
 end;
 
 procedure TMainForm.VideoDblClick(Sender: TObject);
@@ -2053,7 +2082,13 @@ begin
   try
     for i := 0 to FThumbFiles.Count - 1 do
       Files.Add(IncludeTrailingPathDelimiter(FCurrentCaptureDir) + FThumbFiles[i]);
-    TViewImageForm.ShowImage(Self, Files, Idx);
+    if (PrgSetup <> nil) and (Trim(PrgSetup.ImageViewer) <> '') and
+       not SameText(Trim(PrgSetup.ImageViewer), 'INTERNAL') then
+      PlayMediaFile(Files[Idx], PrgSetup.ImageViewer, 'Image', 'ImageViewer')
+    else if (PrgSetup <> nil) and PrgSetup.NonModalViewer then
+      TViewImageForm.ShowImageModeless(Self, Files, Idx)
+    else
+      TViewImageForm.ShowImage(Self, Files, Idx);
   finally
     Files.Free;
   end;

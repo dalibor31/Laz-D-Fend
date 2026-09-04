@@ -100,7 +100,8 @@ begin
   else if SameText(ATitle, 'FreeDOS') then Result := 15
   else if SameText(ATitle, 'Compression') or SameText(ATitle, 'ZIP programs') then Result := 16
   else if SameText(ATitle, 'Text editor') then Result := 17
-  else if SameText(ATitle, 'Screenshots') or SameText(ATitle, 'Image scaling') then Result := 18
+  else if SameText(ATitle, 'Screenshots') or SameText(ATitle, 'Image scaling') or
+          SameText(ATitle, 'Viewer programs') then Result := 18
   else if SameText(ATitle, 'Wine support') then Result := 19
   else if SameText(ATitle, 'Screenshot mode') then Result := 20
   else if SameText(ATitle, 'Icon mode') then Result := 21
@@ -245,6 +246,7 @@ begin
     'ZIP/7Z programs used for packages.'));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Text editor',
     'External text editor used for configuration files.'));
+  AddPage(Root, TViewerPage.Create(Self));
   Root.Expanded := True;
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Update / Service',

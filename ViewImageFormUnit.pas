@@ -26,6 +26,7 @@ type
   private
     FFiles: TStringList;
     FIndex: Integer;
+    procedure FormCloseFree(Sender: TObject; var CloseAction: TCloseAction);
     procedure LoadCurrent;
   public
     constructor Create(AOwner: TComponent); override;
@@ -33,6 +34,7 @@ type
     { AFiles: puna lista putanja u folderu; AIndex: pocetna slika }
     procedure ShowFileList(AFiles: TStringList; AIndex: Integer);
     class procedure ShowImage(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
+    class procedure ShowImageModeless(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
   end;
 
 var
@@ -106,6 +108,22 @@ begin
     Inc(FIndex);
     LoadCurrent;
   end;
+end;
+
+procedure TViewImageForm.FormCloseFree(Sender: TObject;
+  var CloseAction: TCloseAction);
+begin
+  CloseAction := caFree;
+end;
+
+class procedure TViewImageForm.ShowImageModeless(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
+var
+  F: TViewImageForm;
+begin
+  F := TViewImageForm.Create(AParent);
+  F.OnClose := @F.FormCloseFree;
+  F.ShowFileList(AFiles, AIndex);
+  F.Show;
 end;
 
 class procedure TViewImageForm.ShowImage(AParent: TComponent; AFiles: TStringList; AIndex: Integer);

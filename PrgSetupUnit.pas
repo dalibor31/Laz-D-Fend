@@ -19,7 +19,7 @@ unit PrgSetupUnit;
                   DisableScreensaver, WaitOnError
     [ProgramSets] MinimizeOnScummVMStart, CenterScummVMWindow,
                   HideScummVMConsole, RestoreWhenScummVMCloses
-    [ProgramSets] LanguageFile, VideoPlayer (''/Internal/Default/putanja)
+    [ProgramSets] LanguageFile, VideoPlayer/ImageViewer/SoundPlayer (''/Internal/Default/putanja), NonModalViewer
     [ProgramSets] ShowFilterTree / ShowSearchBox / ShowThumbNails
     [ProgramSets] ShowMainMenu, ShowToolbar, ShowToolbarButton*,
                   Favorites.Bold/Italic/Underline,
@@ -49,6 +49,9 @@ type
     CaptureDefaultPath: string;
     LanguageFile: string;
     VideoPlayer: string;
+    ImageViewer: string;
+    SoundPlayer: string;
+    NonModalViewer: Boolean;
     IconSet: string;
     TheGamesDBApiKey: string;
     ShowFilterTree: Boolean;
@@ -203,6 +206,9 @@ begin
   CaptureDefaultPath := '.\Capture\';
   LanguageFile := 'English.ini';
   VideoPlayer := '';
+  ImageViewer := '';
+  SoundPlayer := '';
+  NonModalViewer := False;
   IconSet := 'Modern';
   TheGamesDBApiKey := '';
   ShowFilterTree := True;
@@ -276,6 +282,9 @@ begin
   CaptureDefaultPath := FIni.ReadString('ProgramSets', 'CaptureDefaultPath', CaptureDefaultPath);
   LanguageFile := FIni.ReadString('ProgramSets', 'LanguageFile', LanguageFile);
   VideoPlayer := FIni.ReadString('ProgramSets', 'VideoPlayer', '');
+  ImageViewer := FIni.ReadString('ProgramSets', 'ImageViewer', '');
+  SoundPlayer := FIni.ReadString('ProgramSets', 'SoundPlayer', '');
+  NonModalViewer := FIni.ReadBool('ProgramSets', 'NonModalViewer', False);
   IconSet := FIni.ReadString('ProgramSets', 'IconSet', 'Modern');
   TheGamesDBApiKey := FIni.ReadString('ProgramSets', 'TheGamesDBApiKey', '');
   ShowFilterTree := FIni.ReadBool('ProgramSets', 'ShowFilterTree', True);
@@ -331,6 +340,9 @@ begin
   FIni.WriteString('ProgramSets', 'CaptureDefaultPath', CaptureDefaultPath);
   FIni.WriteString('ProgramSets', 'LanguageFile', LanguageFile);
   FIni.WriteString('ProgramSets', 'VideoPlayer', VideoPlayer);
+  FIni.WriteString('ProgramSets', 'ImageViewer', ImageViewer);
+  FIni.WriteString('ProgramSets', 'SoundPlayer', SoundPlayer);
+  FIni.WriteBool('ProgramSets', 'NonModalViewer', NonModalViewer);
   FIni.WriteString('ProgramSets', 'IconSet', IconSet);
   FIni.WriteString('ProgramSets', 'TheGamesDBApiKey', TheGamesDBApiKey);
   FIni.WriteBool('ProgramSets', 'ShowFilterTree', ShowFilterTree);

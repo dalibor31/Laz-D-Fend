@@ -845,7 +845,10 @@ begin
     Lines.Add('');
 
     Lines.Add('[dosbox]');
-    Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
+    if Trim(AProfile.Machine) <> '' then
+      Lines.Add('machine=' + Trim(AProfile.Machine))
+    else
+      Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
     { capture_dir je u [capture] sekciji kod DOSBox Staging; dodato ispod }
     Lines.Add('memsize=' + AProfile.Memory);
     Lines.Add('');
@@ -897,6 +900,13 @@ begin
     Lines.Add('hdma=' + IntToStr(IniI('sblaster', 'hdma', 5)));
     Lines.Add('sbmixer=' + BoolStr(IniB('sblaster', 'mixer', True)));
     Lines.Add('oplmode=' + IniS('sblaster', 'oplmode', 'auto'));
+    Lines.Add('');
+
+    Lines.Add('[voodoo]');
+    if AProfile.GlideEnabled then
+      Lines.Add('voodoo=on')
+    else
+      Lines.Add('voodoo=off');
     Lines.Add('');
 
     Lines.Add('[gus]');

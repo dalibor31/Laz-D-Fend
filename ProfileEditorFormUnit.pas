@@ -97,6 +97,8 @@ type
     FDataDirAtLoad: string;
     FPendingGameMD5: string;
     FPendingSetupMD5: string;
+    FMachineCombo: TComboBox;
+    FVoodooCheck: TCheckBox;
     procedure InternetClick(Sender: TObject);
     function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
@@ -153,6 +155,7 @@ end;
 procedure TProfileEditorForm.FormShow(Sender: TObject);
 var
   B: TBitBtn;
+  Lbl: TLabel;
   StoredTmp, ActualTmp: string;
 begin
   if FindComponent('btnInternet') = nil then
@@ -180,6 +183,44 @@ begin
   SetBtnGlyph(btnMountEdit, 'pencil.gif');
   SetBtnGlyph(btnMountDelete, 'delete.gif');
   SetBtnGlyph(btnMountDeleteAll, 'delete.gif');
+  if FindComponent('cbMachineEdit') = nil then
+  begin
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblMachineEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 290;
+    Lbl.Caption := 'Machine:';
+    FMachineCombo := TComboBox.Create(Self);
+    FMachineCombo.Name := 'cbMachineEdit';
+    FMachineCombo.Parent := TabDOSBox;
+    FMachineCombo.Left := 205;
+    FMachineCombo.Top := 286;
+    FMachineCombo.Width := 200;
+    FMachineCombo.Items.Add('svga_s3');
+    FMachineCombo.Items.Add('svga_paradise');
+    FMachineCombo.Items.Add('svga_et3000');
+    FMachineCombo.Items.Add('svga_et4000');
+    FMachineCombo.Items.Add('vesa_oldvbe');
+    FMachineCombo.Items.Add('vesa_nolfb');
+    FMachineCombo.Items.Add('ega');
+    FMachineCombo.Items.Add('tandy');
+    FMachineCombo.Items.Add('pcjr');
+    FMachineCombo.Items.Add('cga');
+    FMachineCombo.Items.Add('cga_mono');
+    FVoodooCheck := TCheckBox.Create(Self);
+    FVoodooCheck.Name := 'chkVoodooEdit';
+    FVoodooCheck.Parent := TabDOSBox;
+    FVoodooCheck.Left := 16;
+    FVoodooCheck.Top := 326;
+    FVoodooCheck.Width := 360;
+    FVoodooCheck.Caption := 'Enable 3dfx Voodoo (GLQuake/MiniGL games)';
+  end
+  else
+  begin
+    FMachineCombo := TComboBox(FindComponent('cbMachineEdit'));
+    FVoodooCheck := TCheckBox(FindComponent('chkVoodooEdit'));
+  end;
   if FProfile <> nil then LoadFromProfile;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
@@ -229,6 +270,8 @@ begin
   cbWindowRes.Text := FProfile.WindowResolution;
   cbFullscreenRes.Text := FProfile.FullscreenResolution;
   cbOutput.Text := FProfile.Output;
+  if FMachineCombo <> nil then FMachineCombo.Text := FProfile.Machine;
+  if FVoodooCheck <> nil then FVoodooCheck.Checked := FProfile.GlideEnabled;
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -267,6 +310,8 @@ begin
   FProfile.WindowResolution := cbWindowRes.Text;
   FProfile.FullscreenResolution := cbFullscreenRes.Text;
   FProfile.Output := cbOutput.Text;
+  if FMachineCombo <> nil then FProfile.Machine := Trim(FMachineCombo.Text);
+  if FVoodooCheck <> nil then FProfile.GlideEnabled := FVoodooCheck.Checked;
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

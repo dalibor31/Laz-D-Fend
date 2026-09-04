@@ -45,6 +45,8 @@ type
     SetupExeMD5: string;
     DataDir: string;
     CaptureDir: string;
+    Machine: string;
+    GlideEnabled: Boolean;
     Language: string;
     CustomDOSBoxDir: string; // [dosbox] DOSBoxDirectory ('default' = globalni)
     // DosBox / zvuk
@@ -234,6 +236,8 @@ begin
   Cycles := 'auto';
   Memory := '16';
   SBType := 'sb16';
+  Machine := 'svga_s3';
+  GlideEnabled := True;
   CustomDOSBoxDir := 'default';
   Mounts := TStringList.Create;
   FIni := nil;
@@ -265,6 +269,8 @@ begin
   Result.SetupParameters := SetupParameters;
   Result.DataDir := DataDir;
   Result.CaptureDir := CaptureDir;
+  Result.Machine := Machine;
+  Result.GlideEnabled := GlideEnabled;
   Result.Language := Language;
   Result.CustomDOSBoxDir := CustomDOSBoxDir;
   Result.Fullscreen := Fullscreen;
@@ -468,6 +474,8 @@ begin
   CaptureDir := Ini.ReadString('dosbox', 'captures', CaptureDir);
   CustomDOSBoxDir := Ini.ReadString('dosbox', 'DOSBoxDirectory', 'default');
   Memory := IntToStr(Ini.ReadInteger('dosbox', 'memsize', StrToIntDef(Memory, 16)));
+  Machine := Ini.ReadString('dosbox', 'machine', Machine);
+  GlideEnabled := Ini.ReadBool('glide', 'glide', True);
 
   Core := Ini.ReadString('cpu', 'core', Core);
   Cycles := Ini.ReadString('cpu', 'cycles', Cycles);
@@ -558,6 +566,8 @@ begin
   else
     Ini.DeleteKey('dosbox', 'DOSBoxDirectory');
   Ini.WriteInteger('dosbox', 'memsize', StrToIntDef(Memory, 16));
+  Ini.WriteString('dosbox', 'machine', Machine);
+  Ini.WriteBool('glide', 'glide', GlideEnabled);
 
   Ini.WriteString('cpu', 'core', Core);
   Ini.WriteString('cpu', 'cycles', Cycles);

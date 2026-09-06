@@ -43,7 +43,7 @@ object MainForm: TMainForm
       Width = 75
       Height = 26
       Caption = 'Add...'
-      OnClick = AddClick
+      OnClick = AddButtonClick
       TabOrder = 2
     end
     object btnEdit: TBitBtn

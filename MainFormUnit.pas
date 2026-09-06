@@ -121,6 +121,13 @@ type
     function LaunchSelectedScummVM(P: TGameProfile): Boolean;
     procedure AppIdleScumm(Sender: TObject; var Done: Boolean);
     function CheckChecksumBeforeRun(P: TGameProfile; ASetup: Boolean): Boolean;
+    procedure ApplyMainGeometry;
+    procedure ApplyGamesListAppearance;
+    procedure ApplyToolbarCaptions;
+    procedure ApplyGamesColumns;
+    procedure SaveGamesColWidths;
+    procedure AddButtonClick(Sender: TObject);
+    procedure CloseButtonClick(Sender: TObject);
     procedure SearchChange(Sender: TObject);
     procedure TreeChange(Sender: TObject; Node: TTreeNode);
     procedure GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -157,6 +164,8 @@ type
     FTestShown: Boolean;
     FProfilesDir: string;
     FScummProc: TProcess;
+    FBtnClose: TBitBtn;
+    FAppliedIconSize: Integer;
     FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
     FSetupInitialPage: string;
@@ -461,6 +470,19 @@ begin
   GamesListView.OnCustomDrawItem := @GamesListCustomDrawItem;
   Application.OnIdle := @AppIdleScumm;
 
+  FBtnClose := TBitBtn.Create(Self);
+  FBtnClose.Name := 'btnCloseToolbar';
+  FBtnClose.Parent := PanelTop;
+  FBtnClose.Left := btnHelp.Left + btnHelp.Width + 8;
+  FBtnClose.Top := btnRun.Top;
+  FBtnClose.Width := 75;
+  FBtnClose.Height := btnRun.Height;
+  FBtnClose.Caption := 'Close';
+  FBtnClose.OnClick := @CloseButtonClick;
+  SetBtnGlyph(FBtnClose, 'door_in.gif');
+
+  ApplyMainGeometry;
+
   FillTree;
   RefreshList;
   ApplySettingsVisibility;
@@ -557,6 +579,256 @@ begin
   SetMenuIcon(MenuFileSetup, 'wrench.gif');
 end;
 
+procedure TMainForm.ApplyMainGeometry;
+begin
+  if PrgSetup = nil then Exit;
+  if PrgSetup.MainWidth > 100 then Width := PrgSetup.MainWidth;
+  if PrgSetup.MainHeight > 50 then Height := PrgSetup.MainHeight;
+  if PrgSetup.MainLeft >= 0 then Left := PrgSetup.MainLeft;
+  if PrgSetup.MainTop >= 0 then Top := PrgSetup.MainTop;
+  if PrgSetup.TreeWidth > 50 then PanelLeft.Width := PrgSetup.TreeWidth;
+  if PrgSetup.ScreenshotHeight > 50 then
+    CapturePageControl.Height := PrgSetup.ScreenshotHeight;
+  if PrgSetup.MainMaximized then WindowState := wsMaximized;
+end;
+
+procedure TMainForm.CloseButtonClick(Sender: TObject);
+begin
+  Close;
+end;
+
+procedure TMainForm.AddButtonClick(Sender: TObject);
+var
+  PM: TPopupMenu;
+  MI: TMenuItem;
+  Pt: TPoint;
+begin
+  case PrgSetup.AddButtonFunction of
+    1: AddWizardClick(Self);
+    2: begin
+         PM := TPopupMenu.Create(Self);
+         try
+           MI := TMenuItem.Create(PM);
+           MI.Caption := 'Add...';
+           MI.OnClick := @AddClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := 'Add with wizard...';
+           MI.OnClick := @AddWizardClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := 'Import conf file(s)...';
+           MI.OnClick := @MenuFileImportClick;
+           PM.Items.Add(MI);
+           Pt := btnAdd.ClientToScreen(Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
+           PM.Popup(Pt.X, Pt.Y);
+         finally
+           PM.Free;
+         end;
+       end;
+  else
+    AddClick(Self);
+  end;
+end;
+
+function ColNrForCaption(const ACaption: string): Integer;
+begin
+  if SameText(ACaption, 'Name') then Result := 0
+  else if SameText(ACaption, 'Genre') then Result := 1
+  else if SameText(ACaption, 'Developer') then Result := 2
+  else if SameText(ACaption, 'Publisher') then Result := 3
+  else if SameText(ACaption, 'Year') then Result := 4
+  else if SameText(ACaption, 'Favorite') then Result := 5
+  else Result := -1;
+end;
+
+procedure TMainForm.ApplyGamesColumns;
+var
+  St: TStringList;
+  Order: TStringList;
+  O, V: string;
+  i, Nr, C, W: Integer;
+  Col: TListColumn;
+begin
+  if GamesListView.Columns.Count = 0 then Exit;
+  O := PrgSetup.ColOrder;
+  V := PrgSetup.ColVisible;
+  { redoslijed (naše kolone Nr 1..5 = Genre..Favorite; Name je uvijek 0) }
+  Order := TStringList.Create;
+  try
+    for i := 1 to Length(O) do
+    begin
+      if O[i] in ['1'..'5'] then
+        Order.AddObject(O[i], GamesListView.Columns[StrToInt(O[i])]);
+    end;
+    for i := 0 to Order.Count - 1 do
+      TListColumn(Order.Objects[i]).Index := i + 1;
+  finally
+    Order.Free;
+  end;
+  { vidljivost }
+  for i := 1 to GamesListView.Columns.Count - 1 do
+  begin
+    Nr := ColNrForCaption(GamesListView.Columns[i].Caption);
+    if Nr >= 1 then
+    begin
+      if Nr <= Length(V) then
+        GamesListView.Columns[i].Visible := V[Nr] = '1'
+      else
+        GamesListView.Columns[i].Visible := True;
+    end;
+  end;
+  { sirine: ColWidths[0]=Name, ColWidths[Nr]=kolona Nr (oracle format) }
+  St := TStringList.Create;
+  try
+    St.Delimiter := ';';
+    St.StrictDelimiter := True;
+    St.DelimitedText := PrgSetup.ColWidths;
+    if (St.Count > 0) and TryStrToInt(St[0], W) and (W > 0) and (W < 1000) then
+      GamesListView.Column[0].Width := W;
+    for i := 1 to GamesListView.Columns.Count - 1 do
+    begin
+      Nr := ColNrForCaption(GamesListView.Columns[i].Caption);
+      if (Nr >= 1) and (Nr < St.Count) and TryStrToInt(St[Nr], W) and
+         (W > 0) and (W < 1000) then
+        GamesListView.Columns[i].Width := W;
+    end;
+  finally
+    St.Free;
+  end;
+end;
+
+procedure TMainForm.SaveGamesColWidths;
+var
+  St: TStringList;
+  i, Nr: Integer;
+begin
+  if not PrgSetup.StoreColWidths then Exit;
+  St := TStringList.Create;
+  try
+    St.Delimiter := ';';
+    St.StrictDelimiter := True;
+    St.DelimitedText := PrgSetup.ColWidths;
+    while St.Count < 9 do St.Add('');
+    St[0] := IntToStr(GamesListView.Column[0].Width);
+    for i := 1 to GamesListView.Columns.Count - 1 do
+    begin
+      Nr := ColNrForCaption(GamesListView.Columns[i].Caption);
+      if (Nr >= 1) and (Nr < St.Count) then
+        St[Nr] := IntToStr(GamesListView.Columns[i].Width);
+    end;
+    PrgSetup.ColWidths := St.DelimitedText;
+  finally
+    St.Free;
+  end;
+end;
+
+procedure TMainForm.ApplyGamesListAppearance;
+
+  procedure TrySetColor(AObj: TObject; const AColorName: string;
+    AIsFont: Boolean);
+  var
+    C: TColor;
+  begin
+    if Trim(AColorName) = '' then Exit;
+    try
+      C := StringToColor(AColorName);
+    except
+      Exit;
+    end;
+    if AIsFont then
+    begin
+      if AObj is TListView then TListView(AObj).Font.Color := C
+      else if AObj is TTreeView then TTreeView(AObj).Font.Color := C;
+    end
+    else
+    begin
+      if AObj is TListView then TListView(AObj).Color := C
+      else if AObj is TTreeView then TTreeView(AObj).Color := C;
+    end;
+  end;
+
+var
+  NewSize: Integer;
+  S: string;
+begin
+  if PrgSetup = nil then Exit;
+  if GamesListView.Columns.Count > 0 then
+  begin
+    if PrgSetup.GamesListViewFontSize > 0 then
+      GamesListView.Font.Size := PrgSetup.GamesListViewFontSize;
+    if PrgSetup.GamesTreeViewFontSize > 0 then
+      TreeView.Font.Size := PrgSetup.GamesTreeViewFontSize;
+    GamesListView.GridLines := PrgSetup.GridLinesInGamesList;
+    TrySetColor(GamesListView, PrgSetup.GamesListViewBackground, False);
+    TrySetColor(GamesListView, PrgSetup.GamesListViewFontColor, True);
+    TrySetColor(TreeView, PrgSetup.GamesTreeViewBackground, False);
+    TrySetColor(TreeView, PrgSetup.GamesTreeViewFontColor, True);
+
+    NewSize := PrgSetup.IconSize;
+    if NewSize < 16 then NewSize := 16;
+    if NewSize > 64 then NewSize := 64;
+    if NewSize <> FAppliedIconSize then
+    begin
+      GameIconImageList.Width := NewSize;
+      GameIconImageList.Height := NewSize;
+      GameIconImageList.Clear;
+      if FIconCache <> nil then FIconCache.Clear;
+      FAppliedIconSize := NewSize;
+      RefreshList;
+    end;
+
+    S := UpperCase(Trim(PrgSetup.ILVS));
+    if (S = 'ICONS') or (S = 'SMALLICONS') or (S = 'SCREENSHOTS') then
+      GamesListView.ViewStyle := vsIcon
+    else if (S = 'LISTNOICONS') or (S = 'SIMPLELISTNOICONS') then
+    begin
+      GamesListView.ViewStyle := vsReport;
+      GamesListView.SmallImages := nil;
+    end
+    else
+    begin
+      GamesListView.ViewStyle := vsReport;
+      GamesListView.SmallImages := GameIconImageList;
+    end;
+    GamesListView.LargeImages := GameIconImageList;
+
+    ApplyGamesColumns;
+  end;
+end;
+
+procedure TMainForm.ApplyToolbarCaptions;
+var
+  Btns: array[0..7] of TBitBtn;
+  i: Integer;
+begin
+  if PrgSetup = nil then Exit;
+  Btns[0] := btnRun;
+  Btns[1] := btnRunSetup;
+  Btns[2] := btnAdd;
+  Btns[3] := btnEdit;
+  Btns[4] := btnDelete;
+  Btns[5] := btnSetup;
+  Btns[6] := btnHelp;
+  Btns[7] := FBtnClose;
+  for i := 0 to 7 do
+  begin
+    if Btns[i] = nil then Continue;
+    if PrgSetup.ShowToolbarCaptions then
+    begin
+      Btns[i].Layout := blGlyphTop;
+      Btns[i].Height := 44;
+    end
+    else
+    begin
+      Btns[i].Layout := blGlyphLeft;
+      Btns[i].Height := 26;
+    end;
+    if PrgSetup.ToolbarFontSize > 0 then
+      Btns[i].Font.Size := PrgSetup.ToolbarFontSize;
+  end;
+end;
+
 procedure TMainForm.ApplySettingsVisibility;
 begin
   if PrgSetup = nil then Exit;
@@ -580,6 +852,16 @@ begin
   SearchEdit.Visible := PrgSetup.ShowSearchBox;
   lblSearch.Visible := PrgSetup.ShowSearchBox;
   MenuViewSearch.Checked := PrgSetup.ShowSearchBox;
+
+  { toolbar captions + Close dugme }
+  if FBtnClose <> nil then
+    FBtnClose.Visible := PrgSetup.ShowToolbarButtonClose;
+  if PrgSetup.ShowToolbarCaptions then
+    PanelTop.Height := 52
+  else
+    PanelTop.Height := 38;
+  ApplyToolbarCaptions;
+  ApplyGamesListAppearance;
 end;
 
 procedure TMainForm.RestoreLastSelected;
@@ -633,6 +915,23 @@ begin
   if PrgSetup = nil then Exit;
   P := SelectedProfile;
   if P <> nil then PrgSetup.LastSelectedProfile := P.ProfileFile;
+  if WindowState = wsNormal then
+  begin
+    PrgSetup.MainLeft := Left;
+    PrgSetup.MainTop := Top;
+    PrgSetup.MainWidth := Width;
+    PrgSetup.MainHeight := Height;
+  end;
+  PrgSetup.MainMaximized := WindowState = wsMaximized;
+  PrgSetup.TreeWidth := PanelLeft.Width;
+  PrgSetup.ScreenshotHeight := CapturePageControl.Height;
+  case GamesListView.ViewStyle of
+    vsIcon: PrgSetup.ILVS := 'Icons';
+    vsReport: PrgSetup.ILVS := 'List';
+  else
+    PrgSetup.ILVS := 'List';
+  end;
+  SaveGamesColWidths;
   PrgSetup.Save;
 end;
 

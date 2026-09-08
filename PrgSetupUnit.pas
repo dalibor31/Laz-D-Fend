@@ -617,10 +617,18 @@ begin
   DefaultTreeFilter := FIni.ReadString('ProgramSets', 'DefaultTreeFilter', '11111111');
   DefaultFloppyDrive := FIni.ReadString('ProgramSets', 'DefaultFloppyDrive', '');
   ShellScriptPreamble := FIni.ReadString('WineSupport', 'ShellScriptPreamble', '#!/bin/bash');
-  DOSBoxMapperFile := FIni.ReadString('ProgramSets', 'DOSBoxMapperFile', '.\mapper.map');
-  DOSBoxLanguageFile := FIni.ReadString('ProgramSets', 'DOSBoxLanguageFile', '');
+  { DOSBox-0 kljucevi po oracle TDOSBoxSetting.ReadSettings (sekcija
+    'ProgramSets' za Nr=0): LocationMap / DosBoxLanguageFile /
+    CustomSettings. Fallback na nase ranije (pogresne) kljuceve radi
+    postojeceg LazDFend.ini-ja. }
+  DOSBoxMapperFile := FIni.ReadString('ProgramSets', 'LocationMap', '');
+  if DOSBoxMapperFile = '' then
+    DOSBoxMapperFile := FIni.ReadString('ProgramSets', 'DOSBoxMapperFile', '.\mapper.map');
+  DOSBoxLanguageFile := FIni.ReadString('ProgramSets', 'DosBoxLanguageFile', '');
   SDLVideodriver := FIni.ReadString('ProgramSets', 'SDLVideodriver', 'DirectX');
-  DOSBoxCustomSettings := FIni.ReadString('ProgramSets', 'DOSBoxCustomSettings', '');
+  DOSBoxCustomSettings := FIni.ReadString('ProgramSets', 'CustomSettings', '');
+  if DOSBoxCustomSettings = '' then
+    DOSBoxCustomSettings := FIni.ReadString('ProgramSets', 'DOSBoxCustomSettings', '');
   KeyboardLayout := FIni.ReadString('ProgramSets', 'KeyboardLayout', '');
   Codepage := FIni.ReadString('ProgramSets', 'Codepage', '');
   ShowLastTab := FIni.ReadBool('ProgramSets', 'ShowLastTab', False);
@@ -822,10 +830,12 @@ begin
   FIni.WriteString('ProgramSets', 'DefaultTreeFilter', DefaultTreeFilter);
   FIni.WriteString('ProgramSets', 'DefaultFloppyDrive', DefaultFloppyDrive);
   FIni.WriteString('WineSupport', 'ShellScriptPreamble', ShellScriptPreamble);
-  FIni.WriteString('ProgramSets', 'DOSBoxMapperFile', DOSBoxMapperFile);
-  FIni.WriteString('ProgramSets', 'DOSBoxLanguageFile', DOSBoxLanguageFile);
+  FIni.WriteString('ProgramSets', 'LocationMap', DOSBoxMapperFile);
+  FIni.DeleteKey('ProgramSets', 'DOSBoxMapperFile');
+  FIni.WriteString('ProgramSets', 'DosBoxLanguageFile', DOSBoxLanguageFile);
   FIni.WriteString('ProgramSets', 'SDLVideodriver', SDLVideodriver);
-  FIni.WriteString('ProgramSets', 'DOSBoxCustomSettings', DOSBoxCustomSettings);
+  FIni.WriteString('ProgramSets', 'CustomSettings', DOSBoxCustomSettings);
+  FIni.DeleteKey('ProgramSets', 'DOSBoxCustomSettings');
   FIni.WriteString('ProgramSets', 'KeyboardLayout', KeyboardLayout);
   FIni.WriteString('ProgramSets', 'Codepage', Codepage);
   FIni.WriteBool('ProgramSets', 'ShowLastTab', ShowLastTab);

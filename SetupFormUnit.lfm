@@ -1,7 +1,7 @@
 object SetupForm: TSetupForm
   Left = 0
   Top = 0
-  ClientHeight = 434
+  ClientHeight = 534
   ClientWidth = 709
   Caption = 'Program options'
   Position = poScreenCenter
@@ -11,7 +11,8 @@ object SetupForm: TSetupForm
     Left = 0
     Top = 0
     Width = 220
-    Height = 386
+    Height = 486
+    Anchors = [akTop, akBottom]
     Align = alLeft
     BevelOuter = bvNone
     TabOrder = 0
@@ -19,7 +20,8 @@ object SetupForm: TSetupForm
       Left = 8
       Top = 8
       Width = 204
-      Height = 370
+      Height = 470
+      Anchors = [akTop, akBottom]
       Indent = 19
       OnChange = TreeChange
       TabOrder = 0
@@ -29,14 +31,14 @@ object SetupForm: TSetupForm
     Left = 220
     Top = 0
     Width = 489
-    Height = 386
+    Height = 486
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 1
   end
   object PanelButtons: TPanel
     Left = 0
-    Top = 386
+    Top = 486
     Width = 709
     Height = 48
     Align = alBottom

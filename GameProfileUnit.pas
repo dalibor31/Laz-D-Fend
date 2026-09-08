@@ -49,6 +49,12 @@ type
     GlideEnabled: Boolean;
     Language: string;
     CustomDOSBoxDir: string; // [dosbox] DOSBoxDirectory ('default' = globalni)
+    // DOSBox-0 vezivanje (oracle Game polja, GameDBUnit NR_*):
+    KeyboardLayout: string;       // [dos] keyboardlayout ('default' = globalna)
+    Codepage: string;             // [dos] codepage ('default' = globalni)
+    CustomKeyMappingFile: string; // [sdl] mapperfile ('default' = globalni)
+    CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = globalni)
+    CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
     // DosBox / zvuk
     Fullscreen: Boolean;
     WindowResolution: string;
@@ -239,6 +245,11 @@ begin
   Machine := 'svga_s3';
   GlideEnabled := True;
   CustomDOSBoxDir := 'default';
+  KeyboardLayout := 'default';
+  Codepage := 'default';
+  CustomKeyMappingFile := 'default';
+  CustomDOSBoxLanguage := 'default';
+  CustomSettings := '';
   Mounts := TStringList.Create;
   FIni := nil;
 end;
@@ -273,6 +284,11 @@ begin
   Result.GlideEnabled := GlideEnabled;
   Result.Language := Language;
   Result.CustomDOSBoxDir := CustomDOSBoxDir;
+  Result.KeyboardLayout := KeyboardLayout;
+  Result.Codepage := Codepage;
+  Result.CustomKeyMappingFile := CustomKeyMappingFile;
+  Result.CustomDOSBoxLanguage := CustomDOSBoxLanguage;
+  Result.CustomSettings := CustomSettings;
   Result.Fullscreen := Fullscreen;
   Result.WindowResolution := WindowResolution;
   Result.FullscreenResolution := FullscreenResolution;
@@ -481,6 +497,12 @@ begin
   Cycles := Ini.ReadString('cpu', 'cycles', Cycles);
   SBType := Ini.ReadString('sblaster', 'sbtype', SBType);
 
+  KeyboardLayout := Ini.ReadString('dos', 'keyboardlayout', 'default');
+  Codepage := Ini.ReadString('dos', 'codepage', 'default');
+  CustomKeyMappingFile := Ini.ReadString('sdl', 'mapperfile', 'default');
+  CustomDOSBoxLanguage := Ini.ReadString('sdl', 'DOSBoxlanguage', 'default');
+  CustomSettings := DecodeMultiline(Ini.ReadString('Extra', 'CustomSettings', ''));
+
   Name := FixUTF8(Name);
   Icon := FixUTF8(Icon);
   Genre := FixUTF8(Genre);
@@ -572,6 +594,24 @@ begin
   Ini.WriteString('cpu', 'core', Core);
   Ini.WriteString('cpu', 'cycles', Cycles);
   Ini.WriteString('sblaster', 'sbtype', SBType);
+
+  if KeyboardLayout <> '' then
+    Ini.WriteString('dos', 'keyboardlayout', KeyboardLayout)
+  else
+    Ini.DeleteKey('dos', 'keyboardlayout');
+  if Codepage <> '' then
+    Ini.WriteString('dos', 'codepage', Codepage)
+  else
+    Ini.DeleteKey('dos', 'codepage');
+  if CustomKeyMappingFile <> '' then
+    Ini.WriteString('sdl', 'mapperfile', CustomKeyMappingFile)
+  else
+    Ini.DeleteKey('sdl', 'mapperfile');
+  if CustomDOSBoxLanguage <> '' then
+    Ini.WriteString('sdl', 'DOSBoxlanguage', CustomDOSBoxLanguage)
+  else
+    Ini.DeleteKey('sdl', 'DOSBoxlanguage');
+  Ini.WriteString('Extra', 'CustomSettings', EncodeMultiline(CustomSettings));
 
   try
     Ini.UpdateFile;

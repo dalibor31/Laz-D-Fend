@@ -101,10 +101,20 @@ type
     FCenterWindow: TCheckBox;
     FDisableScreensaver: TCheckBox;
     FWaitOnError: TCheckBox;
+    FKeyboardCombo: TComboBox;
+    FCodepageCombo: TComboBox;
+    FMapperEdit: TEdit;
+    FLangCombo: TComboBox;
+    FLangFiles: TStringList; // paralelno sa FLangCombo.Items: pune putanje ('' = slobodan tekst)
+    FSDLCombo: TComboBox;
+    FCustomMemo: TMemo;
     procedure BrowseClick(Sender: TObject);
+    procedure MapperBrowseClick(Sender: TObject);
     procedure BundledClick(Sender: TObject);
+    procedure FillLanguageList;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure LoadSettings; override;
     procedure SaveSettings; override;
     procedure RestoreDefaults; override;
@@ -195,7 +205,7 @@ type
 implementation
 
 uses
-  DosBoxUnit, DialogIconsUnit;
+  DosBoxUnit, DialogIconsUnit, GameProfileUnit;
 
 { TSetupPage }
 
@@ -522,44 +532,184 @@ end;
 
 { TDOSBoxPage }
 
+{ Liste iz oracle GameDBUnit (DefaultValuesKeyboardLayout/Codepage),
+  punjene u combo boxove kao u oracle SetupFrameDOSBoxFormUnit. }
+const
+  DefaultValuesKeyboardLayout =
+    'default,none,Albania (SQ),Albania (SQ448),Argentina (LA),Armenia (HY),Australia (US),Austria (DE),Austria (DE453),Azerbaijan (AZ),' +
+    'Belarus (BY),Belgium (BE),Bosnia & Herzegovina (BA),Brazil (BR),Brazil (BR274),Bulgaria (BG),Bulgaria (BG241),' +
+    'Canada (CA),Canada (CA445),Canada (CF501),Chile (LA),Colombia (LA),Croatia (HR),Czech Republic (CZ),Czech Republic (CZ243),' +
+    'Denmark (DK),Ecuador (LA),Estonia (EE),Faeroe Islands (FO),Finland (FI),France (FR),France (FR120),Georgia (KA),Germany (DE),Germany (DE453),' +
+    'Greece (GK),Greece (GK220),Greece (GK459),Hungary (HU),Hungary (HU208),Iceland (IS),Iceland (IS161),Ireland (UK),Ireland (UK168),' +
+    'Italy (IT),Italy (IT142),Kazakhstan (KK),Kyrgyzstan (KY),Latin-American-Spanish (LA),Latvia (LV),Latvia (LV455),' +
+    'Lithuania (LT),Lithuania (LT210),Lithuania (LT211),Lithuania (LT221),Lithuania (LT456),Macedonia (MK),Malta (MT),Malta (MT47),Mexico (LA),' +
+    'Mongolia (MN),Netherlands (NL),New Zealand (US),Norway (NO),Philippines (PH),Poland (PL),Poland (PL214),Portugal (PO),Romania (RO),Romania (RO446),' +
+    'Russia (RU),Russia (RU443),Serbia & Montenegro (SR),Serbia & Montenegro (SR450),Slovakia (SK),Slovenia (SI),South Africa (US),Spain (ES),' +
+    'Sweden (SV),Switzerland - French (SF),Switzerland - German (SD),Turkmenistan (TM),Turkey (TR),Turkey (TR440),Ukraine (UA),Ukraine (UA465),' +
+    'United Kingdom (UK),United Kingdom (UK168),US (US),US International (UX),US Dvorak (DV),US Left-Hand Dvorak (LH),US Right-Hand Dvorak (RH),' +
+    'Uzbekistan (UZ),Venezuela (LA),Yugoslavia (YU)';
+  DefaultValuesCodepage =
+    'default,113 (Yugoslavian),437 (United States),667 (Polish),668 (Polish),737 (Greek-2),770 (Baltic),771 (Lithuanian and Russian KBL),' +
+    '772 (Lithuanian and Russian),773 (Latin-7 Baltic - old standard),774 (Lithuanian),775 (Latin-7 Baltic),777 (Accented Lithuanian),' +
+    '778 (Accented Lithuanian),790 (Polish Mazovia),808 (Cyrillic-2 with Euro),848 (Cyrillic Ukrainian with Euro),849 (Cyrillic Belarusian with Euro),' +
+    '850 (Latin-1),851 (Greek),852 (Latin-2 Eastern European),853 (Latin-3 Southern European),855 (Cyrillic-1),857 (Latin-5 Turkish),' +
+    '858 (Latin-1 with Euro),859 (Latin-9; 858 plus full french and estonian),860 (Portugal),861 (Icelandic),863 (Canadian French),' +
+    '865 (Nordic),866 (Cyrillic-2 Russian),867 (Czech Kamenicky),869 (Greek),872 (Cyrillic-1 with Euro),899 (Armenian),991 (Polish Mazovia with Zloty sign),' +
+    '1116 (Estonian),1117 (Latvian),1125 (Cyrillic Ukrainian),1131 (Cyrillic Belarusian),57781 (Hungarian),58152 (Cyrillic Kazakh with Euro),' +
+    '58210 (Cyrillic Azeri Cyrillic),59234 (Cyrillic Tatar),59829 (Georgian),60258 (Cyrillic Azeri Latin),60853 (Georgian with capital letters),' +
+    '61282 (Latvian and Russian "RusLat"),62306 (Cyrillic Uzbek)';
+
+procedure SplitCommaList(const S: string; Items: TStrings);
+var
+  i: Integer;
+begin
+  Items.Clear;
+  Items.Delimiter := ',';
+  Items.StrictDelimiter := True;
+  Items.DelimitedText := S;
+  for i := 0 to Items.Count - 1 do
+    Items[i] := Trim(Items[i]);
+end;
+
+{ Oracle FormShow selekcija: layout - tacno poklapanje ili poklapanje sa
+  kodom u zagradama ('US' -> 'US (US)'); codepage - tacno ili prefiks
+  prije zgrade ('852' -> '852 (Latin-2 ...)'). Mode 0=layout, 1=codepage. }
+procedure SelectComboValue(Combo: TComboBox; const Value: string; AMode: Integer);
+var
+  i, P: Integer;
+  T, V: string;
+begin
+  if Combo = nil then Exit;
+  V := Trim(Value);
+  Combo.ItemIndex := -1;
+  for i := 0 to Combo.Items.Count - 1 do
+  begin
+    T := Combo.Items[i];
+    if SameText(Trim(T), V) then
+    begin
+      Combo.ItemIndex := i;
+      Exit;
+    end;
+    P := Pos('(', T);
+    if P > 0 then
+    begin
+      if AMode = 0 then
+      begin
+        T := Copy(T, P + 1, MaxInt);
+        P := Pos(')', T);
+        if P > 0 then
+          T := Trim(Copy(T, 1, P - 1));
+        if SameText(Trim(T), V) then
+        begin
+          Combo.ItemIndex := i;
+          Exit;
+        end;
+      end
+      else if SameText(Trim(Copy(T, 1, P - 1)), V) then
+      begin
+        Combo.ItemIndex := i;
+        Exit;
+      end;
+    end;
+  end;
+  Combo.Text := V;
+end;
+
 constructor TDOSBoxPage.Create(AOwner: TComponent);
 begin
   FTitle := 'DOSBox';
   FDescription := 'DOSBox emulator used to run DOS games.';
+  FLangFiles := TStringList.Create;
   inherited Create(AOwner);
   InitializePage;
+end;
+
+destructor TDOSBoxPage.Destroy;
+begin
+  FLangFiles.Free;
+  inherited Destroy;
 end;
 
 procedure TDOSBoxPage.BuildPage;
 var
   B: TBitBtn;
+
+  function AddCombo(ALeft, ATop, AWidth: Integer): TComboBox;
+  begin
+    Result := TComboBox.Create(Self);
+    Result.Parent := Self;
+    Result.Left := ALeft;
+    Result.Top := ATop;
+    Result.Width := AWidth;
+    Result.Height := 26;
+    Result.Style := csDropDown;
+  end;
+
+  function AddBrowseBtn(ATop: Integer; AHandler: TNotifyEvent): TBitBtn;
+  begin
+    Result := TBitBtn.Create(Self);
+    Result.Parent := Self;
+    Result.Left := 404;
+    Result.Top := ATop;
+    Result.Width := 80;
+    Result.Height := 26;
+    Result.Caption := 'Browse...';
+    SetBtnGlyph(Result, 'folder_page.gif');
+    Result.OnClick := AHandler;
+  end;
+
 begin
-  FBundled := AddCheckBox('Use bundled DOSBox Staging (DOSBoxStaging folder)', 16, 78, 460);
+  FBundled := AddCheckBox('Use bundled DOSBox Staging (DOSBoxStaging folder)', 16, 76, 460);
   FBundled.OnClick := @BundledClick;
 
-  AddLabel('DOSBox executable or folder (blank = bundled):', 16, 106, 470);
-  FDosBoxEdit := AddEdit(16, 124, 380);
-  B := TBitBtn.Create(Self);
-  B.Parent := Self;
-  B.Left := 404;
-  B.Top := 123;
-  B.Width := 80;
-  B.Height := 26;
-  B.Caption := 'Browse...';
-  SetBtnGlyph(B, 'folder_page.gif');
-  B.OnClick := @BrowseClick;
+  AddLabel('DOSBox executable or folder (blank = bundled):', 16, 100, 470);
+  FDosBoxEdit := AddEdit(16, 118, 380);
+  AddBrowseBtn(117, @BrowseClick);
 
-  AddLabel('Additional command line parameters when calling DOSBox:', 16, 160, 470);
-  FCommandLineEdit := AddEdit(16, 178, 468);
+  AddLabel('Additional command line parameters when calling DOSBox:', 16, 146, 470);
+  FCommandLineEdit := AddEdit(16, 164, 468);
 
-  FHideConsole := AddCheckBox('Hide DOSBox console', 16, 212, 460);
-  FCenterWindow := AddCheckBox('Center DOSBox window', 16, 236, 460);
-  FDisableScreensaver := AddCheckBox('Disable screensaver when DOSBox is running', 16, 260, 460);
-  FWaitOnError := AddCheckBox('Wait before closing the console if DOSBox encounters an error', 16, 284, 460);
+  FHideConsole := AddCheckBox('Hide DOSBox console', 16, 194, 235);
+  FCenterWindow := AddCheckBox('Center DOSBox window', 252, 194, 235);
+  FDisableScreensaver := AddCheckBox('Disable screensaver', 16, 218, 235);
+  FDisableScreensaver.Hint := 'Disable screensaver when DOSBox is running';
+  FDisableScreensaver.ShowHint := True;
+  FWaitOnError := AddCheckBox('Wait before closing on error', 252, 218, 235);
+  FWaitOnError.Hint := 'Wait before closing the console if DOSBox encounters an error';
+  FWaitOnError.ShowHint := True;
 
-  AddLabel('Bundled DOSBox Staging ' + BundledDOSBoxVersion +
-    ' is used when the path above is empty. It is looked up in the DOSBoxStaging folder next to the program.',
-    16, 314, 470, True, 44);
+  AddLabel('Keyboard layout:', 16, 244, 228);
+  FKeyboardCombo := AddCombo(16, 262, 228);
+  SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
+  AddLabel('Codepage:', 256, 244, 228);
+  FCodepageCombo := AddCombo(256, 262, 228);
+  SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
+
+  AddLabel('Keymapper config file:', 16, 292, 470);
+  FMapperEdit := AddEdit(16, 310, 380);
+  AddBrowseBtn(309, @MapperBrowseClick);
+
+  AddLabel('DOSBox language file:', 16, 338, 228);
+  FLangCombo := AddCombo(16, 356, 228);
+  AddLabel('SDL videodriver:', 256, 338, 228);
+  FSDLCombo := AddCombo(256, 356, 228);
+  FSDLCombo.Items.Add('DirectX');
+  FSDLCombo.Items.Add('WinDIB');
+  FSDLCombo.Items.Add('x11');
+  FSDLCombo.Items.Add('wayland');
+  FSDLCombo.Items.Add('offscreen');
+  FSDLCombo.Hint := 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.';
+  FSDLCombo.ShowHint := True;
+
+  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 388, 470);
+  FCustomMemo := TMemo.Create(Self);
+  FCustomMemo.Parent := Self;
+  FCustomMemo.Left := 16;
+  FCustomMemo.Top := 406;
+  FCustomMemo.Width := 468;
+  FCustomMemo.Height := 66;
+  FCustomMemo.Font.Name := 'Courier New';
+  FCustomMemo.ScrollBars := ssVertical;
 end;
 
 procedure TDOSBoxPage.BundledClick(Sender: TObject);
@@ -583,7 +733,91 @@ begin
   end;
 end;
 
+procedure TDOSBoxPage.MapperBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(nil);
+  try
+    Dlg.Title := 'Choose keymapper config file';
+    Dlg.Filter := 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.FileName := FMapperEdit.Text;
+    if Dlg.Execute then
+      FMapperEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+{ Lista *.lng fajlova iz foldera emulatora i DOSBoxLang podfoldera
+  programa (pandanski oracle GetDOSBoxLangNamesAndFiles). }
+procedure TDOSBoxPage.FillLanguageList;
+var
+  Dirs: TStringList;
+  Rec: TSearchRec;
+  i: Integer;
+  Dir, Loc, Res: string;
+
+  procedure AddDir(const D: string);
+  begin
+    if (D <> '') and DirectoryExists(D) and (Dirs.IndexOf(D) < 0) then
+      Dirs.Add(D);
+  end;
+
+  procedure ScanDir(const D: string);
+  var
+    R: TSearchRec;
+    K: Integer;
+    Full, Pat: string;
+  begin
+    for K := 0 to 1 do
+    begin
+      if K = 0 then Pat := '*.lng' else Pat := '*.LNG';
+      if FindFirst(IncludeTrailingPathDelimiter(D) + Pat,
+        faAnyFile, R) = 0 then
+      try
+        repeat
+          Full := IncludeTrailingPathDelimiter(D) + R.Name;
+          if FLangFiles.IndexOf(Full) < 0 then
+          begin
+            FLangFiles.Add(Full);
+            FLangCombo.Items.Add(ChangeFileExt(R.Name, ''));
+          end;
+        until FindNext(R) <> 0;
+      finally
+        FindClose(R);
+      end;
+    end;
+  end;
+
+begin
+  FLangCombo.Items.Clear;
+  FLangFiles.Clear;
+  Dirs := TStringList.Create;
+  try
+    Loc := Trim(PrgSetup.DOSBoxLocation);
+    if Loc <> '' then
+    begin
+      Res := MakeAbsPath(Loc, FindProgramDir);
+      if DirectoryExists(Res) then
+        AddDir(Res)
+      else if FileExists(Res) then
+        AddDir(ExtractFilePath(Res));
+    end;
+    Dir := ExtractFilePath(BundledDOSBoxPath);
+    if Dir <> '' then AddDir(Dir);
+    AddDir(FindProgramDir + 'DOSBoxLang');
+    for i := 0 to Dirs.Count - 1 do
+      ScanDir(Dirs[i]);
+  finally
+    Dirs.Free;
+  end;
+end;
+
 procedure TDOSBoxPage.LoadSettings;
+var
+  Stored, Base: string;
+  i: Integer;
 begin
   FBundled.Checked := PrgSetup.DOSBoxLocation = '';
   FDosBoxEdit.Text := PrgSetup.DOSBoxLocation;
@@ -593,9 +827,52 @@ begin
   FCenterWindow.Checked := PrgSetup.CenterDOSBoxWindow;
   FDisableScreensaver.Checked := PrgSetup.DisableScreensaver;
   FWaitOnError.Checked := PrgSetup.WaitOnError;
+
+  SelectComboValue(FKeyboardCombo, PrgSetup.KeyboardLayout, 0);
+  SelectComboValue(FCodepageCombo, PrgSetup.Codepage, 1);
+  FMapperEdit.Text := PrgSetup.DOSBoxMapperFile;
+
+  FillLanguageList;
+  Stored := Trim(PrgSetup.DOSBoxLanguageFile);
+  FLangCombo.ItemIndex := -1;
+  for i := 0 to FLangFiles.Count - 1 do
+    if SameText(FLangFiles[i], Stored) then
+    begin
+      FLangCombo.ItemIndex := i;
+      Break;
+    end;
+  if FLangCombo.ItemIndex < 0 then
+  begin
+    Base := ChangeFileExt(ExtractFileName(
+      StringReplace(Stored, '\', '/', [rfReplaceAll])), '');
+    for i := 0 to FLangCombo.Items.Count - 1 do
+      if SameText(FLangCombo.Items[i], Base) and (Base <> '') then
+      begin
+        FLangCombo.ItemIndex := i;
+        Break;
+      end;
+  end;
+  if (FLangCombo.ItemIndex < 0) and (Stored <> '') then
+  begin
+    // sacuvana vrijednost nije u listi: zadrzi je kao slobodan tekst
+    FLangCombo.Items.Add(ChangeFileExt(ExtractFileName(
+      StringReplace(Stored, '\', '/', [rfReplaceAll])), ''));
+    FLangFiles.Add(Stored);
+    FLangCombo.ItemIndex := FLangCombo.Items.Count - 1;
+  end;
+  if FLangCombo.ItemIndex < 0 then
+    FLangCombo.Text := Stored;
+
+  SelectComboValue(FSDLCombo, PrgSetup.SDLVideodriver, 0);
+  if Trim(FSDLCombo.Text) = '' then
+    FSDLCombo.Text := 'DirectX';
+
+  FCustomMemo.Text := DecodeMultiline(PrgSetup.DOSBoxCustomSettings);
 end;
 
 procedure TDOSBoxPage.SaveSettings;
+var
+  LangValue: string;
 begin
   if FBundled.Checked then
     PrgSetup.DOSBoxLocation := ''
@@ -606,6 +883,18 @@ begin
   PrgSetup.CenterDOSBoxWindow := FCenterWindow.Checked;
   PrgSetup.DisableScreensaver := FDisableScreensaver.Checked;
   PrgSetup.WaitOnError := FWaitOnError.Checked;
+
+  PrgSetup.KeyboardLayout := Trim(FKeyboardCombo.Text);
+  PrgSetup.Codepage := Trim(FCodepageCombo.Text);
+  PrgSetup.DOSBoxMapperFile := Trim(FMapperEdit.Text);
+  if (FLangCombo.ItemIndex >= 0) and (FLangCombo.ItemIndex < FLangFiles.Count) and
+     (FLangFiles[FLangCombo.ItemIndex] <> '') then
+    LangValue := FLangFiles[FLangCombo.ItemIndex]
+  else
+    LangValue := Trim(FLangCombo.Text);
+  PrgSetup.DOSBoxLanguageFile := LangValue;
+  PrgSetup.SDLVideodriver := Trim(FSDLCombo.Text);
+  PrgSetup.DOSBoxCustomSettings := EncodeMultiline(FCustomMemo.Text);
 end;
 
 procedure TDOSBoxPage.RestoreDefaults;
@@ -618,6 +907,15 @@ begin
   FCenterWindow.Checked := False;
   FDisableScreensaver.Checked := False;
   FWaitOnError.Checked := True;
+  if FKeyboardCombo.Items.Count > 0 then FKeyboardCombo.ItemIndex := 0;
+  if FCodepageCombo.Items.Count > 0 then FCodepageCombo.ItemIndex := 0;
+  FMapperEdit.Text := '.\mapper.map';
+  if FLangCombo.Items.Count > 0 then
+    FLangCombo.ItemIndex := 0
+  else
+    FLangCombo.Text := '';
+  FSDLCombo.Text := 'DirectX';
+  FCustomMemo.Lines.Clear;
 end;
 
 { TMenuBarPage }

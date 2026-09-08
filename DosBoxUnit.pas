@@ -54,7 +54,11 @@ function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
 
 implementation
 
-uses md5;
+uses md5
+{$IFDEF WINDOWS}
+  , Windows
+{$ENDIF}
+  ;
 
 function DecodeToList(const S: string): TStringList; forward;
 
@@ -806,11 +810,205 @@ end;
 
 procedure RunLog(const Msg: string); forward;
 
+{ --- DOSBox-0 vezivanje (oracle DosBoxUnit BuildConfFile/BuildAutoexec) ---
+  Redoslijed rjesavanja: profil -> globalno DOSBox-0 podesavanje ->
+  hardkodirani default ('US (US)' / '437', kod oraclea iz LanguageSetup).
+  Vrijednosti layouta su oblika 'US (US)', codepage-a '437 (United States)'
+  (GameDBUnit DefaultValuesKeyboardLayout/Codepage liste): kod layouta se
+  vadi sadrzaj zagrade, kod codepage-a dio prije zagrade. }
+
+function HostBaseName(const P: string): string;
+begin
+  Result := ExtractFileName(StringReplace(P, '\', '/', [rfReplaceAll]));
+end;
+
+procedure ResolveKeyboard(AProfile: TGameProfile;
+  out LayoutCode, CodepageNum: string);
+
+  function IsUnset(const S: string): Boolean;
+  var
+    T: string;
+  begin
+    T := Trim(S);
+    Result := (T = '') or SameText(T, 'default') or SameText(T, 'auto');
+  end;
+
+  function FromParens(const S: string): string;
+  var
+    P1, P2: Integer;
+    Inner: string;
+  begin
+    Result := Trim(S);
+    P1 := Pos('(', Result);
+    if P1 > 0 then
+    begin
+      P2 := Pos(')', Copy(Result, P1 + 1, MaxInt));
+      if P2 > 0 then
+      begin
+        Inner := Trim(Copy(Result, P1 + 1, P2 - 1));
+        if Inner <> '' then Result := Inner;
+      end;
+    end;
+  end;
+
+  function BeforeParens(const S: string): string;
+  var
+    P1: Integer;
+  begin
+    Result := Trim(S);
+    P1 := Pos('(', Result);
+    if P1 > 0 then Result := Trim(Copy(Result, 1, P1 - 1));
+  end;
+
+var
+  Raw: string;
+begin
+  Raw := AProfile.KeyboardLayout;
+  if IsUnset(Raw) and (PrgSetup <> nil) then Raw := PrgSetup.KeyboardLayout;
+  if IsUnset(Raw) then Raw := 'US (US)';
+  LayoutCode := LowerCase(FromParens(Raw));
+
+  Raw := AProfile.Codepage;
+  if IsUnset(Raw) and (PrgSetup <> nil) then Raw := PrgSetup.Codepage;
+  if IsUnset(Raw) then Raw := '437';
+  CodepageNum := BeforeParens(Raw);
+end;
+
+{ Oracle [sdl] mapperfile: profilni CustomKeyMappingFile ('default' ->
+  globalni DOSBoxMapperFile/LocationMap), absolutizovan. Za razliku od
+  originala liniju pisemo samo ako fajl postoji (Staging inace pri svakom
+  pokretanju upozorava "Failed loading mapperfile" i koristi default). }
+function ResolveMapperPath(AProfile: TGameProfile): string;
+var
+  Raw, Res: string;
+begin
+  Result := '';
+  Raw := Trim(AProfile.CustomKeyMappingFile);
+  if (Raw = '') or SameText(Raw, 'default') then
+  begin
+    if PrgSetup <> nil then Raw := Trim(PrgSetup.DOSBoxMapperFile) else Raw := '';
+  end;
+  if Raw = '' then Exit;
+  Res := AProfile.ResolvePath(Raw);
+  if FileExists(Res) then
+  begin
+    Result := Res;
+    Exit;
+  end;
+  Res := MakeAbsPath(Raw, FindProgramDir);
+  if FileExists(Res) then Result := Res;
+end;
+
+{ Oracle [dosbox] language=: profilni CustomDOSBoxLanguage ('ENGLISH' =
+  bez linije; ''/'default' -> globalni DosBoxLanguageFile), pa basename
+  provjera u DOSBoxLang podfolderu programa; linija samo ako fajl postoji. }
+function ResolveDosBoxLanguage(AProfile: TGameProfile): string;
+var
+  Dirs: TStringList;
+  Raw, S, T, Exe: string;
+
+  procedure AddDir(const D: string);
+  begin
+    if (D <> '') and (Dirs.IndexOf(D) < 0) then Dirs.Add(D);
+  end;
+
+  procedure AddLocationDir(const Loc: string);
+  var
+    Resolved: string;
+  begin
+    Resolved := ResolveEmulatorLocation(Loc);
+    if Resolved <> '' then
+      AddDir(IncludeTrailingPathDelimiter(ExtractFilePath(Resolved)));
+  end;
+
+  function FindInDirs(const BaseName: string): string;
+  var
+    J: Integer;
+    Cand: string;
+  begin
+    Result := '';
+    for J := 0 to Dirs.Count - 1 do
+    begin
+      Cand := Dirs[J] + BaseName;
+      if FileExists(Cand) then
+      begin
+        Result := Cand;
+        Exit;
+      end;
+    end;
+  end;
+
+begin
+  Result := '';
+  if SameText(Trim(AProfile.CustomDOSBoxLanguage), 'ENGLISH') then Exit;
+  Dirs := TStringList.Create;
+  try
+    AddLocationDir(AProfile.CustomDOSBoxDir);
+    if PrgSetup <> nil then AddLocationDir(PrgSetup.DOSBoxLocation);
+    Exe := BundledDOSBoxPath;
+    if Exe <> '' then AddDir(IncludeTrailingPathDelimiter(ExtractFilePath(Exe)));
+
+    S := '';
+    Raw := Trim(AProfile.CustomDOSBoxLanguage);
+    if (Raw <> '') and not SameText(Raw, 'default') then
+    begin
+      T := AProfile.ResolvePath(Raw);
+      if FileExists(T) then
+        S := T
+      else
+        S := FindInDirs(HostBaseName(Raw));
+    end;
+    if S = '' then
+    begin
+      if PrgSetup <> nil then Raw := Trim(PrgSetup.DOSBoxLanguageFile) else Raw := '';
+      if Raw <> '' then
+      begin
+        T := MakeAbsPath(Raw, FindProgramDir);
+        if FileExists(T) then
+          S := T
+        else
+          S := FindInDirs(HostBaseName(Raw));
+      end;
+    end;
+    if S = '' then Exit;
+    T := FindProgramDir + 'DOSBoxLang' + PathDelim + HostBaseName(S);
+    if FileExists(T) then S := T;
+    if FileExists(S) then Result := S;
+  finally
+    Dirs.Free;
+  end;
+end;
+
+{ Oracle RunDosBox: SDLVideodriver se NE pise u conf, nego kao env var
+  SDL_VIDEODRIVER za DOSBox proces (oracle: 'windib'/'directx' malim
+  slovima). Na Linuxu Windows vrijednosti nemaju smisla (SDL2 ih ne
+  poznaje, DOSBox bi ostao bez videa) pa ih preskacemo; eksplicitno
+  zadat SDL2 drajver (x11, wayland, ...) se prosljedjuje kakav jeste. }
+function SDLVideoDriverEnvValue: string;
+var
+  V: string;
+  i: Integer;
+begin
+  Result := '';
+  if PrgSetup = nil then Exit;
+  V := LowerCase(Trim(PrgSetup.SDLVideodriver));
+  if (V = '') or (V = 'default') or (V = 'auto') then Exit;
+  for i := 1 to Length(V) do
+    if not (V[i] in ['a'..'z', '0'..'9', '-', '_']) then Exit;
+{$IFDEF WINDOWS}
+  Result := V;
+{$ELSE}
+  if (V = 'directx') or (V = 'windib') then Exit;
+  Result := V;
+{$ENDIF}
+end;
+
 function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
   const AExe, AParams: string; AAddExit: Boolean): Boolean;
 var
   Lines: TStringList;
   i: Integer;
+  KbLayout, KbCodepage, MapperPath, LangPath: string;
   ExeAbs, ExeDir, BestLetter, BestInside, MidiDevice: string;
   GusDma, SbDmaC, SbHdmaC: Integer;
   GusOn: Boolean;
@@ -842,6 +1040,9 @@ begin
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
     if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
       Lines.Add('window_size=' + AProfile.WindowResolution);
+    MapperPath := ResolveMapperPath(AProfile);
+    if MapperPath <> '' then
+      Lines.Add('mapperfile=' + MapperPath);
     Lines.Add('');
 
     Lines.Add('[dosbox]');
@@ -851,6 +1052,9 @@ begin
       Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
     { capture_dir je u [capture] sekciji kod DOSBox Staging; dodato ispod }
     Lines.Add('memsize=' + AProfile.Memory);
+    LangPath := ResolveDosBoxLanguage(AProfile);
+    if LangPath <> '' then
+      Lines.Add('language=' + LangPath);
     Lines.Add('');
 
     Lines.Add('[render]');
@@ -966,7 +1170,18 @@ begin
     Lines.Add('xms=' + BoolStr(IniB('dos', 'xms', True)));
     Lines.Add('ems=' + BoolStr(IniB('dos', 'ems', True)));
     Lines.Add('umb=' + BoolStr(IniB('dos', 'umb', True)));
-    Lines.Add('keyboard_layout=us');
+    ResolveKeyboard(AProfile, KbLayout, KbCodepage);
+    { Staging sintaksa: keyboard_layout=<layout> <codepage>. 'none'
+      Staging odbija (upozorenje + fallback 'us'), pa liniju tada
+      izostavljamo; 'keyb none ...' u autoexec-u i dalje nosi 'none'
+      kao original (klasicni DOSBox ga razumije). }
+    if KbLayout <> 'none' then
+    begin
+      if KbCodepage <> '' then
+        Lines.Add('keyboard_layout=' + KbLayout + ' ' + KbCodepage)
+      else
+        Lines.Add('keyboard_layout=' + KbLayout);
+    end;
     Lines.Add('');
 
     { [autoexec] - BuildAutoexec originala }
@@ -981,10 +1196,12 @@ begin
       St.Free;
     end;
 
-    if (UpperCase(Trim(IniS('dos', 'keyboardlayout', ''))) <> '') and
-       (UpperCase(Trim(IniS('dos', 'keyboardlayout', ''))) <> 'DEFAULT') and
-       (UpperCase(Trim(IniS('dos', 'keyboardlayout', ''))) <> 'NONE') then
-      Lines.Add('keyb ' + IniS('dos', 'keyboardlayout', 'us'));
+    { keyb komanda (oracle BuildAutoexec uvijek dodaje; bez '> nul' da se
+      vidi greska ako layout i codepage ne idu zajedno) }
+    if KbCodepage <> '' then
+      Lines.Add('keyb ' + KbLayout + ' ' + KbCodepage)
+    else
+      Lines.Add('keyb ' + KbLayout);
 
     // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
     if AProfile.Mounts.Count = 0 then
@@ -1134,6 +1351,28 @@ begin
       Lines.Add('@if errorlevel 1 pause');
     if AAddExit then
       Lines.Add('exit');
+
+    { CustomSettings na kraj confa (oracle BuildConfFile): prvo profilne,
+      pa globalne DOSBox-0 dodatne linije }
+    if Trim(AProfile.CustomSettings) <> '' then
+    begin
+      St := TStringList.Create;
+      try
+        St.Text := AProfile.CustomSettings;
+        Lines.AddStrings(St);
+      finally
+        St.Free;
+      end;
+    end;
+    if (PrgSetup <> nil) and (Trim(PrgSetup.DOSBoxCustomSettings) <> '') then
+    begin
+      St := DecodeToList(PrgSetup.DOSBoxCustomSettings);
+      try
+        Lines.AddStrings(St);
+      finally
+        St.Free;
+      end;
+    end;
 
     Lines.SaveToFile(AConfPath);
     Result := True;
@@ -1520,10 +1759,15 @@ end;
 function LaunchExeInternal(AProfile: TGameProfile; const AExe, AParams,
   AConfPrefix: string; AAddExit: Boolean; out AError: string): Boolean;
 var
-  Emulator, ConfPath, ExeAbs, DataDir, SafeName, CleanExe, LogFile: string;
+  Emulator, ConfPath, ExeAbs, DataDir, SafeName, CleanExe, LogFile, SDLDriver: string;
+  EnvStr: string;
+  HideConsole: Boolean;
   Proc: TProcess;
   Params: TStringList;
   i: Integer;
+{$IFDEF WINDOWS}
+  EnvBlock, P: PChar;
+{$ENDIF}
 begin
   Result := False;
   AError := '';
@@ -1609,20 +1853,33 @@ begin
     DataDir := AProfile.ResolvePath(AProfile.DataDir);
     if (DataDir <> '') and DirectoryExists(DataDir) then
       Proc.CurrentDirectory := DataDir;
+    SDLDriver := SDLVideoDriverEnvValue;
+    if SDLDriver <> '' then
+      RunLog('SDL_VIDEODRIVER=' + SDLDriver);
+    HideConsole := (PrgSetup <> nil) and PrgSetup.HideDOSBoxConsole;
 {$IFDEF UNIX}
-    if (PrgSetup <> nil) and PrgSetup.HideDOSBoxConsole then
+    if HideConsole or (SDLDriver <> '') then
     begin
       { Hideconsole: DOSBox izlaz sa terminala u log fajl (GUI prozor
-        ionako pokrece SDL) }
+        ionako pokrece SDL). Env var se na Unixu najjednostavnije
+        postavlja shell prefiksom (TProcess.Environment bi zamijenio
+        cijeli environment); SDLDriver je vec validiran na prosta imena. }
       LogFile := GetTempDir + 'lazdfend-dosbox.log';
       Proc.Executable := '/bin/sh';
       Proc.Parameters.Add('-c');
-      Proc.Parameters.Add('exec "$@" >>"' + LogFile + '" 2>&1');
+      if SDLDriver <> '' then
+        EnvStr := 'SDL_VIDEODRIVER=' + SDLDriver + ' '
+      else
+        EnvStr := '';
+      EnvStr := EnvStr + 'exec "$@"';
+      if HideConsole then
+        EnvStr := EnvStr + ' >>"' + LogFile + '" 2>&1';
+      Proc.Parameters.Add(EnvStr);
       Proc.Parameters.Add('lazdfend-dosbox');
       Proc.Parameters.Add(Emulator);
       for i := 0 to Params.Count - 1 do
         Proc.Parameters.Add(Params[i]);
-      RunLog('spawn (hideconsole -> ' + LogFile + '): ' + Emulator +
+      RunLog('spawn (shell hideconsole=' + BoolStr(HideConsole) + '): ' + Emulator +
         ' --noprimaryconf --conf ' + ConfPath + ' cwd=' + Proc.CurrentDirectory);
     end
     else
@@ -1637,6 +1894,22 @@ begin
     Proc.Executable := Emulator;
     for i := 0 to Params.Count - 1 do
       Proc.Parameters.Add(Params[i]);
+    if SDLDriver <> '' then
+    begin
+      { Oracle RunDosBox princip: roditeljski environment + SDL_VIDEODRIVER }
+      EnvBlock := GetEnvironmentStrings;
+      Proc.Environment.Clear;
+      P := EnvBlock;
+      while (P^ <> #0) do
+      begin
+        EnvStr := P;
+        if Copy(UpperCase(EnvStr), 1, 16) <> 'SDL_VIDEODRIVER=' then
+          Proc.Environment.Add(EnvStr);
+        Inc(P, Length(EnvStr) + 1);
+      end;
+      Proc.Environment.Add('SDL_VIDEODRIVER=' + SDLDriver);
+      FreeEnvironmentStrings(EnvBlock);
+    end;
     RunLog('spawn: ' + Emulator + ' --noprimaryconf --conf ' + ConfPath +
       ' cwd=' + Proc.CurrentDirectory);
 {$ENDIF}

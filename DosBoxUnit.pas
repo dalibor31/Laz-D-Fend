@@ -115,7 +115,7 @@ begin
 {$ELSE}
   Sep := ':';
 {$ENDIF}
-  PathEnv := GetEnvironmentVariable('PATH');
+  PathEnv := SysUtils.GetEnvironmentVariable('PATH');
   i := 1;
   while i <= Length(PathEnv) do
   begin
@@ -501,7 +501,7 @@ begin
       I := FindNext(Rec);
     end;
   finally
-    FindClose(Rec);
+    SysUtils.FindClose(Rec);
   end;
 end;
 
@@ -760,7 +760,7 @@ begin
       end;
     until FindNext(Rec) <> 0;
   finally
-    FindClose(Rec);
+    SysUtils.FindClose(Rec);
   end;
 end;
 

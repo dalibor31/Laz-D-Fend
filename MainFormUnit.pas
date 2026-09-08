@@ -11,7 +11,7 @@ unit MainFormUnit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
+  Classes, SysUtils, Types, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
   ComCtrls, ExtCtrls, Buttons, Process, GameProfileUnit;
 
 type
@@ -240,16 +240,16 @@ begin
         Result := FindIconInLibrary(IncludeTrailingPathDelimiter(Dir) + Rec.Name, AName, ADepth - 1);
         if Result <> '' then
         begin
-          FindClose(Rec);
+          SysUtils.FindClose(Rec);
           Exit;
         end;
       end;
     until FindNext(Rec) <> 0;
-    FindClose(Rec);
+    SysUtils.FindClose(Rec);
   end;
 end;
 
-function MakeIconBitmap(const AFile: string; W, H: Integer): TBitmap;
+function MakeIconBitmap(const AFile: string; W, H: Integer): Graphics.TBitmap;
 var
   Pic: TPicture;
   SW, SH, DW, DH: Integer;
@@ -272,11 +272,11 @@ begin
       Scale := H / SH;
     DW := Round(SW * Scale);
     DH := Round(SH * Scale);
-    Result := TBitmap.Create;
+    Result := Graphics.TBitmap.Create;
     Result.SetSize(W, H);
     Result.Canvas.Brush.Color := clBtnFace;
     Result.Canvas.FillRect(0, 0, W, H);
-    Result.Canvas.StretchDraw(Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
+    Result.Canvas.StretchDraw(Types.Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
   finally
     Pic.Free;
   end;
@@ -333,7 +333,7 @@ end;
 function TMainForm.IconIndexForProfile(P: TGameProfile): Integer;
 var
   AFile, Key: string;
-  Bmp: TBitmap;
+  Bmp: Graphics.TBitmap;
   Idx: Integer;
 begin
   Result := -1;
@@ -392,7 +392,7 @@ begin
     if Count > 0 then Exit;
   end;
   // 2) postojeca D-Fend biblioteka ~/DOS/Confs (751 .prof kod korisnika)
-  HomeDir := GetEnvironmentVariable('HOME');
+  HomeDir := SysUtils.GetEnvironmentVariable('HOME');
   if HomeDir <> '' then
   begin
     if DirectoryExists(HomeDir + PathDelim + 'DOS' + PathDelim + 'Confs') then
@@ -506,7 +506,7 @@ end;
 
 procedure TMainForm.ApplyToolbarIcons;
 
-  function LoadIconBitmap(const Gif: string): TBitmap;
+  function LoadIconBitmap(const Gif: string): Graphics.TBitmap;
   var
     F: string;
     Pic: TPicture;
@@ -522,7 +522,7 @@ procedure TMainForm.ApplyToolbarIcons;
         Exit;
       end;
       if Pic.Graphic = nil then Exit;
-      Result := TBitmap.Create;
+      Result := Graphics.TBitmap.Create;
       Result.SetSize(Pic.Width, Pic.Height);
       Result.Canvas.Draw(0, 0, Pic.Graphic);
     finally
@@ -532,7 +532,7 @@ procedure TMainForm.ApplyToolbarIcons;
 
   procedure SetBtnGlyph(B: TBitBtn; const Gif: string);
   var
-    Bmp: TBitmap;
+    Bmp: Graphics.TBitmap;
   begin
     Bmp := LoadIconBitmap(Gif);
     if Bmp = nil then Exit;
@@ -547,7 +547,7 @@ procedure TMainForm.ApplyToolbarIcons;
 
   procedure SetMenuIcon(M: TMenuItem; const Gif: string);
   var
-    Bmp: TBitmap;
+    Bmp: Graphics.TBitmap;
   begin
     Bmp := LoadIconBitmap(Gif);
     if Bmp = nil then Exit;
@@ -620,7 +620,7 @@ begin
            MI.Caption := 'Import conf file(s)...';
            MI.OnClick := @MenuFileImportClick;
            PM.Items.Add(MI);
-           Pt := btnAdd.ClientToScreen(Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
+           Pt := btnAdd.ClientToScreen(Types.Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
            PM.Popup(Pt.X, Pt.Y);
          finally
            PM.Free;
@@ -947,7 +947,7 @@ begin
   if FThumbs <> nil then
   begin
     for i := 0 to FThumbs.Count - 1 do
-      TBitmap(FThumbs[i]).Free;
+      Graphics.TBitmap(FThumbs[i]).Free;
     FThumbs.Free;
     FThumbs := nil;
   end;
@@ -1451,10 +1451,10 @@ var
   SrcS, DstS: TFileStream;
 begin
   Result := False;
-  TrashRoot := GetEnvironmentVariable('XDG_DATA_HOME');
+  TrashRoot := SysUtils.GetEnvironmentVariable('XDG_DATA_HOME');
   if TrashRoot = '' then
   begin
-    TrashRoot := GetEnvironmentVariable('HOME');
+    TrashRoot := SysUtils.GetEnvironmentVariable('HOME');
     if TrashRoot <> '' then
       TrashRoot := TrashRoot + PathDelim + '.local' + PathDelim + 'share';
   end;
@@ -1507,14 +1507,14 @@ begin
       finally
         SrcS.Free;
       end;
-      if DeleteFile(APath) then
+      if SysUtils.DeleteFile(APath) then
       begin
         Result := True;
         Exit;
       end;
-      DeleteFile(Dest);
+      SysUtils.DeleteFile(Dest);
     except
-      DeleteFile(Dest);
+      SysUtils.DeleteFile(Dest);
     end;
   end
   else if DirectoryExists(APath) then
@@ -1522,7 +1522,7 @@ begin
     { folderi idu preko gio fallbacka ispod (rekurzivno kopiranje
       za profile delete nije potrebno - .prof je fajl) }
   end;
-  DeleteFile(InfoFile);
+  SysUtils.DeleteFile(InfoFile);
   { fallback (npr. drugi filesystem): gio trash }
   Proc := TProcess.Create(nil);
   try
@@ -1542,7 +1542,7 @@ begin
 end;
 {$ELSE}
 var
-  Op: TSHFileOperationW;
+  Op: SHFILEOPSTRUCTW;
   FromW: UnicodeString;
 begin
   Result := False;
@@ -1625,7 +1625,7 @@ begin
     end
     else
     begin
-      if not DeleteFile(ProfFile) then
+      if not SysUtils.DeleteFile(ProfFile) then
       begin
         MessageDlg('Could not delete the profile file:' + LineEnding +
           ProfFile, mtError, [mbOK], 0);
@@ -1990,12 +1990,12 @@ begin
           end;
       end;
     until FindNext(Rec) <> 0;
-    FindClose(Rec);
+    SysUtils.FindClose(Rec);
   end;
   Result.Sort;
 end;
 
-function MakeThumbnail(const AFile: string): TBitmap;
+function MakeThumbnail(const AFile: string): Graphics.TBitmap;
 var
   Pic: TPicture;
   W, H, SW, SH, DW, DH: Integer;
@@ -2020,11 +2020,11 @@ begin
       Scale := H / SH;
     DW := Round(SW * Scale);
     DH := Round(SH * Scale);
-    Result := TBitmap.Create;
+    Result := Graphics.TBitmap.Create;
     Result.SetSize(W, H);
     Result.Canvas.Brush.Color := clBlack;
     Result.Canvas.FillRect(0, 0, W, H);
-    Result.Canvas.StretchDraw(Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
+    Result.Canvas.StretchDraw(Types.Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
   finally
     Pic.Free;
   end;
@@ -2037,13 +2037,13 @@ var
   Files, Exts: TStringList;
   i: Integer;
   Item: TListItem;
-  Bmp: TBitmap;
+  Bmp: Graphics.TBitmap;
 begin
   P := SelectedProfile;
   if FThumbs <> nil then
   begin
     for i := 0 to FThumbs.Count - 1 do
-      TBitmap(FThumbs[i]).Free;
+      Graphics.TBitmap(FThumbs[i]).Free;
     FThumbs.Clear;
   end;
   if FThumbFiles <> nil then FThumbFiles.Clear;
@@ -2139,7 +2139,7 @@ end;
 procedure TMainForm.ScreenshotBoxPaint(Sender: TObject);
 var
   i, Cols, Col, Row, X, Y: Integer;
-  Bmp: TBitmap;
+  Bmp: Graphics.TBitmap;
   CapStart: Integer;
 begin
   ScreenshotPaint.Canvas.Brush.Color := clWindow;
@@ -2155,7 +2155,7 @@ begin
     Row := i div Cols;
     X := 4 + Col * 176;
     Y := 4 + Row * 140;
-    Bmp := TBitmap(FThumbs[i]);
+    Bmp := Graphics.TBitmap(FThumbs[i]);
     ScreenshotPaint.Canvas.Draw(X + (160 - Bmp.Width) div 2, Y, Bmp);
     CapStart := X + (160 - ScreenshotPaint.Canvas.TextWidth(FThumbFiles[i])) div 2;
     if CapStart < X then CapStart := X;
@@ -2188,7 +2188,7 @@ procedure TMainForm.PlayMediaFile(const AFileName, ASetting, AKind,
 {$ELSE}
     Sep := ':';
 {$ENDIF}
-    PathEnv := GetEnvironmentVariable('PATH');
+    PathEnv := SysUtils.GetEnvironmentVariable('PATH');
     i := 1;
     while i <= Length(PathEnv) do
     begin

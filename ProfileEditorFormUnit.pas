@@ -101,7 +101,14 @@ type
     FVoodooCheck: TCheckBox;
     FKeyboardCombo: TComboBox;
     FCodepageCombo: TComboBox;
+    FMapperEdit: TEdit;
+    FLangCombo: TComboBox;
+    FLangFiles: TStringList; // paralelno sa FLangCombo.Items: pune putanje ('' = slobodan tekst)
     procedure InternetClick(Sender: TObject);
+    procedure MapperBrowseClick(Sender: TObject);
+    procedure EditorDestroy(Sender: TObject);
+    procedure FillLanguageList;
+    procedure SelectStoredLanguage(const Stored: string);
     function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
     procedure SaveToProfile;
@@ -204,13 +211,13 @@ begin
     Lbl.Name := 'lblMachineEdit';
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
-    Lbl.Top := 290;
+    Lbl.Top := 278;
     Lbl.Caption := 'Machine:';
     FMachineCombo := TComboBox.Create(Self);
     FMachineCombo.Name := 'cbMachineEdit';
     FMachineCombo.Parent := TabDOSBox;
     FMachineCombo.Left := 205;
-    FMachineCombo.Top := 286;
+    FMachineCombo.Top := 274;
     FMachineCombo.Width := 200;
     FMachineCombo.Items.Add('svga_s3');
     FMachineCombo.Items.Add('svga_paradise');
@@ -227,20 +234,20 @@ begin
     FVoodooCheck.Name := 'chkVoodooEdit';
     FVoodooCheck.Parent := TabDOSBox;
     FVoodooCheck.Left := 16;
-    FVoodooCheck.Top := 326;
+    FVoodooCheck.Top := 306;
     FVoodooCheck.Width := 360;
     FVoodooCheck.Caption := 'Enable 3dfx Voodoo (GLQuake/MiniGL games)';
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblKeyboardEdit';
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
-    Lbl.Top := 364;
+    Lbl.Top := 336;
     Lbl.Caption := 'Keyboard layout:';
     FKeyboardCombo := TComboBox.Create(Self);
     FKeyboardCombo.Name := 'cbKeyboardEdit';
     FKeyboardCombo.Parent := TabDOSBox;
     FKeyboardCombo.Left := 205;
-    FKeyboardCombo.Top := 360;
+    FKeyboardCombo.Top := 332;
     FKeyboardCombo.Width := 300;
     FKeyboardCombo.Style := csDropDown;
     SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
@@ -248,16 +255,51 @@ begin
     Lbl.Name := 'lblCodepageEdit';
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
-    Lbl.Top := 396;
+    Lbl.Top := 368;
     Lbl.Caption := 'Codepage:';
     FCodepageCombo := TComboBox.Create(Self);
     FCodepageCombo.Name := 'cbCodepageEdit';
     FCodepageCombo.Parent := TabDOSBox;
     FCodepageCombo.Left := 205;
-    FCodepageCombo.Top := 392;
+    FCodepageCombo.Top := 364;
     FCodepageCombo.Width := 300;
     FCodepageCombo.Style := csDropDown;
     SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblMapperEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 400;
+    Lbl.Caption := 'Keymapper config file:';
+    FMapperEdit := TEdit.Create(Self);
+    FMapperEdit.Name := 'edtMapperEdit';
+    FMapperEdit.Parent := TabDOSBox;
+    FMapperEdit.Left := 205;
+    FMapperEdit.Top := 396;
+    FMapperEdit.Width := 380;
+    FMapperEdit.Height := 24;
+    B := TBitBtn.Create(Self);
+    B.Name := 'btnMapperBrowse';
+    B.Parent := TabDOSBox;
+    B.Left := 593;
+    B.Top := 395;
+    B.Width := 80;
+    B.Height := 26;
+    B.Caption := 'Browse...';
+    B.OnClick := @MapperBrowseClick;
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblLangEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 432;
+    Lbl.Caption := 'DOSBox language file:';
+    FLangCombo := TComboBox.Create(Self);
+    FLangCombo.Name := 'cbLangEdit';
+    FLangCombo.Parent := TabDOSBox;
+    FLangCombo.Left := 205;
+    FLangCombo.Top := 428;
+    FLangCombo.Width := 300;
+    FLangCombo.Style := csDropDown;
   end
   else
   begin
@@ -265,7 +307,17 @@ begin
     FVoodooCheck := TCheckBox(FindComponent('chkVoodooEdit'));
     FKeyboardCombo := TComboBox(FindComponent('cbKeyboardEdit'));
     FCodepageCombo := TComboBox(FindComponent('cbCodepageEdit'));
+    FMapperEdit := TEdit(FindComponent('edtMapperEdit'));
+    FLangCombo := TComboBox(FindComponent('cbLangEdit'));
   end;
+  if FLangFiles = nil then
+  begin
+    FLangFiles := TStringList.Create;
+    OnDestroy := @EditorDestroy;
+  end;
+  if FLangCombo <> nil then FillLanguageList;
+  B := TBitBtn(FindComponent('btnMapperBrowse'));
+  if B <> nil then SetBtnGlyph(B, 'folder_page.gif');
   if FProfile <> nil then LoadFromProfile;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
@@ -285,6 +337,137 @@ begin
         2: begin FPendingGameMD5 := 'Off'; FPendingSetupMD5 := 'Off'; end;
       end;
   end;
+end;
+
+procedure TProfileEditorForm.EditorDestroy(Sender: TObject);
+begin
+  if FLangFiles <> nil then
+  begin
+    FLangFiles.Free;
+    FLangFiles := nil;
+  end;
+end;
+
+procedure TProfileEditorForm.MapperBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  if FMapperEdit = nil then Exit;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose keymapper config file';
+    Dlg.Filter := 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.FileName := FMapperEdit.Text;
+    if Dlg.Execute then
+      FMapperEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+{ Lista *.lng fajlova iz foldera emulatora (profilni pa globalni pa
+  bundlovani) i DOSBoxLang podfoldera programa - kao u setup DOSBox
+  stranici (SetupPagesUnit.FillLanguageList). }
+procedure TProfileEditorForm.FillLanguageList;
+var
+  Dirs: TStringList;
+  i: Integer;
+  Dir, Res: string;
+
+  procedure AddDir(const D: string);
+  begin
+    if (D <> '') and DirectoryExists(D) and (Dirs.IndexOf(D) < 0) then
+      Dirs.Add(D);
+  end;
+
+  procedure AddLocDir(const Loc: string; AProfile: TGameProfile);
+  var
+    R: string;
+  begin
+    if Trim(Loc) = '' then Exit;
+    R := '';
+    if AProfile <> nil then R := AProfile.ResolvePath(Loc);
+    if (R = '') or (not DirectoryExists(R)) and (not FileExists(R)) then
+      R := MakeAbsPath(Loc, FindProgramDir);
+    if DirectoryExists(R) then
+      AddDir(R)
+    else if FileExists(R) then
+      AddDir(ExtractFilePath(R));
+  end;
+
+  procedure ScanDir(const D: string);
+  var
+    R: TSearchRec;
+    K: Integer;
+    Full, Pat: string;
+  begin
+    for K := 0 to 1 do
+    begin
+      if K = 0 then Pat := '*.lng' else Pat := '*.LNG';
+      if FindFirst(IncludeTrailingPathDelimiter(D) + Pat, faAnyFile, R) = 0 then
+      try
+        repeat
+          Full := IncludeTrailingPathDelimiter(D) + R.Name;
+          if FLangFiles.IndexOf(Full) < 0 then
+          begin
+            FLangFiles.Add(Full);
+            FLangCombo.Items.Add(ChangeFileExt(R.Name, ''));
+          end;
+        until FindNext(R) <> 0;
+      finally
+        FindClose(R);
+      end;
+    end;
+  end;
+
+begin
+  if (FLangCombo = nil) or (FLangFiles = nil) then Exit;
+  FLangCombo.Items.Clear;
+  FLangFiles.Clear;
+  Dirs := TStringList.Create;
+  try
+    if FProfile <> nil then AddLocDir(FProfile.CustomDOSBoxDir, FProfile);
+    if PrgSetup <> nil then AddLocDir(PrgSetup.DOSBoxLocation, nil);
+    Dir := ExtractFilePath(BundledDOSBoxPath);
+    if Dir <> '' then AddDir(Dir);
+    AddDir(FindProgramDir + 'DOSBoxLang');
+    for i := 0 to Dirs.Count - 1 do
+      ScanDir(Dirs[i]);
+  finally
+    Dirs.Free;
+  end;
+end;
+
+procedure TProfileEditorForm.SelectStoredLanguage(const Stored: string);
+var
+  i: Integer;
+  Base: string;
+begin
+  if FLangCombo = nil then Exit;
+  FLangCombo.ItemIndex := -1;
+  for i := 0 to FLangFiles.Count - 1 do
+    if SameText(FLangFiles[i], Stored) then
+    begin
+      FLangCombo.ItemIndex := i;
+      Exit;
+    end;
+  Base := ChangeFileExt(ExtractFileName(
+    StringReplace(Stored, '\', '/', [rfReplaceAll])), '');
+  for i := 0 to FLangCombo.Items.Count - 1 do
+    if (Base <> '') and SameText(FLangCombo.Items[i], Base) then
+    begin
+      FLangCombo.ItemIndex := i;
+      Exit;
+    end;
+  if Stored <> '' then
+  begin
+    // sacuvana vrijednost nije u listi: zadrzi je kao slobodan tekst
+    FLangCombo.Items.Add(Base);
+    FLangFiles.Add(Stored);
+    FLangCombo.ItemIndex := FLangCombo.Items.Count - 1;
+  end
+  else
+    FLangCombo.Text := '';
 end;
 
 procedure TProfileEditorForm.LoadFromProfile;
@@ -319,6 +502,8 @@ begin
   if FVoodooCheck <> nil then FVoodooCheck.Checked := FProfile.GlideEnabled;
   if FKeyboardCombo <> nil then SelectComboValue(FKeyboardCombo, FProfile.KeyboardLayout, 0);
   if FCodepageCombo <> nil then SelectComboValue(FCodepageCombo, FProfile.Codepage, 1);
+  if FMapperEdit <> nil then FMapperEdit.Text := FProfile.CustomKeyMappingFile;
+  if FLangCombo <> nil then SelectStoredLanguage(FProfile.CustomDOSBoxLanguage);
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -361,6 +546,15 @@ begin
   if FVoodooCheck <> nil then FProfile.GlideEnabled := FVoodooCheck.Checked;
   if FKeyboardCombo <> nil then FProfile.KeyboardLayout := Trim(FKeyboardCombo.Text);
   if FCodepageCombo <> nil then FProfile.Codepage := Trim(FCodepageCombo.Text);
+  if FMapperEdit <> nil then FProfile.CustomKeyMappingFile := Trim(FMapperEdit.Text);
+  if FLangCombo <> nil then
+  begin
+    if (FLangCombo.ItemIndex >= 0) and (FLangCombo.ItemIndex < FLangFiles.Count) and
+       (FLangFiles[FLangCombo.ItemIndex] <> '') then
+      FProfile.CustomDOSBoxLanguage := FLangFiles[FLangCombo.ItemIndex]
+    else
+      FProfile.CustomDOSBoxLanguage := Trim(FLangCombo.Text);
+  end;
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

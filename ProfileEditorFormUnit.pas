@@ -99,6 +99,8 @@ type
     FPendingSetupMD5: string;
     FMachineCombo: TComboBox;
     FVoodooCheck: TCheckBox;
+    FKeyboardCombo: TComboBox;
+    FCodepageCombo: TComboBox;
     procedure InternetClick(Sender: TObject);
     function UsedLettersExcept(AExceptIndex: Integer): string;
     procedure LoadFromProfile;
@@ -150,6 +152,19 @@ begin
     if (StoredCapture <> '') and (Trim(edtCaptureDir.Text) = '') then
       edtCaptureDir.Text := '.\Capture\' + Trim(edtName.Text) + '\';
   end;
+end;
+
+{ Oracle FormShow selekcija (logika u GameProfileUnit.ComboIndexForValue) }
+procedure SelectComboValue(Combo: TComboBox; const Value: string; AMode: Integer);
+var
+  Idx: Integer;
+begin
+  if Combo = nil then Exit;
+  Idx := ComboIndexForValue(Combo.Items, Value, AMode);
+  if Idx >= 0 then
+    Combo.ItemIndex := Idx
+  else
+    Combo.Text := Trim(Value);
 end;
 
 procedure TProfileEditorForm.FormShow(Sender: TObject);
@@ -215,11 +230,41 @@ begin
     FVoodooCheck.Top := 326;
     FVoodooCheck.Width := 360;
     FVoodooCheck.Caption := 'Enable 3dfx Voodoo (GLQuake/MiniGL games)';
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblKeyboardEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 364;
+    Lbl.Caption := 'Keyboard layout:';
+    FKeyboardCombo := TComboBox.Create(Self);
+    FKeyboardCombo.Name := 'cbKeyboardEdit';
+    FKeyboardCombo.Parent := TabDOSBox;
+    FKeyboardCombo.Left := 205;
+    FKeyboardCombo.Top := 360;
+    FKeyboardCombo.Width := 300;
+    FKeyboardCombo.Style := csDropDown;
+    SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblCodepageEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 396;
+    Lbl.Caption := 'Codepage:';
+    FCodepageCombo := TComboBox.Create(Self);
+    FCodepageCombo.Name := 'cbCodepageEdit';
+    FCodepageCombo.Parent := TabDOSBox;
+    FCodepageCombo.Left := 205;
+    FCodepageCombo.Top := 392;
+    FCodepageCombo.Width := 300;
+    FCodepageCombo.Style := csDropDown;
+    SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
   end
   else
   begin
     FMachineCombo := TComboBox(FindComponent('cbMachineEdit'));
     FVoodooCheck := TCheckBox(FindComponent('chkVoodooEdit'));
+    FKeyboardCombo := TComboBox(FindComponent('cbKeyboardEdit'));
+    FCodepageCombo := TComboBox(FindComponent('cbCodepageEdit'));
   end;
   if FProfile <> nil then LoadFromProfile;
   FPendingGameMD5 := '';
@@ -272,6 +317,8 @@ begin
   cbOutput.Text := FProfile.Output;
   if FMachineCombo <> nil then FMachineCombo.Text := FProfile.Machine;
   if FVoodooCheck <> nil then FVoodooCheck.Checked := FProfile.GlideEnabled;
+  if FKeyboardCombo <> nil then SelectComboValue(FKeyboardCombo, FProfile.KeyboardLayout, 0);
+  if FCodepageCombo <> nil then SelectComboValue(FCodepageCombo, FProfile.Codepage, 1);
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -312,6 +359,8 @@ begin
   FProfile.Output := cbOutput.Text;
   if FMachineCombo <> nil then FProfile.Machine := Trim(FMachineCombo.Text);
   if FVoodooCheck <> nil then FProfile.GlideEnabled := FVoodooCheck.Checked;
+  if FKeyboardCombo <> nil then FProfile.KeyboardLayout := Trim(FKeyboardCombo.Text);
+  if FCodepageCombo <> nil then FProfile.Codepage := Trim(FCodepageCombo.Text);
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

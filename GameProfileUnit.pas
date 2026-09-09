@@ -24,6 +24,33 @@ interface
 uses
   Classes, SysUtils, IniFiles;
 
+{ Liste iz oracle GameDBUnit (DefaultValuesKeyboardLayout/Codepage),
+  punjene u combo boxove kao u oracle SetupFrameDOSBoxFormUnit. }
+const
+  DefaultValuesKeyboardLayout =
+    'default,none,Albania (SQ),Albania (SQ448),Argentina (LA),Armenia (HY),Australia (US),Austria (DE),Austria (DE453),Azerbaijan (AZ),' +
+    'Belarus (BY),Belgium (BE),Bosnia & Herzegovina (BA),Brazil (BR),Brazil (BR274),Bulgaria (BG),Bulgaria (BG241),' +
+    'Canada (CA),Canada (CA445),Canada (CF501),Chile (LA),Colombia (LA),Croatia (HR),Czech Republic (CZ),Czech Republic (CZ243),' +
+    'Denmark (DK),Ecuador (LA),Estonia (EE),Faeroe Islands (FO),Finland (FI),France (FR),France (FR120),Georgia (KA),Germany (DE),Germany (DE453),' +
+    'Greece (GK),Greece (GK220),Greece (GK459),Hungary (HU),Hungary (HU208),Iceland (IS),Iceland (IS161),Ireland (UK),Ireland (UK168),' +
+    'Italy (IT),Italy (IT142),Kazakhstan (KK),Kyrgyzstan (KY),Latin-American-Spanish (LA),Latvia (LV),Latvia (LV455),' +
+    'Lithuania (LT),Lithuania (LT210),Lithuania (LT211),Lithuania (LT221),Lithuania (LT456),Macedonia (MK),Malta (MT),Malta (MT47),Mexico (LA),' +
+    'Mongolia (MN),Netherlands (NL),New Zealand (US),Norway (NO),Philippines (PH),Poland (PL),Poland (PL214),Portugal (PO),Romania (RO),Romania (RO446),' +
+    'Russia (RU),Russia (RU443),Serbia & Montenegro (SR),Serbia & Montenegro (SR450),Slovakia (SK),Slovenia (SI),South Africa (US),Spain (ES),' +
+    'Sweden (SV),Switzerland - French (SF),Switzerland - German (SD),Turkmenistan (TM),Turkey (TR),Turkey (TR440),Ukraine (UA),Ukraine (UA465),' +
+    'United Kingdom (UK),United Kingdom (UK168),US (US),US International (UX),US Dvorak (DV),US Left-Hand Dvorak (LH),US Right-Hand Dvorak (RH),' +
+    'Uzbekistan (UZ),Venezuela (LA),Yugoslavia (YU)';
+  DefaultValuesCodepage =
+    'default,113 (Yugoslavian),437 (United States),667 (Polish),668 (Polish),737 (Greek-2),770 (Baltic),771 (Lithuanian and Russian KBL),' +
+    '772 (Lithuanian and Russian),773 (Latin-7 Baltic - old standard),774 (Lithuanian),775 (Latin-7 Baltic),777 (Accented Lithuanian),' +
+    '778 (Accented Lithuanian),790 (Polish Mazovia),808 (Cyrillic-2 with Euro),848 (Cyrillic Ukrainian with Euro),849 (Cyrillic Belarusian with Euro),' +
+    '850 (Latin-1),851 (Greek),852 (Latin-2 Eastern European),853 (Latin-3 Southern European),855 (Cyrillic-1),857 (Latin-5 Turkish),' +
+    '858 (Latin-1 with Euro),859 (Latin-9; 858 plus full french and estonian),860 (Portugal),861 (Icelandic),863 (Canadian French),' +
+    '865 (Nordic),866 (Cyrillic-2 Russian),867 (Czech Kamenicky),869 (Greek),872 (Cyrillic-1 with Euro),899 (Armenian),991 (Polish Mazovia with Zloty sign),' +
+    '1116 (Estonian),1117 (Latvian),1125 (Cyrillic Ukrainian),1131 (Cyrillic Belarusian),57781 (Hungarian),58152 (Cyrillic Kazakh with Euro),' +
+    '58210 (Cyrillic Azeri Cyrillic),59234 (Cyrillic Tatar),59829 (Georgian),60258 (Cyrillic Azeri Latin),60853 (Georgian with capital letters),' +
+    '61282 (Latvian and Russian "RusLat"),62306 (Cyrillic Uzbek)';
+
 type
   TGameProfile = class
   private
@@ -88,6 +115,14 @@ type
   { ENCODE/DECODE po originalu (CommonTools StringListToString) }
   function EncodeMultiline(const S: string): string;
   function DecodeMultiline(const S: string): string;
+  { Liste iz oracle GameDBUnit (DefaultValues* konstante gore):
+    split po zarezu; izbor po oracle FormShow logici }
+  procedure SplitCommaList(const S: string; Items: TStrings);
+  { Mode 0 = keyboard layout (tacno poklapanje ili kod u zagradama,
+    npr. 'US' -> 'US (US)'); Mode 1 = codepage (tacno ili prefiks
+    prije zgrade, npr. '852' -> '852 (Latin-2 ...)'). -1 ako nema. }
+  function ComboIndexForValue(Items: TStrings; const Value: string;
+    AMode: Integer): Integer;
 
 implementation
 
@@ -227,6 +262,58 @@ begin
     Dec(J);
   end;
   Result := T;
+end;
+
+procedure SplitCommaList(const S: string; Items: TStrings);
+var
+  i: Integer;
+begin
+  Items.Clear;
+  Items.Delimiter := ',';
+  Items.StrictDelimiter := True;
+  Items.DelimitedText := S;
+  for i := 0 to Items.Count - 1 do
+    Items[i] := Trim(Items[i]);
+end;
+
+function ComboIndexForValue(Items: TStrings; const Value: string;
+  AMode: Integer): Integer;
+var
+  i, P: Integer;
+  T, V: string;
+begin
+  Result := -1;
+  V := Trim(Value);
+  for i := 0 to Items.Count - 1 do
+  begin
+    T := Items[i];
+    if SameText(Trim(T), V) then
+    begin
+      Result := i;
+      Exit;
+    end;
+    P := Pos('(', T);
+    if P > 0 then
+    begin
+      if AMode = 0 then
+      begin
+        T := Copy(T, P + 1, MaxInt);
+        P := Pos(')', T);
+        if P > 0 then
+          T := Trim(Copy(T, 1, P - 1));
+        if SameText(Trim(T), V) then
+        begin
+          Result := i;
+          Exit;
+        end;
+      end
+      else if SameText(Trim(Copy(T, 1, P - 1)), V) then
+      begin
+        Result := i;
+        Exit;
+      end;
+    end;
+  end;
 end;
 
 constructor TGameProfile.Create;

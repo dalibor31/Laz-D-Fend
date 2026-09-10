@@ -104,8 +104,12 @@ type
     FMapperEdit: TEdit;
     FLangCombo: TComboBox;
     FLangFiles: TStringList; // paralelno sa FLangCombo.Items: pune putanje ('' = slobodan tekst)
+    FCustomMemo: TMemo;
     procedure InternetClick(Sender: TObject);
     procedure MapperBrowseClick(Sender: TObject);
+    procedure CustomClearClick(Sender: TObject);
+    procedure CustomLoadClick(Sender: TObject);
+    procedure CustomSaveClick(Sender: TObject);
     procedure EditorDestroy(Sender: TObject);
     procedure FillLanguageList;
     procedure SelectStoredLanguage(const Stored: string);
@@ -300,6 +304,51 @@ begin
     FLangCombo.Top := 428;
     FLangCombo.Width := 300;
     FLangCombo.Style := csDropDown;
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblCustomEdit';
+    Lbl.Parent := TabDOSBox;
+    Lbl.Left := 16;
+    Lbl.Top := 464;
+    Lbl.Caption := 'Custom settings (appended to the generated conf):';
+    B := TBitBtn.Create(Self);
+    B.Name := 'btnCustomClear';
+    B.Parent := TabDOSBox;
+    B.Left := 462;
+    B.Top := 460;
+    B.Width := 84;
+    B.Height := 26;
+    B.Caption := 'Delete';
+    B.OnClick := @CustomClearClick;
+    SetBtnGlyph(B, 'delete.gif');
+    B := TBitBtn.Create(Self);
+    B.Name := 'btnCustomLoad';
+    B.Parent := TabDOSBox;
+    B.Left := 550;
+    B.Top := 460;
+    B.Width := 84;
+    B.Height := 26;
+    B.Caption := 'Load';
+    B.OnClick := @CustomLoadClick;
+    SetBtnGlyph(B, 'folder_page.gif');
+    B := TBitBtn.Create(Self);
+    B.Name := 'btnCustomSave';
+    B.Parent := TabDOSBox;
+    B.Left := 638;
+    B.Top := 460;
+    B.Width := 84;
+    B.Height := 26;
+    B.Caption := 'Save';
+    B.OnClick := @CustomSaveClick;
+    SetBtnGlyph(B, 'page_save.gif');
+    FCustomMemo := TMemo.Create(Self);
+    FCustomMemo.Name := 'memoCustomEdit';
+    FCustomMemo.Parent := TabDOSBox;
+    FCustomMemo.Left := 16;
+    FCustomMemo.Top := 488;
+    FCustomMemo.Width := 722;
+    FCustomMemo.Height := 64;
+    FCustomMemo.Font.Name := 'Courier New';
+    FCustomMemo.ScrollBars := ssVertical;
   end
   else
   begin
@@ -309,6 +358,7 @@ begin
     FCodepageCombo := TComboBox(FindComponent('cbCodepageEdit'));
     FMapperEdit := TEdit(FindComponent('edtMapperEdit'));
     FLangCombo := TComboBox(FindComponent('cbLangEdit'));
+    FCustomMemo := TMemo(FindComponent('memoCustomEdit'));
   end;
   if FLangFiles = nil then
   begin
@@ -470,6 +520,53 @@ begin
     FLangCombo.Text := '';
 end;
 
+procedure TProfileEditorForm.CustomClearClick(Sender: TObject);
+begin
+  if FCustomMemo <> nil then FCustomMemo.Lines.Clear;
+end;
+
+procedure TProfileEditorForm.CustomLoadClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  if FCustomMemo = nil then Exit;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Load custom settings';
+    Dlg.Filter := 'Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.DefaultExt := 'txt';
+    if not Dlg.Execute then Exit;
+    try
+      FCustomMemo.Lines.LoadFromFile(Dlg.FileName);
+    except
+      MessageDlg('Could not open file: ' + Dlg.FileName, mtError, [mbOK], 0);
+    end;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TProfileEditorForm.CustomSaveClick(Sender: TObject);
+var
+  Dlg: TSaveDialog;
+begin
+  if FCustomMemo = nil then Exit;
+  Dlg := TSaveDialog.Create(Self);
+  try
+    Dlg.Title := 'Save custom settings';
+    Dlg.Filter := 'Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.DefaultExt := 'txt';
+    if not Dlg.Execute then Exit;
+    try
+      FCustomMemo.Lines.SaveToFile(Dlg.FileName);
+    except
+      MessageDlg('Could not save file: ' + Dlg.FileName, mtError, [mbOK], 0);
+    end;
+  finally
+    Dlg.Free;
+  end;
+end;
+
 procedure TProfileEditorForm.LoadFromProfile;
 begin
   edtName.Text := FProfile.Name;
@@ -504,6 +601,7 @@ begin
   if FCodepageCombo <> nil then SelectComboValue(FCodepageCombo, FProfile.Codepage, 1);
   if FMapperEdit <> nil then FMapperEdit.Text := FProfile.CustomKeyMappingFile;
   if FLangCombo <> nil then SelectStoredLanguage(FProfile.CustomDOSBoxLanguage);
+  if FCustomMemo <> nil then FCustomMemo.Text := FProfile.CustomSettings;
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -555,6 +653,7 @@ begin
     else
       FProfile.CustomDOSBoxLanguage := Trim(FLangCombo.Text);
   end;
+  if FCustomMemo <> nil then FProfile.CustomSettings := FCustomMemo.Text;
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

@@ -1,7 +1,7 @@
 object ProfileEditorForm: TProfileEditorForm
   Left = 0
   Top = 0
-  ClientHeight = 574
+  ClientHeight = 654
   ClientWidth = 778
   Caption = 'Profile editor'
   Position = poScreenCenter

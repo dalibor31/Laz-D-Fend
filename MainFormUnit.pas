@@ -87,6 +87,11 @@ type
     SoundListView: TListView;
     VideoListView: TListView;
     NotesMemo: TMemo;
+    PanelNotesBar: TPanel;
+    btnNotesCut: TBitBtn;
+    btnNotesCopy: TBitBtn;
+    btnNotesPaste: TBitBtn;
+    btnNotesUndo: TBitBtn;
     lblDataInfo: TLabel;
     StatusBar: TStatusBar;
     PopupMenuGames: TPopupMenu;
@@ -148,6 +153,10 @@ type
     procedure TestCreateConfAsync(Data: PtrInt);
     procedure TestExportListAsync(Data: PtrInt);
     procedure NotesExit(Sender: TObject);
+    procedure NotesCutClick(Sender: TObject);
+    procedure NotesCopyClick(Sender: TObject);
+    procedure NotesPasteClick(Sender: TObject);
+    procedure NotesUndoClick(Sender: TObject);
     procedure ViewMenubarClick(Sender: TObject);
     procedure ViewToolbarClick(Sender: TObject);
     procedure ViewTreeClick(Sender: TObject);
@@ -491,17 +500,12 @@ begin
   SetStatus('Ready');
 end;
 
-{ UI ikone iz IconSets/<IconSet> (oracle: UserIconLoader + Icons.ini).
-  Classic set kod oraclea nema fajlove = ugradjene ikone; kod nas to
-  znaci bez glyphova. Nepoznat/nedostajuci fajl -> dugme ostaje tekstualno. }
+{ UI ikone iz IconSets/<IconSet> (oracle: UserIconLoader + Icons.ini);
+  razrjesavanje fajla (uklj. Classic fallback i dosbox.ico) je
+  centralizovano u DialogIconsUnit.IconSetImageFile. }
 function TMainForm.IconSetFile(const AName: string): string;
 begin
-  Result := '';
-  if (PrgSetup = nil) or (Trim(PrgSetup.IconSet) = '') or
-     SameText(Trim(PrgSetup.IconSet), 'Classic') then Exit;
-  Result := FindProgramDir + 'IconSets' + PathDelim + Trim(PrgSetup.IconSet) +
-    PathDelim + AName;
-  if not FileExists(Result) then Result := '';
+  Result := IconSetImageFile(AName);
 end;
 
 procedure TMainForm.ApplyToolbarIcons;
@@ -571,12 +575,40 @@ begin
   SetBtnGlyph(btnSetup, 'wrench.gif');
   SetBtnGlyph(btnHelp, 'icon_info.gif');
 
+  { Meni ikonice po oracle MainUnit ImageIndex -> Icons.ini [Main] slot
+    (index = slot-1): 1=action_go, 2=cog, 6=wrench, 7=door_in,
+    9=folder_star, 11=folder, 13=folder_page, 15=page_copy,
+    16=dosbox (slot 17, ugradjena), 19=link, 21=page_down,
+    22=page_up, 37=scummvm, 41=wand, 42=folder_camera }
+  SetMenuIcon(MenuFileImport, 'page_down.gif');
+  SetMenuIcon(MenuFileExport, 'page_up.gif');
+  SetMenuIcon(MenuFileCreateConf, 'dosbox.gif');
+  SetMenuIcon(MenuFileImportProfiles, 'folder.gif');
+  SetMenuIcon(MenuFileSetup, 'wrench.gif');
+  SetMenuIcon(MenuFileQuit, 'door_in.gif');
   SetMenuIcon(MenuRunGame, 'action_go.gif');
   SetMenuIcon(MenuRunSetup, 'cog.gif');
-  SetMenuIcon(MenuProfileAdd, 'add.gif');
+  SetMenuIcon(MenuRunDosBox, 'dosbox.gif');
+  SetMenuIcon(MenuRunScummVM, 'scummvm.gif');
+  SetMenuIcon(MenuProfileAdd, 'dosbox.gif');
+  SetMenuIcon(MenuProfileAddWizard, 'wand.gif');
   SetMenuIcon(MenuProfileEdit, 'pencil.gif');
+  SetMenuIcon(MenuProfileCopy, 'page_copy.gif');
   SetMenuIcon(MenuProfileDelete, 'delete.gif');
-  SetMenuIcon(MenuFileSetup, 'wrench.gif');
+  SetMenuIcon(MenuProfileFavorite, 'folder_star.gif');
+  SetMenuIcon(MenuProfileShortcut, 'link.gif');
+  SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
+  SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
+  SetMenuIcon(MenuHelpContents, 'folder_page.gif');
+  SetMenuIcon(PopupRun, 'action_go.gif');
+  SetMenuIcon(PopupRunSetup, 'cog.gif');
+  SetMenuIcon(PopupEdit, 'pencil.gif');
+  SetMenuIcon(PopupDelete, 'delete.gif');
+  SetMenuIcon(PopupFavorite, 'folder_star.gif');
+  SetBtnGlyph(btnNotesCut, 'cut.gif');
+  SetBtnGlyph(btnNotesCopy, 'page_copy.gif');
+  SetBtnGlyph(btnNotesPaste, 'action_paste.gif');
+  SetBtnGlyph(btnNotesUndo, 'arrow_undo.gif'); // nema u setu -> caption 'Undo' ostaje
 end;
 
 procedure TMainForm.ApplyMainGeometry;
@@ -602,6 +634,20 @@ var
   PM: TPopupMenu;
   MI: TMenuItem;
   Pt: TPoint;
+
+  procedure SetItemIcon(M: TMenuItem; const Gif: string);
+  var
+    Bmp: Graphics.TBitmap;
+  begin
+    Bmp := LoadDialogIconBitmap(Gif);
+    if Bmp = nil then Exit;
+    try
+      M.Bitmap.Assign(Bmp);
+    finally
+      Bmp.Free;
+    end;
+  end;
+
 begin
   case PrgSetup.AddButtonFunction of
     1: AddWizardClick(Self);
@@ -610,14 +656,17 @@ begin
          try
            MI := TMenuItem.Create(PM);
            MI.Caption := 'Add...';
+           SetItemIcon(MI, 'dosbox.gif');
            MI.OnClick := @AddClick;
            PM.Items.Add(MI);
            MI := TMenuItem.Create(PM);
            MI.Caption := 'Add with wizard...';
+           SetItemIcon(MI, 'wand.gif');
            MI.OnClick := @AddWizardClick;
            PM.Items.Add(MI);
            MI := TMenuItem.Create(PM);
            MI.Caption := 'Import conf file(s)...';
+           SetItemIcon(MI, 'page_down.gif');
            MI.OnClick := @MenuFileImportClick;
            PM.Items.Add(MI);
            Pt := btnAdd.ClientToScreen(Types.Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
@@ -2426,6 +2475,27 @@ begin
     P.Notes := NotesMemo.Text;
     SaveProfileQuiet(P);
   end;
+end;
+
+{ Notes toolbar (oracle GameNotesToolBar: Cut/Copy/Paste/Undo) }
+procedure TMainForm.NotesCutClick(Sender: TObject);
+begin
+  NotesMemo.CutToClipboard;
+end;
+
+procedure TMainForm.NotesCopyClick(Sender: TObject);
+begin
+  NotesMemo.CopyToClipboard;
+end;
+
+procedure TMainForm.NotesPasteClick(Sender: TObject);
+begin
+  NotesMemo.PasteFromClipboard;
+end;
+
+procedure TMainForm.NotesUndoClick(Sender: TObject);
+begin
+  NotesMemo.Undo;
 end;
 
 procedure TMainForm.ViewMenubarClick(Sender: TObject);

@@ -3,8 +3,11 @@ unit DialogIconsUnit;
 { UI ikonice iz IconSets/<IconSet> - pandan oracle UserIconLoader
   (D-Fend/IconLoaderUnit.pas), u minijaturi: samo ucitavanje GIF/PNG
   fajlova iz aktivnog seta i dodjela Glyph-a dugmadima po formama.
-  Classic set kod oraclea nema fajlove (ugradjene ikone) -> kod nas
-  bez glyphova. Imena fajlova prate Modern Icons.ini ([Dialogs]/[Main]). }
+  Imena fajlova prate Modern Icons.ini ([Dialogs]/[Main]).
+  Classic set kod oraclea nema fajlove vec ugradjene ikone u exe-u;
+  kod nas se za Classic koriste Modern fajlovi istog imena (fallback,
+  vidi IconSetImageFile) da dugmad ne bi ostala bez ikonica.
+  Slot 17 (DOSBox) je kod oraclea ugradjena dosbox.ico iz IconLibrary. }
 
 {$mode objfpc}{$H+}
 
@@ -24,13 +27,31 @@ implementation
 uses Dialogs, Controls;
 
 function IconSetImageFile(const AGif: string): string;
+var
+  SetName: string;
 begin
   Result := '';
-  if (PrgSetup = nil) or (Trim(PrgSetup.IconSet) = '') or
-     SameText(Trim(PrgSetup.IconSet), 'Classic') then Exit;
-  Result := FindProgramDir + 'IconSets' + PathDelim + Trim(PrgSetup.IconSet) +
+  if PrgSetup = nil then Exit;
+  SetName := Trim(PrgSetup.IconSet);
+  if SetName = '' then SetName := 'Modern'; // oracle LoadIcons default
+  Result := FindProgramDir + 'IconSets' + PathDelim + SetName +
     PathDelim + AGif;
-  if not FileExists(Result) then Result := '';
+  if FileExists(Result) then Exit;
+  if SameText(SetName, 'Classic') then
+  begin
+    // Classic kod oraclea = ugradjene ikone; mi nemamo te glyphove,
+    // pa se koriste Modern fajlovi istog imena umjesto praznih dugmadi
+    Result := FindProgramDir + 'IconSets' + PathDelim + 'Modern' +
+      PathDelim + AGif;
+    if FileExists(Result) then Exit;
+  end;
+  if SameText(AGif, 'dosbox.gif') then
+  begin
+    // [Main] slot 17 je kod oraclea ugradjena ikona (IconLibrary/dosbox.ico)
+    Result := FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico';
+    if FileExists(Result) then Exit;
+  end;
+  Result := '';
 end;
 
 function LoadDialogIconBitmap(const AGif: string): TBitmap;

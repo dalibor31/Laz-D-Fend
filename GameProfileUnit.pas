@@ -50,6 +50,16 @@ const
     '1116 (Estonian),1117 (Latvian),1125 (Cyrillic Ukrainian),1131 (Cyrillic Belarusian),57781 (Hungarian),58152 (Cyrillic Kazakh with Euro),' +
     '58210 (Cyrillic Azeri Cyrillic),59234 (Cyrillic Tatar),59829 (Georgian),60258 (Cyrillic Azeri Latin),60853 (Georgian with capital letters),' +
     '61282 (Latvian and Russian "RusLat"),62306 (Cyrillic Uzbek)';
+  { ScummVM combo liste (oracle GameDBUnit DefaultValuesScummVM*) }
+  DefaultValuesScummVMFilter =
+    'No filtering. no scaling. Fastest (1x),No filtering. factor 2x. default for non 640x480 games (2x),No filtering. factor 3x (3x),2xSAI filter. factor 2x (2xsai),Enhanced 2xSAI filtering. factor 2x (super2xsai),' +
+    'Less blurry than 2xSAI but slower. Factor 2x (supereagle),Doesn''t rely on blurring like 2xSAI. fast. Factor 2x (advmame2x),Doesn''t rely on blurring like 2xSAI. fast. Factor 3x (advmame3x),Very nice high quality filter but slow. Factor 2x (hq2x),' +
+    'Very nice high quality filter but slow. Factor 3x (hq3x),Interlace filter. Tries to emulate a TV. Factor 2x (tv2x),Dot matrix effect. Factor 2x (dotmatrix)';
+  DefaultValuesScummVMMusicDriver =
+    'No music (null),Automatic (auto),Adlib emulation (adlib),FluidSynth MIDI emulation (fluidsynth),MT-32 emulation (mt32),PCjr emulation (only usable in SCUMM games) (pcjr),PC Speaker emulation (pcspk),' +
+    'FM-TOWNS YM2612 emulation (only usable in SCUMM FM-TOWNS games) (towns),Windows MIDI (windows)';
+  DefaultValuesScummVMRenderMode = 'default,CGA,EGA,Hercules green (hercGreen),Hercules amber (hercAmber),Amiga';
+  DefaultValuesScummVMPlatform = 'auto,2gs,3do,acorn,amiga,atari,c64,fmtowns,mac,nes,pc,pce,segacd,windows';
 
 type
   TGameProfile = class
@@ -82,6 +92,41 @@ type
     CustomKeyMappingFile: string; // [sdl] mapperfile ('default' = globalni)
     CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = globalni)
     CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
+    // ScummVM (oracle GameDBUnit [ScummVM] sekcija; ScummVMUnit ih cita
+    // iz FIni passthrougha, ova polja su ogledalo za editor)
+    ScummVMGameName: string;
+    ScummVMGamePath: string;
+    ScummVMGameZipFile: string;
+    ScummVMFilter: string;
+    ScummVMRenderMode: string;
+    ScummVMAutosave: Integer;
+    ScummVMLanguage: string;
+    ScummVMMusicVolume: Integer;
+    ScummVMSpeechVolume: Integer;
+    ScummVMSFXVolume: Integer;
+    ScummVMMIDIGain: Integer;
+    ScummVMSampleRate: Integer;
+    ScummVMMusicDriver: string;
+    ScummVMNativeMT32: Boolean;
+    ScummVMEnableGS: Boolean;
+    ScummVMMultiMIDI: Boolean;
+    ScummVMTalkSpeed: Integer;
+    ScummVMSpeechMute: Boolean;
+    ScummVMSubtitles: Boolean;
+    ScummVMSavePath: string;
+    ScummVMConfirmExit: Boolean;
+    ScummVMCDROM: Integer;
+    ScummVMJoystickNum: Integer;
+    ScummVMAltIntro: Boolean;
+    ScummVMGFXDetails: Integer;
+    ScummVMMusicMute: Boolean;
+    ScummVMObjectLabels: Boolean;
+    ScummVMReverseStereo: Boolean;
+    ScummVMSFXMute: Boolean;
+    ScummVMWalkspeed: Integer;
+    ScummVMExtraPath: string;
+    ScummVMPlatform: string;
+    ScummVMParameters: string;
     // DosBox / zvuk
     Fullscreen: Boolean;
     WindowResolution: string;
@@ -337,6 +382,18 @@ begin
   CustomKeyMappingFile := 'default';
   CustomDOSBoxLanguage := 'default';
   CustomSettings := '';
+  ScummVMFilter := '2x';
+  ScummVMAutosave := 300;
+  ScummVMMusicVolume := 192;
+  ScummVMSpeechVolume := 192;
+  ScummVMSFXVolume := 192;
+  ScummVMMIDIGain := 100;
+  ScummVMSampleRate := 22050;
+  ScummVMMusicDriver := 'auto';
+  ScummVMTalkSpeed := 60;
+  ScummVMSubtitles := True;
+  ScummVMGFXDetails := 3;
+  ScummVMWalkspeed := 2;
   Mounts := TStringList.Create;
   FIni := nil;
 end;
@@ -376,6 +433,39 @@ begin
   Result.CustomKeyMappingFile := CustomKeyMappingFile;
   Result.CustomDOSBoxLanguage := CustomDOSBoxLanguage;
   Result.CustomSettings := CustomSettings;
+  Result.ScummVMGameName := ScummVMGameName;
+  Result.ScummVMGamePath := ScummVMGamePath;
+  Result.ScummVMGameZipFile := ScummVMGameZipFile;
+  Result.ScummVMFilter := ScummVMFilter;
+  Result.ScummVMRenderMode := ScummVMRenderMode;
+  Result.ScummVMAutosave := ScummVMAutosave;
+  Result.ScummVMLanguage := ScummVMLanguage;
+  Result.ScummVMMusicVolume := ScummVMMusicVolume;
+  Result.ScummVMSpeechVolume := ScummVMSpeechVolume;
+  Result.ScummVMSFXVolume := ScummVMSFXVolume;
+  Result.ScummVMMIDIGain := ScummVMMIDIGain;
+  Result.ScummVMSampleRate := ScummVMSampleRate;
+  Result.ScummVMMusicDriver := ScummVMMusicDriver;
+  Result.ScummVMNativeMT32 := ScummVMNativeMT32;
+  Result.ScummVMEnableGS := ScummVMEnableGS;
+  Result.ScummVMMultiMIDI := ScummVMMultiMIDI;
+  Result.ScummVMTalkSpeed := ScummVMTalkSpeed;
+  Result.ScummVMSpeechMute := ScummVMSpeechMute;
+  Result.ScummVMSubtitles := ScummVMSubtitles;
+  Result.ScummVMSavePath := ScummVMSavePath;
+  Result.ScummVMConfirmExit := ScummVMConfirmExit;
+  Result.ScummVMCDROM := ScummVMCDROM;
+  Result.ScummVMJoystickNum := ScummVMJoystickNum;
+  Result.ScummVMAltIntro := ScummVMAltIntro;
+  Result.ScummVMGFXDetails := ScummVMGFXDetails;
+  Result.ScummVMMusicMute := ScummVMMusicMute;
+  Result.ScummVMObjectLabels := ScummVMObjectLabels;
+  Result.ScummVMReverseStereo := ScummVMReverseStereo;
+  Result.ScummVMSFXMute := ScummVMSFXMute;
+  Result.ScummVMWalkspeed := ScummVMWalkspeed;
+  Result.ScummVMExtraPath := ScummVMExtraPath;
+  Result.ScummVMPlatform := ScummVMPlatform;
+  Result.ScummVMParameters := ScummVMParameters;
   Result.Fullscreen := Fullscreen;
   Result.WindowResolution := WindowResolution;
   Result.FullscreenResolution := FullscreenResolution;
@@ -590,6 +680,40 @@ begin
   CustomDOSBoxLanguage := Ini.ReadString('sdl', 'DOSBoxlanguage', 'default');
   CustomSettings := DecodeMultiline(Ini.ReadString('Extra', 'CustomSettings', ''));
 
+  ScummVMGameName := Ini.ReadString('ScummVM', 'GameName', '');
+  ScummVMGamePath := Ini.ReadString('ScummVM', 'GamePath', '');
+  ScummVMGameZipFile := Ini.ReadString('ScummVM', 'GameZipFile', '');
+  ScummVMFilter := Ini.ReadString('ScummVM', 'Filter', '2x');
+  ScummVMRenderMode := Ini.ReadString('ScummVM', 'RenderMode', '');
+  ScummVMAutosave := Ini.ReadInteger('ScummVM', 'AutosavePeriod', 300);
+  ScummVMLanguage := Ini.ReadString('ScummVM', 'Language', '');
+  ScummVMMusicVolume := Ini.ReadInteger('ScummVM', 'MusicVolume', 192);
+  ScummVMSpeechVolume := Ini.ReadInteger('ScummVM', 'SpeechVolume', 192);
+  ScummVMSFXVolume := Ini.ReadInteger('ScummVM', 'SFXVolume', 192);
+  ScummVMMIDIGain := Ini.ReadInteger('ScummVM', 'MIDIGain', 100);
+  ScummVMSampleRate := Ini.ReadInteger('ScummVM', 'SampleRate', 22050);
+  ScummVMMusicDriver := Ini.ReadString('ScummVM', 'MusicDriver', 'auto');
+  ScummVMNativeMT32 := Ini.ReadBool('ScummVM', 'NativeMT32', False);
+  ScummVMEnableGS := Ini.ReadBool('ScummVM', 'EnableGS', False);
+  ScummVMMultiMIDI := Ini.ReadBool('ScummVM', 'MultiMIDI', False);
+  ScummVMTalkSpeed := Ini.ReadInteger('ScummVM', 'TalkSpeed', 60);
+  ScummVMSpeechMute := Ini.ReadBool('ScummVM', 'SpeechMute', False);
+  ScummVMSubtitles := Ini.ReadBool('ScummVM', 'Subtitles', True);
+  ScummVMSavePath := Ini.ReadString('ScummVM', 'Savepath', '');
+  ScummVMConfirmExit := Ini.ReadBool('ScummVM', 'ConfirmExit', False);
+  ScummVMCDROM := Ini.ReadInteger('ScummVM', 'CDROM', 0);
+  ScummVMJoystickNum := Ini.ReadInteger('ScummVM', 'JoystickNum', 0);
+  ScummVMAltIntro := Ini.ReadBool('ScummVM', 'AltIntro', False);
+  ScummVMGFXDetails := Ini.ReadInteger('ScummVM', 'GFXDetails', 3);
+  ScummVMMusicMute := Ini.ReadBool('ScummVM', 'MusicMute', False);
+  ScummVMObjectLabels := Ini.ReadBool('ScummVM', 'ObjectLabels', False);
+  ScummVMReverseStereo := Ini.ReadBool('ScummVM', 'ReverseStereo', False);
+  ScummVMSFXMute := Ini.ReadBool('ScummVM', 'SFXMute', False);
+  ScummVMWalkspeed := Ini.ReadInteger('ScummVM', 'Walkspeed', 2);
+  ScummVMExtraPath := Ini.ReadString('ScummVM', 'ExtraPath', '');
+  ScummVMPlatform := Ini.ReadString('ScummVM', 'Platform', '');
+  ScummVMParameters := Ini.ReadString('ScummVM', 'AdditionalParameters', '');
+
   Name := FixUTF8(Name);
   Icon := FixUTF8(Icon);
   Genre := FixUTF8(Genre);
@@ -699,6 +823,40 @@ begin
   else
     Ini.DeleteKey('sdl', 'DOSBoxlanguage');
   Ini.WriteString('Extra', 'CustomSettings', EncodeMultiline(CustomSettings));
+
+  Ini.WriteString('ScummVM', 'GameName', ScummVMGameName);
+  Ini.WriteString('ScummVM', 'GamePath', ScummVMGamePath);
+  Ini.WriteString('ScummVM', 'GameZipFile', ScummVMGameZipFile);
+  Ini.WriteString('ScummVM', 'Filter', ScummVMFilter);
+  Ini.WriteString('ScummVM', 'RenderMode', ScummVMRenderMode);
+  Ini.WriteInteger('ScummVM', 'AutosavePeriod', ScummVMAutosave);
+  Ini.WriteString('ScummVM', 'Language', ScummVMLanguage);
+  Ini.WriteInteger('ScummVM', 'MusicVolume', ScummVMMusicVolume);
+  Ini.WriteInteger('ScummVM', 'SpeechVolume', ScummVMSpeechVolume);
+  Ini.WriteInteger('ScummVM', 'SFXVolume', ScummVMSFXVolume);
+  Ini.WriteInteger('ScummVM', 'MIDIGain', ScummVMMIDIGain);
+  Ini.WriteInteger('ScummVM', 'SampleRate', ScummVMSampleRate);
+  Ini.WriteString('ScummVM', 'MusicDriver', ScummVMMusicDriver);
+  Ini.WriteBool('ScummVM', 'NativeMT32', ScummVMNativeMT32);
+  Ini.WriteBool('ScummVM', 'EnableGS', ScummVMEnableGS);
+  Ini.WriteBool('ScummVM', 'MultiMIDI', ScummVMMultiMIDI);
+  Ini.WriteInteger('ScummVM', 'TalkSpeed', ScummVMTalkSpeed);
+  Ini.WriteBool('ScummVM', 'SpeechMute', ScummVMSpeechMute);
+  Ini.WriteBool('ScummVM', 'Subtitles', ScummVMSubtitles);
+  Ini.WriteString('ScummVM', 'Savepath', ScummVMSavePath);
+  Ini.WriteBool('ScummVM', 'ConfirmExit', ScummVMConfirmExit);
+  Ini.WriteInteger('ScummVM', 'CDROM', ScummVMCDROM);
+  Ini.WriteInteger('ScummVM', 'JoystickNum', ScummVMJoystickNum);
+  Ini.WriteBool('ScummVM', 'AltIntro', ScummVMAltIntro);
+  Ini.WriteInteger('ScummVM', 'GFXDetails', ScummVMGFXDetails);
+  Ini.WriteBool('ScummVM', 'MusicMute', ScummVMMusicMute);
+  Ini.WriteBool('ScummVM', 'ObjectLabels', ScummVMObjectLabels);
+  Ini.WriteBool('ScummVM', 'ReverseStereo', ScummVMReverseStereo);
+  Ini.WriteBool('ScummVM', 'SFXMute', ScummVMSFXMute);
+  Ini.WriteInteger('ScummVM', 'Walkspeed', ScummVMWalkspeed);
+  Ini.WriteString('ScummVM', 'ExtraPath', ScummVMExtraPath);
+  Ini.WriteString('ScummVM', 'Platform', ScummVMPlatform);
+  Ini.WriteString('ScummVM', 'AdditionalParameters', ScummVMParameters);
 
   try
     Ini.UpdateFile;

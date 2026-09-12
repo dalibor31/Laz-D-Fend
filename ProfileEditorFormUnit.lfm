@@ -446,6 +446,514 @@ object ProfileEditorForm: TProfileEditorForm
         )
       end
     end
+    object TabScummVM: TTabSheet
+      Caption = 'ScummVM'
+      ClientWidth = 754
+      ClientHeight = 556
+      object lblSvmGameHdr: TLabel
+        Left = 16
+        Top = 8
+        Width = 200
+        Height = 15
+        Caption = 'Game'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblSvmGameName: TLabel
+        Left = 16
+        Top = 40
+        Width = 104
+        Height = 15
+        Caption = 'Game name (id):'
+      end
+      object edtSvmGameName: TEdit
+        Left = 124
+        Top = 36
+        Width = 236
+        Height = 24
+        TabOrder = 0
+      end
+      object lblSvmGamePath: TLabel
+        Left = 16
+        Top = 76
+        Width = 104
+        Height = 15
+        Caption = 'Game path:'
+      end
+      object edtSvmGamePath: TEdit
+        Left = 124
+        Top = 72
+        Width = 236
+        Height = 24
+        TabOrder = 1
+      end
+      object btnSvmGamePath: TBitBtn
+        Left = 368
+        Top = 71
+        Width = 28
+        Height = 26
+        Caption = '...'
+        Tag = 1
+        OnClick = SvmDirBrowseClick
+        TabOrder = 2
+      end
+      object lblSvmGameZip: TLabel
+        Left = 16
+        Top = 112
+        Width = 104
+        Height = 15
+        Caption = 'Zip file:'
+      end
+      object edtSvmGameZip: TEdit
+        Left = 124
+        Top = 108
+        Width = 236
+        Height = 24
+        TabOrder = 3
+      end
+      object btnSvmGameZip: TBitBtn
+        Left = 368
+        Top = 107
+        Width = 28
+        Height = 26
+        Caption = '...'
+        OnClick = SvmFileBrowseClick
+        TabOrder = 4
+      end
+      object lblSvmPlatform: TLabel
+        Left = 16
+        Top = 148
+        Width = 104
+        Height = 15
+        Caption = 'Platform:'
+      end
+      object cbSvmPlatform: TComboBox
+        Left = 124
+        Top = 144
+        Width = 236
+        Height = 24
+        Style = csDropDown
+        TabOrder = 5
+      end
+      object lblSvmLanguage: TLabel
+        Left = 16
+        Top = 184
+        Width = 104
+        Height = 15
+        Caption = 'Language:'
+      end
+      object cbSvmLanguage: TComboBox
+        Left = 124
+        Top = 180
+        Width = 236
+        Height = 24
+        Style = csDropDown
+        TabOrder = 6
+      end
+      object lblSvmSavePath: TLabel
+        Left = 16
+        Top = 220
+        Width = 104
+        Height = 15
+        Caption = 'Save path:'
+      end
+      object edtSvmSavePath: TEdit
+        Left = 124
+        Top = 216
+        Width = 236
+        Height = 24
+        TabOrder = 7
+      end
+      object btnSvmSavePath: TBitBtn
+        Left = 368
+        Top = 215
+        Width = 28
+        Height = 26
+        Caption = '...'
+        Tag = 2
+        OnClick = SvmDirBrowseClick
+        TabOrder = 8
+      end
+      object lblSvmExtraPath: TLabel
+        Left = 16
+        Top = 256
+        Width = 104
+        Height = 15
+        Caption = 'Extra path:'
+      end
+      object edtSvmExtraPath: TEdit
+        Left = 124
+        Top = 252
+        Width = 236
+        Height = 24
+        TabOrder = 9
+      end
+      object btnSvmExtraPath: TBitBtn
+        Left = 368
+        Top = 251
+        Width = 28
+        Height = 26
+        Caption = '...'
+        Tag = 3
+        OnClick = SvmDirBrowseClick
+        TabOrder = 10
+      end
+      object lblSvmAutosave: TLabel
+        Left = 16
+        Top = 292
+        Width = 104
+        Height = 15
+        Caption = 'Autosave (sec):'
+      end
+      object spinSvmAutosave: TSpinEdit
+        Left = 124
+        Top = 288
+        Width = 80
+        Height = 24
+        MaxValue = 86400
+        MinValue = 0
+        TabOrder = 11
+        Value = 300
+      end
+      object lblSvmTalkSpeed: TLabel
+        Left = 16
+        Top = 328
+        Width = 104
+        Height = 15
+        Caption = 'Talk speed:'
+      end
+      object spinSvmTalkSpeed: TSpinEdit
+        Left = 124
+        Top = 324
+        Width = 80
+        Height = 24
+        MaxValue = 1000
+        MinValue = 1
+        TabOrder = 12
+        Value = 60
+      end
+      object lblSvmParams: TLabel
+        Left = 16
+        Top = 364
+        Width = 104
+        Height = 15
+        Caption = 'Parameters:'
+      end
+      object edtSvmParams: TEdit
+        Left = 124
+        Top = 360
+        Width = 236
+        Height = 24
+        TabOrder = 13
+      end
+      object chkSvmSubtitles: TCheckBox
+        Left = 16
+        Top = 384
+        Width = 180
+        Height = 20
+        Caption = 'Subtitles'
+        TabOrder = 14
+      end
+      object chkSvmConfirmExit: TCheckBox
+        Left = 16
+        Top = 408
+        Width = 180
+        Height = 20
+        Caption = 'Confirm exit'
+        TabOrder = 15
+      end
+      object chkSvmAltIntro: TCheckBox
+        Left = 16
+        Top = 432
+        Width = 180
+        Height = 20
+        Caption = 'Alternate intro'
+        TabOrder = 16
+      end
+      object chkSvmObjectLabels: TCheckBox
+        Left = 16
+        Top = 456
+        Width = 180
+        Height = 20
+        Caption = 'Object labels'
+        TabOrder = 17
+      end
+      object chkSvmReverseStereo: TCheckBox
+        Left = 16
+        Top = 480
+        Width = 180
+        Height = 20
+        Caption = 'Reverse stereo'
+        TabOrder = 18
+      end
+      object chkSvmMusicMute: TCheckBox
+        Left = 16
+        Top = 504
+        Width = 180
+        Height = 20
+        Caption = 'Music mute'
+        TabOrder = 19
+      end
+      object chkSvmSFXMute: TCheckBox
+        Left = 16
+        Top = 528
+        Width = 180
+        Height = 20
+        Caption = 'SFX mute'
+        TabOrder = 20
+      end
+      object lblSvmGraphicsHdr: TLabel
+        Left = 400
+        Top = 8
+        Width = 200
+        Height = 15
+        Caption = 'Graphics'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblSvmFilter: TLabel
+        Left = 400
+        Top = 40
+        Width = 104
+        Height = 15
+        Caption = 'Filter:'
+      end
+      object cbSvmFilter: TComboBox
+        Left = 508
+        Top = 36
+        Width = 230
+        Height = 24
+        Style = csDropDown
+        TabOrder = 21
+      end
+      object lblSvmRenderMode: TLabel
+        Left = 400
+        Top = 76
+        Width = 104
+        Height = 15
+        Caption = 'Render mode:'
+      end
+      object cbSvmRenderMode: TComboBox
+        Left = 508
+        Top = 72
+        Width = 230
+        Height = 24
+        Style = csDropDown
+        TabOrder = 22
+      end
+      object lblSvmSoundHdr: TLabel
+        Left = 400
+        Top = 112
+        Width = 200
+        Height = 15
+        Caption = 'Sound'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblSvmMusicVol: TLabel
+        Left = 400
+        Top = 140
+        Width = 104
+        Height = 15
+        Caption = 'Music volume:'
+      end
+      object spinSvmMusicVol: TSpinEdit
+        Left = 508
+        Top = 136
+        Width = 80
+        Height = 24
+        MaxValue = 255
+        MinValue = 0
+        TabOrder = 23
+        Value = 192
+      end
+      object lblSvmSpeechVol: TLabel
+        Left = 400
+        Top = 176
+        Width = 104
+        Height = 15
+        Caption = 'Speech volume:'
+      end
+      object spinSvmSpeechVol: TSpinEdit
+        Left = 508
+        Top = 172
+        Width = 80
+        Height = 24
+        MaxValue = 255
+        MinValue = 0
+        TabOrder = 24
+        Value = 192
+      end
+      object lblSvmSFXVol: TLabel
+        Left = 400
+        Top = 212
+        Width = 104
+        Height = 15
+        Caption = 'SFX volume:'
+      end
+      object spinSvmSFXVol: TSpinEdit
+        Left = 508
+        Top = 208
+        Width = 80
+        Height = 24
+        MaxValue = 255
+        MinValue = 0
+        TabOrder = 25
+        Value = 192
+      end
+      object lblSvmMIDIGain: TLabel
+        Left = 400
+        Top = 248
+        Width = 104
+        Height = 15
+        Caption = 'MIDI gain:'
+      end
+      object spinSvmMIDIGain: TSpinEdit
+        Left = 508
+        Top = 244
+        Width = 80
+        Height = 24
+        MaxValue = 1000
+        MinValue = 0
+        TabOrder = 26
+        Value = 100
+      end
+      object lblSvmSampleRate: TLabel
+        Left = 400
+        Top = 284
+        Width = 104
+        Height = 15
+        Caption = 'Sample rate:'
+      end
+      object cbSvmSampleRate: TComboBox
+        Left = 508
+        Top = 280
+        Width = 230
+        Height = 24
+        Style = csDropDownList
+        TabOrder = 27
+        Items.Strings = (
+          '11025'
+          '22050'
+          '44100'
+        )
+      end
+      object lblSvmMusicDriver: TLabel
+        Left = 400
+        Top = 320
+        Width = 104
+        Height = 15
+        Caption = 'Music driver:'
+      end
+      object cbSvmMusicDriver: TComboBox
+        Left = 508
+        Top = 316
+        Width = 230
+        Height = 24
+        Style = csDropDown
+        TabOrder = 28
+      end
+      object lblSvmWalkspeed: TLabel
+        Left = 400
+        Top = 356
+        Width = 104
+        Height = 15
+        Caption = 'Walk speed:'
+      end
+      object spinSvmWalkspeed: TSpinEdit
+        Left = 508
+        Top = 352
+        Width = 80
+        Height = 24
+        MaxValue = 4
+        MinValue = 0
+        TabOrder = 29
+        Value = 2
+      end
+      object lblSvmGFXDetails: TLabel
+        Left = 400
+        Top = 392
+        Width = 104
+        Height = 15
+        Caption = 'GFX details:'
+      end
+      object spinSvmGFXDetails: TSpinEdit
+        Left = 508
+        Top = 388
+        Width = 80
+        Height = 24
+        MaxValue = 3
+        MinValue = 0
+        TabOrder = 30
+        Value = 3
+      end
+      object lblSvmCDROM: TLabel
+        Left = 400
+        Top = 420
+        Width = 104
+        Height = 15
+        Caption = 'CD drive (-1 saves off):'
+      end
+      object spinSvmCDROM: TSpinEdit
+        Left = 508
+        Top = 416
+        Width = 80
+        Height = 24
+        MaxValue = 3
+        MinValue = -1
+        TabOrder = 31
+        Value = 0
+      end
+      object lblSvmJoystick: TLabel
+        Left = 400
+        Top = 448
+        Width = 104
+        Height = 15
+        Caption = 'Joystick (-1 saves off):'
+      end
+      object spinSvmJoystick: TSpinEdit
+        Left = 508
+        Top = 444
+        Width = 80
+        Height = 24
+        MaxValue = 3
+        MinValue = -1
+        TabOrder = 36
+        Value = 0
+      end
+      object chkSvmNativeMT32: TCheckBox
+        Left = 400
+        Top = 476
+        Width = 180
+        Height = 20
+        Caption = 'Native MT-32'
+        TabOrder = 32
+      end
+      object chkSvmEnableGS: TCheckBox
+        Left = 400
+        Top = 500
+        Width = 180
+        Height = 20
+        Caption = 'Enable GS'
+        TabOrder = 33
+      end
+      object chkSvmMultiMIDI: TCheckBox
+        Left = 400
+        Top = 524
+        Width = 180
+        Height = 20
+        Caption = 'Multi MIDI'
+        TabOrder = 34
+      end
+      object chkSvmSpeechMute: TCheckBox
+        Left = 400
+        Top = 548
+        Width = 180
+        Height = 20
+        Caption = 'Speech mute'
+        TabOrder = 35
+      end
+    end
     object TabAutoexec: TTabSheet
       Caption = 'Mounting / Autoexec'
       ClientWidth = 754

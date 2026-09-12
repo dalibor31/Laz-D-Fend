@@ -10,7 +10,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, Buttons, GameProfileUnit;
+  ComCtrls, Buttons, Spin, GameProfileUnit;
 
 type
   TProfileEditorForm = class(TForm)
@@ -19,6 +19,7 @@ type
     TabProgram: TTabSheet;
     TabDOSBox: TTabSheet;
     TabSound: TTabSheet;
+    TabScummVM: TTabSheet;
     TabAutoexec: TTabSheet;
     lblName: TLabel;
     lblGenre: TLabel;
@@ -79,6 +80,43 @@ type
     PanelButtons: TPanel;
     btnOk: TBitBtn;
     btnCancel: TBitBtn;
+    edtSvmGameName: TEdit;
+    edtSvmGamePath: TEdit;
+    btnSvmGamePath: TBitBtn;
+    edtSvmGameZip: TEdit;
+    btnSvmGameZip: TBitBtn;
+    cbSvmPlatform: TComboBox;
+    cbSvmLanguage: TComboBox;
+    edtSvmSavePath: TEdit;
+    btnSvmSavePath: TBitBtn;
+    edtSvmExtraPath: TEdit;
+    btnSvmExtraPath: TBitBtn;
+    spinSvmAutosave: TSpinEdit;
+    spinSvmTalkSpeed: TSpinEdit;
+    edtSvmParams: TEdit;
+    chkSvmSubtitles: TCheckBox;
+    chkSvmConfirmExit: TCheckBox;
+    chkSvmAltIntro: TCheckBox;
+    chkSvmObjectLabels: TCheckBox;
+    chkSvmReverseStereo: TCheckBox;
+    chkSvmMusicMute: TCheckBox;
+    chkSvmSFXMute: TCheckBox;
+    cbSvmFilter: TComboBox;
+    cbSvmRenderMode: TComboBox;
+    spinSvmMusicVol: TSpinEdit;
+    spinSvmSpeechVol: TSpinEdit;
+    spinSvmSFXVol: TSpinEdit;
+    spinSvmMIDIGain: TSpinEdit;
+    cbSvmSampleRate: TComboBox;
+    cbSvmMusicDriver: TComboBox;
+    spinSvmWalkspeed: TSpinEdit;
+    spinSvmGFXDetails: TSpinEdit;
+    spinSvmCDROM: TSpinEdit;
+    spinSvmJoystick: TSpinEdit;
+    chkSvmNativeMT32: TCheckBox;
+    chkSvmEnableGS: TCheckBox;
+    chkSvmMultiMIDI: TCheckBox;
+    chkSvmSpeechMute: TCheckBox;
     OpenDialogExe: TOpenDialog;
     OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
@@ -88,6 +126,8 @@ type
     procedure BrowseGameExeClick(Sender: TObject);
     procedure BrowseSetupExeClick(Sender: TObject);
     procedure BrowseDataDirClick(Sender: TObject);
+    procedure SvmDirBrowseClick(Sender: TObject);
+    procedure SvmFileBrowseClick(Sender: TObject);
     procedure MountAddClick(Sender: TObject);
     procedure MountEditClick(Sender: TObject);
     procedure MountDeleteClick(Sender: TObject);
@@ -205,6 +245,10 @@ begin
   SetBtnGlyph(btnBrowseSetupExe, 'folder_page.gif');
   SetBtnGlyph(btnBrowseDataDir, 'folder_go.gif');
   SetBtnGlyph(btnBrowseIcon, 'picture.gif');
+  SetBtnGlyph(btnSvmGamePath, 'folder_go.gif');
+  SetBtnGlyph(btnSvmSavePath, 'folder_go.gif');
+  SetBtnGlyph(btnSvmExtraPath, 'folder_go.gif');
+  SetBtnGlyph(btnSvmGameZip, 'folder_page.gif');
   SetBtnGlyph(btnMountAdd, 'add.gif');
   SetBtnGlyph(btnMountEdit, 'pencil.gif');
   SetBtnGlyph(btnMountDelete, 'delete.gif');
@@ -368,6 +412,14 @@ begin
   if FLangCombo <> nil then FillLanguageList;
   B := TBitBtn(FindComponent('btnMapperBrowse'));
   if B <> nil then SetBtnGlyph(B, 'folder_page.gif');
+  if cbSvmFilter.Items.Count = 0 then
+  begin
+    SplitCommaList(DefaultValuesScummVMFilter, cbSvmFilter.Items);
+    SplitCommaList(DefaultValuesScummVMRenderMode, cbSvmRenderMode.Items);
+    SplitCommaList(DefaultValuesScummVMMusicDriver, cbSvmMusicDriver.Items);
+    SplitCommaList(DefaultValuesScummVMPlatform, cbSvmPlatform.Items);
+    SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
+  end;
   if FProfile <> nil then LoadFromProfile;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
@@ -567,6 +619,53 @@ begin
   end;
 end;
 
+{ Kod iz zagrade ('... (2x)' -> '2x'); bez zagrade vrati tekst kakav jeste }
+function ExtractParenCode(const S: string): string;
+var
+  P1, P2: Integer;
+begin
+  Result := Trim(S);
+  P1 := Pos('(', Result);
+  if P1 > 0 then
+  begin
+    P2 := Pos(')', Copy(Result, P1 + 1, MaxInt));
+    if P2 > 0 then Result := Trim(Copy(Result, P1 + 1, P2 - 1));
+  end;
+end;
+
+procedure TProfileEditorForm.SvmDirBrowseClick(Sender: TObject);
+var
+  Target: TEdit;
+begin
+  case TBitBtn(Sender).Tag of
+    1: Target := edtSvmGamePath;
+    2: Target := edtSvmSavePath;
+  else
+    Target := edtSvmExtraPath;
+  end;
+  SelectDirectoryDialog1.InitialDir := Target.Text;
+  if SelectDirectoryDialog1.Execute then
+    Target.Text := SelectDirectoryDialog1.FileName;
+end;
+
+procedure TProfileEditorForm.SvmFileBrowseClick(Sender: TObject);
+var
+  OldFilter, OldTitle: string;
+begin
+  OldFilter := OpenDialogExe.Filter;
+  OldTitle := OpenDialogExe.Title;
+  try
+    OpenDialogExe.Title := 'Choose game archive file';
+    OpenDialogExe.Filter := 'Archive files (*.zip)|*.zip|All files (*.*)|*.*';
+    OpenDialogExe.FileName := edtSvmGameZip.Text;
+    if OpenDialogExe.Execute then
+      edtSvmGameZip.Text := OpenDialogExe.FileName;
+  finally
+    OpenDialogExe.Filter := OldFilter;
+    OpenDialogExe.Title := OldTitle;
+  end;
+end;
+
 procedure TProfileEditorForm.LoadFromProfile;
 begin
   edtName.Text := FProfile.Name;
@@ -602,6 +701,44 @@ begin
   if FMapperEdit <> nil then FMapperEdit.Text := FProfile.CustomKeyMappingFile;
   if FLangCombo <> nil then SelectStoredLanguage(FProfile.CustomDOSBoxLanguage);
   if FCustomMemo <> nil then FCustomMemo.Text := FProfile.CustomSettings;
+  edtSvmGameName.Text := FProfile.ScummVMGameName;
+  edtSvmGamePath.Text := FProfile.ScummVMGamePath;
+  edtSvmGameZip.Text := FProfile.ScummVMGameZipFile;
+  SelectComboValue(cbSvmPlatform, FProfile.ScummVMPlatform, 0);
+  SelectComboValue(cbSvmLanguage, FProfile.ScummVMLanguage, 0);
+  edtSvmSavePath.Text := FProfile.ScummVMSavePath;
+  edtSvmExtraPath.Text := FProfile.ScummVMExtraPath;
+  spinSvmAutosave.Value := FProfile.ScummVMAutosave;
+  spinSvmTalkSpeed.Value := FProfile.ScummVMTalkSpeed;
+  edtSvmParams.Text := FProfile.ScummVMParameters;
+  chkSvmSubtitles.Checked := FProfile.ScummVMSubtitles;
+  chkSvmConfirmExit.Checked := FProfile.ScummVMConfirmExit;
+  chkSvmAltIntro.Checked := FProfile.ScummVMAltIntro;
+  chkSvmObjectLabels.Checked := FProfile.ScummVMObjectLabels;
+  chkSvmReverseStereo.Checked := FProfile.ScummVMReverseStereo;
+  chkSvmMusicMute.Checked := FProfile.ScummVMMusicMute;
+  chkSvmSFXMute.Checked := FProfile.ScummVMSFXMute;
+  SelectComboValue(cbSvmFilter, FProfile.ScummVMFilter, 0);
+  SelectComboValue(cbSvmRenderMode, FProfile.ScummVMRenderMode, 0);
+  spinSvmMusicVol.Value := FProfile.ScummVMMusicVolume;
+  spinSvmSpeechVol.Value := FProfile.ScummVMSpeechVolume;
+  spinSvmSFXVol.Value := FProfile.ScummVMSFXVolume;
+  spinSvmMIDIGain.Value := FProfile.ScummVMMIDIGain;
+  case FProfile.ScummVMSampleRate of
+    11025: cbSvmSampleRate.ItemIndex := 0;
+    44100: cbSvmSampleRate.ItemIndex := 2;
+  else
+    cbSvmSampleRate.ItemIndex := 1; // 22050 i sve ostalo (oracle Sound frame)
+  end;
+  SelectComboValue(cbSvmMusicDriver, FProfile.ScummVMMusicDriver, 0);
+  spinSvmWalkspeed.Value := FProfile.ScummVMWalkspeed;
+  spinSvmGFXDetails.Value := FProfile.ScummVMGFXDetails;
+  spinSvmCDROM.Value := FProfile.ScummVMCDROM;
+  spinSvmJoystick.Value := FProfile.ScummVMJoystickNum;
+  chkSvmNativeMT32.Checked := FProfile.ScummVMNativeMT32;
+  chkSvmEnableGS.Checked := FProfile.ScummVMEnableGS;
+  chkSvmMultiMIDI.Checked := FProfile.ScummVMMultiMIDI;
+  chkSvmSpeechMute.Checked := FProfile.ScummVMSpeechMute;
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -654,6 +791,53 @@ begin
       FProfile.CustomDOSBoxLanguage := Trim(FLangCombo.Text);
   end;
   if FCustomMemo <> nil then FProfile.CustomSettings := FCustomMemo.Text;
+  FProfile.ScummVMGameName := Trim(edtSvmGameName.Text);
+  FProfile.ScummVMGamePath := Trim(edtSvmGamePath.Text);
+  FProfile.ScummVMGameZipFile := Trim(edtSvmGameZip.Text);
+  if SameText(Trim(cbSvmPlatform.Text), 'auto') then
+    FProfile.ScummVMPlatform := ''
+  else
+    FProfile.ScummVMPlatform := Trim(cbSvmPlatform.Text);
+  if SameText(Trim(cbSvmLanguage.Text), 'default') then
+    FProfile.ScummVMLanguage := ''
+  else
+    FProfile.ScummVMLanguage := LowerCase(Trim(cbSvmLanguage.Text));
+  FProfile.ScummVMSavePath := Trim(edtSvmSavePath.Text);
+  FProfile.ScummVMExtraPath := Trim(edtSvmExtraPath.Text);
+  FProfile.ScummVMAutosave := spinSvmAutosave.Value;
+  FProfile.ScummVMTalkSpeed := spinSvmTalkSpeed.Value;
+  FProfile.ScummVMParameters := edtSvmParams.Text;
+  FProfile.ScummVMSubtitles := chkSvmSubtitles.Checked;
+  FProfile.ScummVMConfirmExit := chkSvmConfirmExit.Checked;
+  FProfile.ScummVMAltIntro := chkSvmAltIntro.Checked;
+  FProfile.ScummVMObjectLabels := chkSvmObjectLabels.Checked;
+  FProfile.ScummVMReverseStereo := chkSvmReverseStereo.Checked;
+  FProfile.ScummVMMusicMute := chkSvmMusicMute.Checked;
+  FProfile.ScummVMSFXMute := chkSvmSFXMute.Checked;
+  if Pos('(', cbSvmFilter.Text) = 0 then
+    FProfile.ScummVMFilter := ''
+  else
+    FProfile.ScummVMFilter := ExtractParenCode(cbSvmFilter.Text);
+  FProfile.ScummVMRenderMode := ExtractParenCode(cbSvmRenderMode.Text);
+  FProfile.ScummVMMusicVolume := spinSvmMusicVol.Value;
+  FProfile.ScummVMSpeechVolume := spinSvmSpeechVol.Value;
+  FProfile.ScummVMSFXVolume := spinSvmSFXVol.Value;
+  FProfile.ScummVMMIDIGain := spinSvmMIDIGain.Value;
+  case cbSvmSampleRate.ItemIndex of
+    0: FProfile.ScummVMSampleRate := 11025;
+    2: FProfile.ScummVMSampleRate := 44100;
+  else
+    FProfile.ScummVMSampleRate := 22050;
+  end;
+  FProfile.ScummVMMusicDriver := ExtractParenCode(cbSvmMusicDriver.Text);
+  FProfile.ScummVMWalkspeed := spinSvmWalkspeed.Value;
+  FProfile.ScummVMGFXDetails := spinSvmGFXDetails.Value;
+  FProfile.ScummVMCDROM := spinSvmCDROM.Value;
+  FProfile.ScummVMJoystickNum := spinSvmJoystick.Value;
+  FProfile.ScummVMNativeMT32 := chkSvmNativeMT32.Checked;
+  FProfile.ScummVMEnableGS := chkSvmEnableGS.Checked;
+  FProfile.ScummVMMultiMIDI := chkSvmMultiMIDI.Checked;
+  FProfile.ScummVMSpeechMute := chkSvmSpeechMute.Checked;
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

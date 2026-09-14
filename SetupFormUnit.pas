@@ -201,8 +201,7 @@ begin
   AddPage(Root, TMenuBarPage.Create(Self));
   AddPage(Root, TSetupToolbarPage.Create(Self));
   N := AddPage(Root, TSetupGamesListPage.Create(Self));
-  AddPage(N, TPlaceholderPage.Create(Self, 'Columns',
-    'Visible columns and their order in the games list.'));
+  AddPage(N, TColumnsPage.Create(Self));
   AddPage(N, TPlaceholderPage.Create(Self, 'Screenshot mode',
     'Appearance of the games list in screenshot mode.'));
   AddPage(N, TPlaceholderPage.Create(Self, 'Icon mode',

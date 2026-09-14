@@ -191,6 +191,25 @@ type
     procedure BuildPage; override;
   end;
 
+  TColumnsPage = class(TSetupPage)
+  private
+    FList: TCheckListBox;
+    FUpBtn: TBitBtn;
+    FDownBtn: TBitBtn;
+    FStoreWidths: TCheckBox;
+    FGridLines: TCheckBox;
+    procedure UpClick(Sender: TObject);
+    procedure DownClick(Sender: TObject);
+    procedure MoveSelected(ADelta: Integer);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -1344,6 +1363,151 @@ begin
   SetColorBtn(FShotFontColorBtn, 'clWindowText', clWindowText);
   SetColorBtn(FShotBgBtn, 'clWindow', clWindow);
   SetColorBtn(FToolbarBgBtn, 'clBtnFace', clBtnFace);
+end;
+
+{ TColumnsPage }
+
+{ Fiksne kolone nase liste po ColNrForCaption (MainFormUnit):
+  Nr 1..5 = Genre..Favorite; Name je uvijek kolona 0. User kolone
+  (oracle Add/Del u ovoj stranici) kod nas ne postoje. }
+const
+  ColumnNames: array[1..5] of string =
+    ('Genre', 'Developer', 'Publisher', 'Year', 'Favorite');
+
+constructor TColumnsPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Columns';
+  FDescription := 'Order, visibility and widths of the columns in the games list.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TColumnsPage.BuildPage;
+begin
+  AddLabel('Columns (check = visible):', 16, 78, 470);
+  FList := TCheckListBox.Create(Self);
+  FList.Parent := Self;
+  FList.Left := 16;
+  FList.Top := 96;
+  FList.Width := 300;
+  FList.Height := 180;
+  FUpBtn := TBitBtn.Create(Self);
+  FUpBtn.Parent := Self;
+  FUpBtn.Left := 324;
+  FUpBtn.Top := 96;
+  FUpBtn.Width := 80;
+  FUpBtn.Height := 26;
+  FUpBtn.Caption := 'Up';
+  SetBtnGlyph(FUpBtn, 'arrow_up.gif');
+  FUpBtn.OnClick := @UpClick;
+  FDownBtn := TBitBtn.Create(Self);
+  FDownBtn.Parent := Self;
+  FDownBtn.Left := 324;
+  FDownBtn.Top := 126;
+  FDownBtn.Width := 80;
+  FDownBtn.Height := 26;
+  FDownBtn.Caption := 'Down';
+  SetBtnGlyph(FDownBtn, 'arrow_down.gif');
+  FDownBtn.OnClick := @DownClick;
+  FStoreWidths := AddCheckBox('Store column widths', 16, 290, 460);
+  FGridLines := AddCheckBox('Grid lines in games list', 16, 314, 460);
+end;
+
+procedure TColumnsPage.MoveSelected(ADelta: Integer);
+var
+  i, j: Integer;
+  WasChecked: Boolean;
+begin
+  i := FList.ItemIndex;
+  if i < 0 then Exit;
+  j := i + ADelta;
+  if (j < 0) or (j >= FList.Items.Count) then Exit;
+  WasChecked := FList.Checked[i];
+  FList.Items.Exchange(i, j);
+  FList.Checked[i] := FList.Checked[j];
+  FList.Checked[j] := WasChecked;
+  FList.ItemIndex := j;
+end;
+
+procedure TColumnsPage.UpClick(Sender: TObject);
+begin
+  MoveSelected(-1);
+end;
+
+procedure TColumnsPage.DownClick(Sender: TObject);
+begin
+  MoveSelected(1);
+end;
+
+procedure TColumnsPage.LoadSettings;
+var
+  O, V: string;
+  i, Nr: Integer;
+  Seen: array[1..5] of Boolean;
+
+  procedure AddCol(ANr: Integer);
+  begin
+    FList.Items.AddObject(ColumnNames[ANr], TObject(Pointer(ANr)));
+    if (ANr >= 1) and (ANr <= Length(V)) then
+      FList.Checked[FList.Items.Count - 1] := V[ANr] <> '0'
+    else
+      FList.Checked[FList.Items.Count - 1] := True;
+    Seen[ANr] := True;
+  end;
+
+begin
+  O := PrgSetup.ColOrder;
+  V := PrgSetup.ColVisible;
+  for i := 1 to 5 do Seen[i] := False;
+  FList.Items.Clear;
+  for i := 1 to Length(O) do
+    if O[i] in ['1'..'5'] then
+    begin
+      Nr := StrToInt(O[i]);
+      if not Seen[Nr] then AddCol(Nr);
+    end;
+  for i := 1 to 5 do
+    if not Seen[i] then AddCol(i);
+  FStoreWidths.Checked := PrgSetup.StoreColWidths;
+  FGridLines.Checked := PrgSetup.GridLinesInGamesList;
+end;
+
+procedure TColumnsPage.SaveSettings;
+var
+  i, Nr: Integer;
+  NewVisible: string;
+begin
+  PrgSetup.ColOrder := '';
+  NewVisible := '11111';
+  if Length(PrgSetup.ColVisible) > 5 then
+    NewVisible := NewVisible + Copy(PrgSetup.ColVisible, 6, MaxInt);
+  for i := 0 to FList.Items.Count - 1 do
+  begin
+    Nr := Integer(PtrInt(Pointer(FList.Items.Objects[i])));
+    if (Nr >= 1) and (Nr <= 5) then
+    begin
+      PrgSetup.ColOrder := PrgSetup.ColOrder + Chr(Ord('0') + Nr);
+      if not FList.Checked[i] then
+        NewVisible[Nr] := '0';
+    end;
+  end;
+  PrgSetup.ColVisible := NewVisible;
+  PrgSetup.StoreColWidths := FStoreWidths.Checked;
+  PrgSetup.GridLinesInGamesList := FGridLines.Checked;
+end;
+
+procedure TColumnsPage.RestoreDefaults;
+var
+  i: Integer;
+begin
+  FList.Items.Clear;
+  for i := 1 to 5 do
+  begin
+    FList.Items.AddObject(ColumnNames[i], TObject(Pointer(i)));
+    FList.Checked[FList.Items.Count - 1] := True;
+  end;
+  FStoreWidths.Checked := False;
+  FGridLines.Checked := False;
 end;
 
 { TViewerPage }

@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, Dialogs, CheckLst,
-  Buttons, PrgSetupUnit;
+  Buttons, Spin, IniFiles, PrgSetupUnit;
 
 type
   TSetupPage = class(TPanel)
@@ -158,6 +158,32 @@ type
     FRestoreSelected: TCheckBox;
   public
     constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TUserInterfacePage = class(TSetupPage)
+  private
+    FStartSizeCombo: TComboBox;
+    FIconSets: TListBox;
+    FIconSetNames: TStringList;
+    FIconSetAuthors: TStringList;
+    FAuthorLabel: TLabel;
+    FPreviewImage: TImage;
+    FListSize, FShotSize, FTreeSize, FToolbarSize: TSpinEdit;
+    FListFontColorBtn, FListBgBtn: TBitBtn;
+    FShotFontColorBtn, FShotBgBtn: TBitBtn;
+    FTreeFontColorBtn, FTreeBgBtn: TBitBtn;
+    FToolbarBgBtn: TBitBtn;
+    procedure IconSetClick(Sender: TObject);
+    procedure ColorBtnClick(Sender: TObject);
+    procedure UpdateIconSetPreview;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure LoadSettings; override;
     procedure SaveSettings; override;
     procedure RestoreDefaults; override;
@@ -1006,6 +1032,318 @@ begin
   FNormItalic.Checked := False;
   FNormUnderline.Checked := False;
   FRestoreSelected.Checked := False;
+end;
+
+{ TUserInterfacePage }
+
+function StrToColorDef(const S: string; ADef: TColor): TColor;
+begin
+  try
+    Result := StringToColor(S);
+  except
+    Result := ADef;
+  end;
+end;
+
+procedure SetColorBtn(B: TBitBtn; const AColorName: string; ADef: TColor);
+var
+  C: TColor;
+begin
+  if B = nil then Exit;
+  C := StrToColorDef(AColorName, ADef);
+  B.Tag := PtrInt(C);
+  B.Color := C;
+end;
+
+constructor TUserInterfacePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'User interface';
+  FDescription := 'Colours, fonts and general look of the interface.';
+  FIconSetNames := TStringList.Create;
+  FIconSetAuthors := TStringList.Create;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+destructor TUserInterfacePage.Destroy;
+begin
+  FIconSetNames.Free;
+  FIconSetAuthors.Free;
+  inherited Destroy;
+end;
+
+procedure TUserInterfacePage.BuildPage;
+
+  function AddColorBtn(AX, AY: Integer): TBitBtn;
+  begin
+    Result := TBitBtn.Create(Self);
+    Result.Parent := Self;
+    Result.Left := AX;
+    Result.Top := AY;
+    Result.Width := 64;
+    Result.Height := 24;
+    Result.Tag := PtrInt(clWindow);
+    Result.Color := clWindow;
+    Result.OnClick := @ColorBtnClick;
+  end;
+
+  procedure AddAppearanceGroup(const ATitle: string; AX, AY: Integer;
+    AWithFontColor: Boolean;
+    out ASize: TSpinEdit; out AFontBtn, ABgBtn: TBitBtn);
+  var
+    L: TLabel;
+  begin
+    L := AddLabel(ATitle, AX, AY, 220);
+    L.Font.Style := [fsBold];
+    AddLabel('Font size:', AX, AY + 20, 90);
+    ASize := TSpinEdit.Create(Self);
+    ASize.Parent := Self;
+    ASize.Left := AX + 92;
+    ASize.Top := AY + 16;
+    ASize.Width := 64;
+    ASize.Height := 24;
+    ASize.MinValue := 0;
+    ASize.MaxValue := 72;
+    ASize.Value := 9;
+    if AWithFontColor then
+    begin
+      AddLabel('Font color:', AX, AY + 48, 90);
+      AFontBtn := AddColorBtn(AX + 92, AY + 44);
+    end
+    else
+      AFontBtn := nil;
+    AddLabel('Background:', AX, AY + 76, 90);
+    ABgBtn := AddColorBtn(AX + 92, AY + 72);
+  end;
+
+begin
+  AddLabel('Window size at program start:', 16, 76, 470);
+  FStartSizeCombo := TComboBox.Create(Self);
+  FStartSizeCombo.Parent := Self;
+  FStartSizeCombo.Left := 16;
+  FStartSizeCombo.Top := 94;
+  FStartSizeCombo.Width := 320;
+  FStartSizeCombo.Height := 26;
+  FStartSizeCombo.Style := csDropDownList;
+  FStartSizeCombo.Items.Add('Default size');
+  FStartSizeCombo.Items.Add('Restore window size on program start');
+  FStartSizeCombo.Items.Add('Start minimized');
+  FStartSizeCombo.Items.Add('Start maximized');
+  FStartSizeCombo.Items.Add('Fullscreen mode without window frame');
+
+  AddLabel('Icon set:', 16, 128, 240);
+  FIconSets := TListBox.Create(Self);
+  FIconSets.Parent := Self;
+  FIconSets.Left := 16;
+  FIconSets.Top := 146;
+  FIconSets.Width := 240;
+  FIconSets.Height := 80;
+  FIconSets.OnClick := @IconSetClick;
+  AddLabel('Preview:', 272, 128, 100);
+  FPreviewImage := TImage.Create(Self);
+  FPreviewImage.Parent := Self;
+  FPreviewImage.Left := 272;
+  FPreviewImage.Top := 146;
+  FPreviewImage.Width := 48;
+  FPreviewImage.Height := 48;
+  FPreviewImage.Stretch := True;
+  AddLabel('Author:', 16, 232, 60);
+  FAuthorLabel := AddLabel('', 64, 232, 220);
+
+  AddLabel('Appearance (fonts and colors):', 16, 258, 470);
+  AddAppearanceGroup('Games list', 16, 280, True,
+    FListSize, FListFontColorBtn, FListBgBtn);
+  AddAppearanceGroup('Games tree', 252, 280, True,
+    FTreeSize, FTreeFontColorBtn, FTreeBgBtn);
+  AddAppearanceGroup('Screenshots list', 16, 382, True,
+    FShotSize, FShotFontColorBtn, FShotBgBtn);
+  AddAppearanceGroup('Toolbar', 252, 382, False,
+    FToolbarSize, FToolbarBgBtn, FToolbarBgBtn);
+end;
+
+procedure TUserInterfacePage.IconSetClick(Sender: TObject);
+begin
+  UpdateIconSetPreview;
+end;
+
+procedure TUserInterfacePage.ColorBtnClick(Sender: TObject);
+var
+  Dlg: TColorDialog;
+  B: TBitBtn;
+begin
+  B := TBitBtn(Sender);
+  Dlg := TColorDialog.Create(Self);
+  try
+    Dlg.Color := TColor(B.Tag);
+    if Dlg.Execute then
+    begin
+      B.Tag := PtrInt(Dlg.Color);
+      B.Color := Dlg.Color;
+    end;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TUserInterfacePage.UpdateIconSetPreview;
+var
+  Idx: Integer;
+  IconSetName, Base, Cand: string;
+  Pic: TPicture;
+  K: Integer;
+  Samples: array[0..2] of string = ('picture.gif', 'accept.gif', 'folder_page.gif');
+begin
+  Idx := FIconSets.ItemIndex;
+  if Idx < 0 then
+  begin
+    FAuthorLabel.Caption := '';
+    FPreviewImage.Picture.Graphic := nil;
+    Exit;
+  end;
+  FAuthorLabel.Caption := FIconSetAuthors[Idx];
+  IconSetName := FIconSetNames[Idx];
+  FPreviewImage.Picture.Graphic := nil;
+  Pic := TPicture.Create;
+  try
+    for K := 0 to High(Samples) do
+    begin
+      Base := FindProgramDir + 'IconSets' + PathDelim + IconSetName + PathDelim;
+      Cand := Base + Samples[K];
+      if not FileExists(Cand) then
+        Cand := FindProgramDir + 'IconSets' + PathDelim + 'Modern' +
+          PathDelim + Samples[K];
+      if FileExists(Cand) then
+      begin
+        try
+          Pic.LoadFromFile(Cand);
+          FPreviewImage.Picture.Assign(Pic);
+          Break;
+        except
+          { pokusaj sljedeci uzorak }
+        end;
+      end;
+    end;
+  finally
+    Pic.Free;
+  end;
+end;
+
+procedure TUserInterfacePage.LoadSettings;
+var
+  Rec: TSearchRec;
+  Ini: TMemIniFile;
+  BaseDir, DirName, DisplayName: string;
+  i: Integer;
+begin
+  FStartSizeCombo.ItemIndex := PrgSetup.StartWindowSize;
+  if (FStartSizeCombo.ItemIndex < 0) or
+     (FStartSizeCombo.ItemIndex >= FStartSizeCombo.Items.Count) then
+    FStartSizeCombo.ItemIndex := 0;
+
+  FIconSets.Items.Clear;
+  FIconSetNames.Clear;
+  FIconSetAuthors.Clear;
+  BaseDir := FindProgramDir + 'IconSets';
+  if DirectoryExists(BaseDir) and
+     (FindFirst(IncludeTrailingPathDelimiter(BaseDir) + '*', faDirectory, Rec) = 0) then
+  try
+    repeat
+      if (Rec.Name = '.') or (Rec.Name = '..') then Continue;
+      DirName := Rec.Name;
+      DisplayName := DirName;
+      Ini := nil;
+      if FileExists(IncludeTrailingPathDelimiter(BaseDir) + DirName +
+          PathDelim + 'Icons.ini') then
+      begin
+        Ini := TMemIniFile.Create(IncludeTrailingPathDelimiter(BaseDir) +
+          DirName + PathDelim + 'Icons.ini');
+        DisplayName := Ini.ReadString('Information', 'Name', DirName);
+      end;
+      FIconSets.Items.Add(DisplayName);
+      FIconSetNames.Add(DirName);
+      if Ini <> nil then
+      begin
+        FIconSetAuthors.Add(Ini.ReadString('Information', 'Author', ''));
+        Ini.Free;
+      end
+      else
+        FIconSetAuthors.Add('');
+    until FindNext(Rec) <> 0;
+  finally
+    FindClose(Rec);
+  end;
+  FIconSets.ItemIndex := -1;
+  for i := 0 to FIconSetNames.Count - 1 do
+    if SameText(FIconSetNames[i], Trim(PrgSetup.IconSet)) then
+    begin
+      FIconSets.ItemIndex := i;
+      Break;
+    end;
+  if FIconSets.ItemIndex < 0 then
+    for i := 0 to FIconSetNames.Count - 1 do
+      if SameText(FIconSetNames[i], 'Modern') then
+      begin
+        FIconSets.ItemIndex := i;
+        Break;
+      end;
+  UpdateIconSetPreview;
+
+  FListSize.Value := PrgSetup.GamesListViewFontSize;
+  FTreeSize.Value := PrgSetup.GamesTreeViewFontSize;
+  FShotSize.Value := PrgSetup.ScreenshotsListViewFontSize;
+  FToolbarSize.Value := PrgSetup.ToolbarFontSize;
+  SetColorBtn(FListFontColorBtn, PrgSetup.GamesListViewFontColor, clWindowText);
+  SetColorBtn(FListBgBtn, PrgSetup.GamesListViewBackground, clWindow);
+  SetColorBtn(FTreeFontColorBtn, PrgSetup.GamesTreeViewFontColor, clWindowText);
+  SetColorBtn(FTreeBgBtn, PrgSetup.GamesTreeViewBackground, clWindow);
+  SetColorBtn(FShotFontColorBtn, PrgSetup.ScreenshotsListViewFontColor, clWindowText);
+  SetColorBtn(FShotBgBtn, PrgSetup.ScreenshotsListViewBackground, clWindow);
+  SetColorBtn(FToolbarBgBtn, PrgSetup.ToolbarBackground, clBtnFace);
+end;
+
+procedure TUserInterfacePage.SaveSettings;
+begin
+  if FStartSizeCombo.ItemIndex >= 0 then
+    PrgSetup.StartWindowSize := FStartSizeCombo.ItemIndex;
+  if (FIconSets.ItemIndex >= 0) and (FIconSets.ItemIndex < FIconSetNames.Count) then
+    PrgSetup.IconSet := FIconSetNames[FIconSets.ItemIndex];
+  PrgSetup.GamesListViewFontSize := FListSize.Value;
+  PrgSetup.GamesTreeViewFontSize := FTreeSize.Value;
+  PrgSetup.ScreenshotsListViewFontSize := FShotSize.Value;
+  PrgSetup.ToolbarFontSize := FToolbarSize.Value;
+  PrgSetup.GamesListViewFontColor := ColorToString(TColor(FListFontColorBtn.Tag));
+  PrgSetup.GamesListViewBackground := ColorToString(TColor(FListBgBtn.Tag));
+  PrgSetup.GamesTreeViewFontColor := ColorToString(TColor(FTreeFontColorBtn.Tag));
+  PrgSetup.GamesTreeViewBackground := ColorToString(TColor(FTreeBgBtn.Tag));
+  PrgSetup.ScreenshotsListViewFontColor := ColorToString(TColor(FShotFontColorBtn.Tag));
+  PrgSetup.ScreenshotsListViewBackground := ColorToString(TColor(FShotBgBtn.Tag));
+  PrgSetup.ToolbarBackground := ColorToString(TColor(FToolbarBgBtn.Tag));
+end;
+
+procedure TUserInterfacePage.RestoreDefaults;
+var
+  i: Integer;
+begin
+  FStartSizeCombo.ItemIndex := 0;
+  FIconSets.ItemIndex := -1;
+  for i := 0 to FIconSetNames.Count - 1 do
+    if SameText(FIconSetNames[i], 'Modern') then
+    begin
+      FIconSets.ItemIndex := i;
+      Break;
+    end;
+  UpdateIconSetPreview;
+  FListSize.Value := 9;
+  FTreeSize.Value := 9;
+  FShotSize.Value := 9;
+  FToolbarSize.Value := 9;
+  SetColorBtn(FListFontColorBtn, 'clWindowText', clWindowText);
+  SetColorBtn(FListBgBtn, 'clWindow', clWindow);
+  SetColorBtn(FTreeFontColorBtn, 'clWindowText', clWindowText);
+  SetColorBtn(FTreeBgBtn, 'clWindow', clWindow);
+  SetColorBtn(FShotFontColorBtn, 'clWindowText', clWindowText);
+  SetColorBtn(FShotBgBtn, 'clWindow', clWindow);
+  SetColorBtn(FToolbarBgBtn, 'clBtnFace', clBtnFace);
 end;
 
 { TViewerPage }

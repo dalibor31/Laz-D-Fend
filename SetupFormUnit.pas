@@ -195,8 +195,7 @@ begin
     'Wine integration options (Linux shell scripts, mount remapping).'));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'User interface',
-    'Colours, fonts and general look of the interface.'));
+  Root := AddPage(nil, TUserInterfacePage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Language',
     'Language of the user interface and DOSBox language files.'));
   AddPage(Root, TMenuBarPage.Create(Self));

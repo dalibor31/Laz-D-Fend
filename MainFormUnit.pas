@@ -614,14 +614,28 @@ end;
 procedure TMainForm.ApplyMainGeometry;
 begin
   if PrgSetup = nil then Exit;
-  if PrgSetup.MainWidth > 100 then Width := PrgSetup.MainWidth;
-  if PrgSetup.MainHeight > 50 then Height := PrgSetup.MainHeight;
-  if PrgSetup.MainLeft >= 0 then Left := PrgSetup.MainLeft;
-  if PrgSetup.MainTop >= 0 then Top := PrgSetup.MainTop;
-  if PrgSetup.TreeWidth > 50 then PanelLeft.Width := PrgSetup.TreeWidth;
-  if PrgSetup.ScreenshotHeight > 50 then
-    CapturePageControl.Height := PrgSetup.ScreenshotHeight;
-  if PrgSetup.MainMaximized then WindowState := wsMaximized;
+  { Oracle MainUnit: StartWindowSize 0=design, 1=restore last,
+    2=minimized, 3=maximized, 4=fullscreen bez okvira }
+  case PrgSetup.StartWindowSize of
+    1:
+      begin
+        if PrgSetup.MainWidth > 100 then Width := PrgSetup.MainWidth;
+        if PrgSetup.MainHeight > 50 then Height := PrgSetup.MainHeight;
+        if PrgSetup.MainLeft >= 0 then Left := PrgSetup.MainLeft;
+        if PrgSetup.MainTop >= 0 then Top := PrgSetup.MainTop;
+        if PrgSetup.TreeWidth > 50 then PanelLeft.Width := PrgSetup.TreeWidth;
+        if PrgSetup.ScreenshotHeight > 50 then
+          CapturePageControl.Height := PrgSetup.ScreenshotHeight;
+        if PrgSetup.MainMaximized then WindowState := wsMaximized;
+      end;
+    2: WindowState := wsMinimized;
+    3: WindowState := wsMaximized;
+    4:
+      begin
+        BorderStyle := bsNone;
+        WindowState := wsMaximized;
+      end;
+  end;
 end;
 
 procedure TMainForm.CloseButtonClick(Sender: TObject);
@@ -1293,6 +1307,7 @@ begin
     begin
       // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
       ApplySettingsVisibility;
+      ApplyToolbarIcons;
       SetStatus('Settings saved: ' + PrgSetup.FileName);
     end;
   finally

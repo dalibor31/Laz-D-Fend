@@ -210,6 +210,20 @@ type
     procedure BuildPage; override;
   end;
 
+  TTreePage = class(TSetupPage)
+  private
+    FRestoreFilter: TCheckBox;
+    FDefaultGroups: TCheckListBox;
+    FUserGroupsMemo: TMemo;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -1508,6 +1522,90 @@ begin
   end;
   FStoreWidths.Checked := False;
   FGridLines.Checked := False;
+end;
+
+{ TTreePage }
+
+const
+  TreeGroupNames: array[1..8] of string =
+    ('Genre', 'Developer', 'Publisher', 'Year', 'Language', 'License',
+     'Emulation type', 'Recently played');
+
+constructor TTreePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Games list tree';
+  FDescription := 'Groups in the games list tree and the filter restored on program start.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TTreePage.BuildPage;
+begin
+  FRestoreFilter := AddCheckBox('Restore filter on program start', 16, 78, 460);
+  AddLabel('Predefined groups:', 16, 106, 470);
+  FDefaultGroups := TCheckListBox.Create(Self);
+  FDefaultGroups.Parent := Self;
+  FDefaultGroups.Left := 16;
+  FDefaultGroups.Top := 124;
+  FDefaultGroups.Width := 300;
+  FDefaultGroups.Height := 170;
+  AddLabel('User-defined groups (one profile [ExtraInfo] field name per line):', 16, 304, 470);
+  FUserGroupsMemo := TMemo.Create(Self);
+  FUserGroupsMemo.Parent := Self;
+  FUserGroupsMemo.Left := 16;
+  FUserGroupsMemo.Top := 322;
+  FUserGroupsMemo.Width := 468;
+  FUserGroupsMemo.Height := 96;
+  FUserGroupsMemo.Font.Name := 'Courier New';
+  FUserGroupsMemo.ScrollBars := ssVertical;
+  AddLabel('Each line creates a tree group whose entries are the distinct values of that profile field. '
+    + 'Font and colors for the tree are on the User interface page.',
+    16, 426, 470, True, 44);
+end;
+
+procedure TTreePage.LoadSettings;
+var
+  S: string;
+  i: Integer;
+begin
+  FRestoreFilter.Checked := PrgSetup.RestoreFilter;
+  S := PrgSetup.DefaultTreeFilter;
+  while Length(S) < 8 do S := S + '1';
+  FDefaultGroups.Items.Clear;
+  for i := 1 to 8 do
+  begin
+    FDefaultGroups.Items.Add(TreeGroupNames[i]);
+    FDefaultGroups.Checked[FDefaultGroups.Items.Count - 1] := S[i] <> '0';
+  end;
+  FUserGroupsMemo.Text := DecodeMultiline(PrgSetup.UserGroups);
+end;
+
+procedure TTreePage.SaveSettings;
+var
+  S: string;
+  i: Integer;
+begin
+  PrgSetup.RestoreFilter := FRestoreFilter.Checked;
+  S := '';
+  for i := 0 to FDefaultGroups.Items.Count - 1 do
+    if FDefaultGroups.Checked[i] then
+      S := S + '1'
+    else
+      S := S + '0';
+  if Length(PrgSetup.DefaultTreeFilter) > 8 then
+    S := S + Copy(PrgSetup.DefaultTreeFilter, 9, MaxInt);
+  PrgSetup.DefaultTreeFilter := S;
+  PrgSetup.UserGroups := EncodeMultiline(FUserGroupsMemo.Text);
+end;
+
+procedure TTreePage.RestoreDefaults;
+var
+  i: Integer;
+begin
+  FRestoreFilter.Checked := True;
+  for i := 0 to FDefaultGroups.Items.Count - 1 do
+    FDefaultGroups.Checked[i] := True;
+  FUserGroupsMemo.Lines.Clear;
 end;
 
 { TViewerPage }

@@ -195,7 +195,7 @@ type
     procedure FillTree;
     procedure RefreshList;
     function SelectedProfile: TGameProfile;
-    function TreeFilterGenre: string;
+{ TreeFilterGenre uklonjen (B3): filter se racuna iz root/sub teksta }
     procedure SetStatus(const S: string);
     function FindProjectRoot: string;
     procedure LoadInitialProfiles;
@@ -1135,62 +1135,184 @@ begin
   end;
 end;
 
+function ProfileFieldValue(P: TGameProfile; const AKey: string): string; forward;
+
 procedure TMainForm.FillTree;
 var
-  Genres: TStringList;
+  SelRoot, SelSub, Filter, Rest, One: string;
   i, J: Integer;
-  Rest: string;
-  Node, GenreNode: TTreeNode;
+  N, RootNode, Child: TTreeNode;
   P: TGameProfile;
-begin
-  TreeView.Items.Clear;
-  TreeView.Items.Add(nil, 'All games');
-  TreeView.Items.Add(nil, 'Favorites');
-  Node := TreeView.Items.Add(nil, 'Genres');
-  Genres := TStringList.Create;
-  try
-    Genres.Sorted := True;
-    Genres.Duplicates := dupIgnore;
-    for i := 0 to FProfiles.Count - 1 do
-    begin
-      P := TGameProfile(FProfiles[i]);
-      // originalni profili: vise zanrova odvojeno sa ';' (npr. Action;Adventure)
-      Rest := P.Genre;
-      while Rest <> '' do
+  Lines, Seen: TStringList;
+
+  procedure AddFieldRoot(const ARootCaption, AKey: string);
+  var
+    Vals: TStringList;
+    K, M: Integer;
+    PP: TGameProfile;
+    R, Token: string;
+  begin
+    Vals := TStringList.Create;
+    try
+      Vals.Sorted := True;
+      Vals.Duplicates := dupIgnore;
+      for K := 0 to FProfiles.Count - 1 do
       begin
-        J := Pos(';', Rest);
-        if J = 0 then
+        PP := TGameProfile(FProfiles[K]);
+        // originalni profili: vise vrijednosti odvojeno sa ';' (npr. Action;Adventure)
+        R := ProfileFieldValue(PP, AKey);
+        while R <> '' do
         begin
-          if Trim(Rest) <> '' then Genres.Add(Trim(Rest));
-          Rest := '';
-        end
-        else
-        begin
-          if Trim(Copy(Rest, 1, J - 1)) <> '' then Genres.Add(Trim(Copy(Rest, 1, J - 1)));
-          Rest := Copy(Rest, J + 1, MaxInt);
+          M := Pos(';', R);
+          if M = 0 then
+          begin
+            Token := Trim(R);
+            R := '';
+          end
+          else
+          begin
+            Token := Trim(Copy(R, 1, M - 1));
+            R := Copy(R, M + 1, MaxInt);
+          end;
+          if Token <> '' then Vals.Add(Token);
         end;
       end;
+      if Vals.Count > 0 then
+      begin
+        RootNode := TreeView.Items.Add(nil, ARootCaption);
+        for K := 0 to Vals.Count - 1 do
+          TreeView.Items.AddChild(RootNode, Vals[K]);
+      end;
+    finally
+      Vals.Free;
     end;
-    for i := 0 to Genres.Count - 1 do
+  end;
+
+begin
+  SelRoot := '';
+  SelSub := '';
+  if TreeView.Selected <> nil then
+  begin
+    if TreeView.Selected.Level = 1 then
     begin
-      GenreNode := TreeView.Items.AddChild(Node, Genres[i]);
-      GenreNode.Data := Pointer(PtrInt(i));
+      SelRoot := TreeView.Selected.Parent.Text;
+      SelSub := TreeView.Selected.Text;
+    end
+    else
+      SelRoot := TreeView.Selected.Text;
+  end;
+  if PrgSetup <> nil then
+    Filter := PrgSetup.DefaultTreeFilter
+  else
+    Filter := '';
+  while Length(Filter) < 8 do Filter := Filter + '1';
+
+  TreeView.Items.BeginUpdate;
+  try
+    TreeView.Items.Clear;
+    TreeView.Items.Add(nil, 'All games');
+    TreeView.Items.Add(nil, 'Favorites');
+    { DefaultTreeFilter bitovi (oracle GameDBTools InitTreeViewForGamesList):
+      1 Genre, 2 Developer, 3 Publisher, 4 Year, 5 Language, 6 License,
+      7 Emulation type, 8 Recently played (kod nas bez polja - preskace se) }
+    if Filter[1] <> '0' then AddFieldRoot('Genres', 'Genre');
+    if Filter[2] <> '0' then AddFieldRoot('Developers', 'Developer');
+    if Filter[3] <> '0' then AddFieldRoot('Publishers', 'Publisher');
+    if Filter[4] <> '0' then AddFieldRoot('Years', 'Year');
+    if Filter[5] <> '0' then AddFieldRoot('Languages', 'Language');
+    if Filter[6] <> '0' then AddFieldRoot('Licenses', 'License');
+    if Filter[7] <> '0' then
+    begin
+      RootNode := TreeView.Items.Add(nil, 'Emulation type');
+      TreeView.Items.AddChild(RootNode, 'DOSBox');
+      TreeView.Items.AddChild(RootNode, 'ScummVM');
+      TreeView.Items.AddChild(RootNode, 'Windows');
+    end;
+    { User groups: svaka linija je ime [ExtraInfo] polja profila;
+      djeca su razlicite vrijednosti tog polja (oracle GetKeyValueList) }
+    if PrgSetup <> nil then
+    begin
+      Lines := TStringList.Create;
+      Seen := TStringList.Create;
+      try
+        Lines.Text := DecodeMultiline(PrgSetup.UserGroups);
+        for i := 0 to Lines.Count - 1 do
+        begin
+          Rest := Trim(Lines[i]);
+          if (Rest <> '') and (Seen.IndexOf(Rest) < 0) then
+          begin
+            Seen.Add(Rest);
+            AddFieldRoot(Rest, Rest);
+          end;
+        end;
+      finally
+        Lines.Free;
+        Seen.Free;
+      end;
     end;
   finally
-    Genres.Free;
+    TreeView.Items.EndUpdate;
   end;
-  TreeView.Items[0].Selected := True;
+
+  if (SelRoot = '') and (PrgSetup <> nil) and PrgSetup.RestoreFilter then
+  begin
+    SelRoot := PrgSetup.FilterMain;
+    SelSub := PrgSetup.FilterSub;
+  end;
+  N := nil;
+  if SelRoot <> '' then
+    for i := 0 to TreeView.Items.Count - 1 do
+    begin
+      if not SameText(TreeView.Items[i].Text, SelRoot) then Continue;
+      N := TreeView.Items[i];
+      if SelSub <> '' then
+      begin
+        Child := N.GetFirstChild;
+        while Child <> nil do
+        begin
+          if SameText(Child.Text, SelSub) then
+          begin
+            N := Child;
+            Break;
+          end;
+          Child := Child.GetNextSibling;
+        end;
+      end;
+      Break;
+    end;
+  if N = nil then N := TreeView.Items[0];
+  TreeView.Selected := N;
   TreeView.FullExpand;
 end;
 
-function ProfileHasGenre(P: TGameProfile; const Token: string): Boolean;
+{ Vrijednost [ExtraInfo] polja profila po imenu (za tree filtere i
+  user grupe); nepoznata imena idu passthrough citanjem iz .prof }
+function ProfileFieldValue(P: TGameProfile; const AKey: string): string;
+begin
+  Result := '';
+  if P = nil then Exit;
+  if SameText(AKey, 'Name') then Result := P.Name
+  else if SameText(AKey, 'Genre') then Result := P.Genre
+  else if SameText(AKey, 'Developer') then Result := P.Developer
+  else if SameText(AKey, 'Publisher') then Result := P.Publisher
+  else if SameText(AKey, 'Year') then
+  begin
+    if P.Year > 0 then Result := IntToStr(P.Year);
+  end
+  else if SameText(AKey, 'Language') then Result := P.Language
+  else Result := P.IniReadString('ExtraInfo', AKey, '');
+end;
+
+{ Vrijednosti polja mogu biti vise clanova odvojenih sa ';' }
+function ProfileHasValueToken(P: TGameProfile; const AKey,
+  AToken: string): Boolean;
 var
   Rest: string;
   J: Integer;
   One: string;
 begin
   Result := False;
-  Rest := P.Genre;
+  Rest := ProfileFieldValue(P, AKey);
   while Rest <> '' do
   begin
     J := Pos(';', Rest);
@@ -1204,7 +1326,7 @@ begin
       One := Trim(Copy(Rest, 1, J - 1));
       Rest := Copy(Rest, J + 1, MaxInt);
     end;
-    if CompareText(One, Token) = 0 then
+    if CompareText(One, AToken) = 0 then
     begin
       Result := True;
       Exit;
@@ -1212,39 +1334,70 @@ begin
   end;
 end;
 
-function TMainForm.TreeFilterGenre: string;
-var
-  N: TTreeNode;
+function ProfileEmulationType(P: TGameProfile): string;
 begin
-  Result := '';
-  N := TreeView.Selected;
-  if N = nil then Exit;
-  if N.Level = 1 then Result := N.Text
-  else if N.Text = 'Favorites' then Result := '__FAVORITES__';
+  if ProfileIsScummVM(P) then
+    Result := 'ScummVM'
+  else if SameText(Trim(P.IniReadString('Extra', 'ProfileMode', '')), 'Windows') then
+    Result := 'Windows'
+  else
+    Result := 'DOSBox';
 end;
+
+{ (TreeFilterGenre zamijenjen Root/Sub logikom u RefreshList, B3) }
 
 procedure TMainForm.RefreshList;
 var
   i, ImgIdx: Integer;
   P: TGameProfile;
   Item: TListItem;
-  FilterGenre, Search: string;
+  RootText, SubText, Search: string;
+  FiltOK: Boolean;
 begin
   GamesListView.Items.BeginUpdate;
   try
     GamesListView.Items.Clear;
-    FilterGenre := TreeFilterGenre;
+    RootText := '';
+    SubText := '';
+    if TreeView.Selected <> nil then
+    begin
+      if TreeView.Selected.Level = 1 then
+      begin
+        RootText := TreeView.Selected.Parent.Text;
+        SubText := TreeView.Selected.Text;
+      end
+      else
+        RootText := TreeView.Selected.Text;
+    end;
     Search := Trim(LowerCase(SearchEdit.Text));
     for i := 0 to FProfiles.Count - 1 do
     begin
       P := TGameProfile(FProfiles[i]);
-      if FilterGenre = '__FAVORITES__' then
+      if SameText(RootText, 'Favorites') then
       begin
         if not P.Favorite then Continue;
       end
-      else if FilterGenre <> '' then
+      else if SubText <> '' then
       begin
-        if not ProfileHasGenre(P, FilterGenre) then Continue;
+        FiltOK := False;
+        if SameText(RootText, 'Genres') then
+          FiltOK := ProfileHasValueToken(P, 'Genre', SubText)
+        else if SameText(RootText, 'Developers') then
+          FiltOK := ProfileHasValueToken(P, 'Developer', SubText)
+        else if SameText(RootText, 'Publishers') then
+          FiltOK := ProfileHasValueToken(P, 'Publisher', SubText)
+        else if SameText(RootText, 'Years') then
+          FiltOK := ProfileHasValueToken(P, 'Year', SubText)
+        else if SameText(RootText, 'Languages') then
+          FiltOK := ProfileHasValueToken(P, 'Language', SubText)
+        else if SameText(RootText, 'Licenses') then
+          FiltOK := ProfileHasValueToken(P, 'License', SubText)
+        else if SameText(RootText, 'Emulation type') then
+          FiltOK := SameText(ProfileEmulationType(P), SubText)
+        else
+          { user grupa: root caption je ime [ExtraInfo] polja }
+          FiltOK := ProfileHasValueToken(P, RootText, SubText);
+        if not FiltOK then Continue;
       end;
       if Search <> '' then
       begin
@@ -1308,6 +1461,8 @@ begin
       // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
       ApplySettingsVisibility;
       ApplyToolbarIcons;
+      FillTree;
+      RefreshList;
       SetStatus('Settings saved: ' + PrgSetup.FileName);
     end;
   finally
@@ -2026,6 +2181,19 @@ end;
 
 procedure TMainForm.TreeChange(Sender: TObject; Node: TTreeNode);
 begin
+  if (PrgSetup <> nil) and (Node <> nil) then
+  begin
+    if Node.Level = 1 then
+    begin
+      PrgSetup.FilterMain := Node.Parent.Text;
+      PrgSetup.FilterSub := Node.Text;
+    end
+    else
+    begin
+      PrgSetup.FilterMain := Node.Text;
+      PrgSetup.FilterSub := '';
+    end;
+  end;
   RefreshList;
 end;
 

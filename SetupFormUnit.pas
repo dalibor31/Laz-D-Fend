@@ -206,8 +206,7 @@ begin
     'Appearance of the games list in screenshot mode.'));
   AddPage(N, TPlaceholderPage.Create(Self, 'Icon mode',
     'Appearance of the games list in icon mode.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Games list tree',
-    'Appearance of the groups tree.'));
+  AddPage(Root, TTreePage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Screenshots',
     'Screenshot preview size and appearance.'));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Image scaling',

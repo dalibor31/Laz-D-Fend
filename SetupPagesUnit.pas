@@ -224,6 +224,47 @@ type
     procedure BuildPage; override;
   end;
 
+  TScreenshotsPage = class(TSetupPage)
+  private
+    FPreviewHeight: TSpinEdit;
+    FRestoreCategory: TCheckBox;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TScreenshotModePage = class(TSetupPage)
+  private
+    FWidthEdit: TSpinEdit;
+    FHeightEdit: TSpinEdit;
+    FUseFirst: TCheckBox;
+    FUseNrEdit: TSpinEdit;
+    procedure UseFirstClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TImageScalingPage = class(TSetupPage)
+  private
+    FScalerCombo: TComboBox;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -1606,6 +1647,177 @@ begin
   for i := 0 to FDefaultGroups.Items.Count - 1 do
     FDefaultGroups.Checked[i] := True;
   FUserGroupsMemo.Lines.Clear;
+end;
+
+{ TScreenshotsPage }
+
+constructor TScreenshotsPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Screenshots';
+  FDescription := 'Preview size and appearance of screenshots.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TScreenshotsPage.BuildPage;
+begin
+  AddLabel('Screenshot preview height:', 16, 82, 200);
+  FPreviewHeight := TSpinEdit.Create(Self);
+  FPreviewHeight.Parent := Self;
+  FPreviewHeight.Left := 220;
+  FPreviewHeight.Top := 78;
+  FPreviewHeight.Width := 80;
+  FPreviewHeight.Height := 24;
+  FPreviewHeight.MinValue := 0;
+  FPreviewHeight.MaxValue := 1000;
+  FRestoreCategory := AddCheckBox('Restore last category on start', 16, 116, 460);
+  AddLabel('Font and colors for the screenshots list are on the User interface page.',
+    16, 150, 470, True, 30);
+end;
+
+procedure TScreenshotsPage.LoadSettings;
+begin
+  FPreviewHeight.Value := PrgSetup.ScreenshotPreviewHeight;
+  FRestoreCategory.Checked := PrgSetup.RestorePreviewerCategory;
+end;
+
+procedure TScreenshotsPage.SaveSettings;
+begin
+  PrgSetup.ScreenshotPreviewHeight := FPreviewHeight.Value;
+  PrgSetup.RestorePreviewerCategory := FRestoreCategory.Checked;
+end;
+
+procedure TScreenshotsPage.RestoreDefaults;
+begin
+  FPreviewHeight.Value := 100;
+  FRestoreCategory.Checked := True;
+end;
+
+{ TScreenshotModePage }
+
+constructor TScreenshotModePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Screenshot mode';
+  FDescription := 'Appearance of the games list in screenshot mode.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TScreenshotModePage.BuildPage;
+begin
+  AddLabel('Screenshot width:', 16, 82, 200);
+  FWidthEdit := TSpinEdit.Create(Self);
+  FWidthEdit.Parent := Self;
+  FWidthEdit.Left := 220;
+  FWidthEdit.Top := 78;
+  FWidthEdit.Width := 80;
+  FWidthEdit.Height := 24;
+  FWidthEdit.MinValue := 0;
+  FWidthEdit.MaxValue := 2000;
+  AddLabel('Screenshot height:', 16, 118, 200);
+  FHeightEdit := TSpinEdit.Create(Self);
+  FHeightEdit.Parent := Self;
+  FHeightEdit.Left := 220;
+  FHeightEdit.Top := 114;
+  FHeightEdit.Width := 80;
+  FHeightEdit.Height := 24;
+  FHeightEdit.MinValue := 0;
+  FHeightEdit.MaxValue := 2000;
+  FUseFirst := AddCheckBox('Use first screenshot', 16, 154, 460);
+  FUseFirst.OnClick := @UseFirstClick;
+  AddLabel('Screenshot number (if first is not used):', 16, 190, 300);
+  FUseNrEdit := TSpinEdit.Create(Self);
+  FUseNrEdit.Parent := Self;
+  FUseNrEdit.Left := 220;
+  FUseNrEdit.Top := 186;
+  FUseNrEdit.Width := 80;
+  FUseNrEdit.Height := 24;
+  FUseNrEdit.MinValue := 0;
+  FUseNrEdit.MaxValue := 1000;
+end;
+
+procedure TScreenshotModePage.UseFirstClick(Sender: TObject);
+begin
+  FUseNrEdit.Enabled := not FUseFirst.Checked;
+end;
+
+procedure TScreenshotModePage.LoadSettings;
+begin
+  FWidthEdit.Value := PrgSetup.ScreenshotsGamesListWidth;
+  FHeightEdit.Value := PrgSetup.ScreenshotsGamesListHeight;
+  FUseFirst.Checked := PrgSetup.ScreenshotsGamesListUseFirstScreenshot;
+  FUseNrEdit.Value := PrgSetup.ScreenshotsGamesListUseScreenshotNr;
+  FUseNrEdit.Enabled := not FUseFirst.Checked;
+end;
+
+procedure TScreenshotModePage.SaveSettings;
+begin
+  PrgSetup.ScreenshotsGamesListWidth := FWidthEdit.Value;
+  PrgSetup.ScreenshotsGamesListHeight := FHeightEdit.Value;
+  PrgSetup.ScreenshotsGamesListUseFirstScreenshot := FUseFirst.Checked;
+  PrgSetup.ScreenshotsGamesListUseScreenshotNr := FUseNrEdit.Value;
+end;
+
+procedure TScreenshotModePage.RestoreDefaults;
+begin
+  FWidthEdit.Value := 150;
+  FHeightEdit.Value := 100;
+  FUseFirst.Checked := True;
+  FUseNrEdit.Value := 1;
+  FUseNrEdit.Enabled := False;
+end;
+
+{ TImageScalingPage }
+
+constructor TImageScalingPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Image scaling';
+  FDescription := 'Image scaling filter for screenshots and previews.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TImageScalingPage.BuildPage;
+var
+  i: Integer;
+  Names: array[0..7] of string =
+    ('Off', 'Box', 'Triangle', 'Hermite', 'Bell', 'B-spline', 'Lanczos3', 'Mitchell');
+begin
+  AddLabel('Algorithm used for scaling images:', 16, 78, 470);
+  FScalerCombo := TComboBox.Create(Self);
+  FScalerCombo.Parent := Self;
+  FScalerCombo.Left := 16;
+  FScalerCombo.Top := 96;
+  FScalerCombo.Width := 240;
+  FScalerCombo.Height := 26;
+  FScalerCombo.Style := csDropDownList;
+  for i := 0 to 7 do
+    FScalerCombo.Items.Add(Names[i]);
+end;
+
+procedure TImageScalingPage.LoadSettings;
+begin
+  case PrgSetup.ImageFilter of
+    0..1: FScalerCombo.ItemIndex := PrgSetup.ImageFilter;
+    2..8: FScalerCombo.ItemIndex := PrgSetup.ImageFilter - 1;
+  else
+    FScalerCombo.ItemIndex := 1;
+  end;
+end;
+
+procedure TImageScalingPage.SaveSettings;
+begin
+  case FScalerCombo.ItemIndex of
+    0: PrgSetup.ImageFilter := 0;
+    1..7: PrgSetup.ImageFilter := FScalerCombo.ItemIndex + 1;
+  else
+    PrgSetup.ImageFilter := 0;
+  end;
+end;
+
+procedure TImageScalingPage.RestoreDefaults;
+begin
+  FScalerCombo.ItemIndex := 5; // B-spline (oracle default filter 6)
 end;
 
 { TViewerPage }

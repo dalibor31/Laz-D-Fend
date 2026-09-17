@@ -202,15 +202,12 @@ begin
   AddPage(Root, TSetupToolbarPage.Create(Self));
   N := AddPage(Root, TSetupGamesListPage.Create(Self));
   AddPage(N, TColumnsPage.Create(Self));
-  AddPage(N, TPlaceholderPage.Create(Self, 'Screenshot mode',
-    'Appearance of the games list in screenshot mode.'));
+  AddPage(N, TScreenshotModePage.Create(Self));
   AddPage(N, TPlaceholderPage.Create(Self, 'Icon mode',
     'Appearance of the games list in icon mode.'));
   AddPage(Root, TTreePage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Screenshots',
-    'Screenshot preview size and appearance.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Image scaling',
-    'Image scaling filter for screenshots and previews.'));
+  AddPage(Root, TScreenshotsPage.Create(Self));
+  AddPage(Root, TImageScalingPage.Create(Self));
   Root.Expanded := True;
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Profile editor',

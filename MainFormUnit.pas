@@ -135,6 +135,7 @@ type
     procedure CloseButtonClick(Sender: TObject);
     procedure SearchChange(Sender: TObject);
     procedure TreeChange(Sender: TObject; Node: TTreeNode);
+    procedure CapturePageChange(Sender: TObject);
     procedure GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure GamesDblClick(Sender: TObject);
     procedure ScreenshotDblClick(Sender: TObject);
@@ -491,6 +492,11 @@ begin
   SetBtnGlyph(FBtnClose, 'door_in.gif');
 
   ApplyMainGeometry;
+  CapturePageControl.OnChange := @CapturePageChange;
+  if (PrgSetup <> nil) and PrgSetup.RestorePreviewerCategory and
+     (PrgSetup.PreviewerCategory >= 0) and
+     (PrgSetup.PreviewerCategory < CapturePageControl.PageCount) then
+    CapturePageControl.ActivePageIndex := PrgSetup.PreviewerCategory;
 
   FillTree;
   RefreshList;
@@ -2177,6 +2183,12 @@ end;
 procedure TMainForm.SearchChange(Sender: TObject);
 begin
   RefreshList;
+end;
+
+procedure TMainForm.CapturePageChange(Sender: TObject);
+begin
+  if PrgSetup <> nil then
+    PrgSetup.PreviewerCategory := CapturePageControl.ActivePageIndex;
 end;
 
 procedure TMainForm.TreeChange(Sender: TObject; Node: TTreeNode);

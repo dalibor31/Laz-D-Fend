@@ -836,7 +836,7 @@ begin
 
     NewSize := PrgSetup.IconSize;
     if NewSize < 16 then NewSize := 16;
-    if NewSize > 64 then NewSize := 64;
+    if NewSize > 256 then NewSize := 256;
     if NewSize <> FAppliedIconSize then
     begin
       GameIconImageList.Width := NewSize;

@@ -265,6 +265,18 @@ type
     procedure BuildPage; override;
   end;
 
+  TIconModePage = class(TSetupPage)
+  private
+    FIconSizeGroup: TRadioGroup;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -1818,6 +1830,64 @@ end;
 procedure TImageScalingPage.RestoreDefaults;
 begin
   FScalerCombo.ItemIndex := 5; // B-spline (oracle default filter 6)
+end;
+
+{ TIconModePage }
+
+constructor TIconModePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Icon mode';
+  FDescription := 'Appearance of the games list in icon mode.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TIconModePage.BuildPage;
+begin
+  FIconSizeGroup := TRadioGroup.Create(Self);
+  FIconSizeGroup.Parent := Self;
+  FIconSizeGroup.Left := 16;
+  FIconSizeGroup.Top := 78;
+  FIconSizeGroup.Width := 185;
+  FIconSizeGroup.Height := 105;
+  FIconSizeGroup.Caption := 'Icon size:';
+  FIconSizeGroup.Items.Add('32');
+  FIconSizeGroup.Items.Add('64');
+  FIconSizeGroup.Items.Add('128');
+  FIconSizeGroup.Items.Add('256');
+end;
+
+procedure TIconModePage.LoadSettings;
+var
+  Sz: Integer;
+begin
+  Sz := PrgSetup.IconSize;
+  if Sz < 0 then Sz := 0;
+  if Sz > 256 then Sz := 256;
+  case Sz of
+    0..47: FIconSizeGroup.ItemIndex := 0;
+    48..95: FIconSizeGroup.ItemIndex := 1;
+    96..191: FIconSizeGroup.ItemIndex := 2;
+  else
+    FIconSizeGroup.ItemIndex := 3;
+  end;
+end;
+
+procedure TIconModePage.SaveSettings;
+begin
+  case FIconSizeGroup.ItemIndex of
+    0: PrgSetup.IconSize := 32;
+    1: PrgSetup.IconSize := 64;
+    2: PrgSetup.IconSize := 128;
+    3: PrgSetup.IconSize := 256;
+  else
+    PrgSetup.IconSize := 32;
+  end;
+end;
+
+procedure TIconModePage.RestoreDefaults;
+begin
+  FIconSizeGroup.ItemIndex := 1;
 end;
 
 { TViewerPage }

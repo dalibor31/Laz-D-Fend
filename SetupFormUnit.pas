@@ -203,8 +203,7 @@ begin
   N := AddPage(Root, TSetupGamesListPage.Create(Self));
   AddPage(N, TColumnsPage.Create(Self));
   AddPage(N, TScreenshotModePage.Create(Self));
-  AddPage(N, TPlaceholderPage.Create(Self, 'Icon mode',
-    'Appearance of the games list in icon mode.'));
+  AddPage(N, TIconModePage.Create(Self));
   AddPage(Root, TTreePage.Create(Self));
   AddPage(Root, TScreenshotsPage.Create(Self));
   AddPage(Root, TImageScalingPage.Create(Self));

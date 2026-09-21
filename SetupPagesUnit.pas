@@ -137,7 +137,14 @@ type
   TSetupToolbarPage = class(TSetupPage)
   private
     FShowToolbar: TCheckBox;
+    FShowCaptions: TCheckBox;
+    FFontSize: TSpinEdit;
+    FAddFuncCombo: TComboBox;
+    FToolbarImageChk: TCheckBox;
+    FToolbarImageEdit: TEdit;
     FButtons: TCheckListBox;
+    procedure ToolbarImageBrowseClick(Sender: TObject);
+    procedure ToolbarImageChkClick(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
     procedure LoadSettings; override;
@@ -1004,6 +1011,8 @@ begin
 end;
 
 procedure TSetupToolbarPage.BuildPage;
+var
+  B: TBitBtn;
 begin
   FShowToolbar := AddCheckBox('Show toolbar', 16, 78, 460);
   AddLabel('Visible buttons:', 16, 108, 470);
@@ -1012,54 +1021,131 @@ begin
   FButtons.Left := 32;
   FButtons.Top := 126;
   FButtons.Width := 440;
-  FButtons.Height := 176;
+  FButtons.Height := 150;
+  { redoslijed kao oracle ButtonsListBox (SetupFrameToolbarUnit) }
+  FButtons.Items.Add('Close');
   FButtons.Items.Add('Run');
   FButtons.Items.Add('Run setup');
   FButtons.Items.Add('Add');
   FButtons.Items.Add('Edit');
   FButtons.Items.Add('Delete');
-  FButtons.Items.Add('Setup');
-  FButtons.Items.Add('Help');
   FButtons.Items.Add('Search box');
+  FButtons.Items.Add('Help');
+  FShowCaptions := AddCheckBox('Show captions', 16, 288, 460);
+  AddLabel('Font size:', 16, 318, 120);
+  FFontSize := TSpinEdit.Create(Self);
+  FFontSize.Parent := Self;
+  FFontSize.Left := 100;
+  FFontSize.Top := 314;
+  FFontSize.Width := 70;
+  FFontSize.Height := 24;
+  FFontSize.MinValue := 0;
+  FFontSize.MaxValue := 72;
+  AddLabel('Add button function:', 16, 350, 180);
+  FAddFuncCombo := TComboBox.Create(Self);
+  FAddFuncCombo.Parent := Self;
+  FAddFuncCombo.Left := 200;
+  FAddFuncCombo.Top := 346;
+  FAddFuncCombo.Width := 240;
+  FAddFuncCombo.Height := 26;
+  FAddFuncCombo.Style := csDropDownList;
+  FAddFuncCombo.Items.Add('Add dialog');
+  FAddFuncCombo.Items.Add('Wizard');
+  FAddFuncCombo.Items.Add('Selection menu');
+  FToolbarImageChk := AddCheckBox('Background image file:', 16, 386, 460);
+  FToolbarImageChk.OnClick := @ToolbarImageChkClick;
+  FToolbarImageEdit := AddEdit(16, 410, 360);
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 384;
+  B.Top := 409;
+  B.Width := 80;
+  B.Height := 26;
+  B.Caption := 'Browse...';
+  SetBtnGlyph(B, 'folder_page.gif');
+  B.OnClick := @ToolbarImageBrowseClick;
+end;
+
+procedure TSetupToolbarPage.ToolbarImageChkClick(Sender: TObject);
+begin
+  FToolbarImageEdit.Enabled := FToolbarImageChk.Checked;
+end;
+
+procedure TSetupToolbarPage.ToolbarImageBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose toolbar background image';
+    Dlg.Filter := 'Image files (*.gif;*.jpg;*.png;*.bmp)|*.gif;*.jpg;*.png;*.bmp|All files (*.*)|*.*';
+    Dlg.FileName := FToolbarImageEdit.Text;
+    if Dlg.Execute then
+      FToolbarImageEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
 end;
 
 procedure TSetupToolbarPage.LoadSettings;
 begin
   FShowToolbar.Checked := PrgSetup.ShowToolbar;
-  FButtons.Checked[0] := PrgSetup.ShowToolbarButtonRun;
-  FButtons.Checked[1] := PrgSetup.ShowToolbarButtonRunSetup;
-  FButtons.Checked[2] := PrgSetup.ShowToolbarButtonAdd;
-  FButtons.Checked[3] := PrgSetup.ShowToolbarButtonEdit;
-  FButtons.Checked[4] := PrgSetup.ShowToolbarButtonDelete;
-  FButtons.Checked[5] := PrgSetup.ShowToolbarButtonSetup;
-  FButtons.Checked[6] := PrgSetup.ShowToolbarButtonHelp;
-  FButtons.Checked[7] := PrgSetup.ShowSearchBox;
+  FButtons.Checked[0] := PrgSetup.ShowToolbarButtonClose;
+  FButtons.Checked[1] := PrgSetup.ShowToolbarButtonRun;
+  FButtons.Checked[2] := PrgSetup.ShowToolbarButtonRunSetup;
+  FButtons.Checked[3] := PrgSetup.ShowToolbarButtonAdd;
+  FButtons.Checked[4] := PrgSetup.ShowToolbarButtonEdit;
+  FButtons.Checked[5] := PrgSetup.ShowToolbarButtonDelete;
+  FButtons.Checked[6] := PrgSetup.ShowSearchBox;
+  FButtons.Checked[7] := PrgSetup.ShowToolbarButtonHelp;
+  FShowCaptions.Checked := PrgSetup.ShowToolbarCaptions;
+  FFontSize.Value := PrgSetup.ToolbarFontSize;
+  FAddFuncCombo.ItemIndex := PrgSetup.AddButtonFunction;
+  if (FAddFuncCombo.ItemIndex < 0) or (FAddFuncCombo.ItemIndex > 2) then
+    FAddFuncCombo.ItemIndex := 2;
+  FToolbarImageChk.Checked := Trim(PrgSetup.ToolbarBackground) <> '';
+  FToolbarImageEdit.Text := PrgSetup.ToolbarBackground;
+  FToolbarImageEdit.Enabled := FToolbarImageChk.Checked;
 end;
 
 procedure TSetupToolbarPage.SaveSettings;
 begin
   PrgSetup.ShowToolbar := FShowToolbar.Checked;
-  PrgSetup.ShowToolbarButtonRun := FButtons.Checked[0];
-  PrgSetup.ShowToolbarButtonRunSetup := FButtons.Checked[1];
-  PrgSetup.ShowToolbarButtonAdd := FButtons.Checked[2];
-  PrgSetup.ShowToolbarButtonEdit := FButtons.Checked[3];
-  PrgSetup.ShowToolbarButtonDelete := FButtons.Checked[4];
-  PrgSetup.ShowToolbarButtonSetup := FButtons.Checked[5];
-  PrgSetup.ShowToolbarButtonHelp := FButtons.Checked[6];
-  PrgSetup.ShowSearchBox := FButtons.Checked[7];
+  PrgSetup.ShowToolbarButtonClose := FButtons.Checked[0];
+  PrgSetup.ShowToolbarButtonRun := FButtons.Checked[1];
+  PrgSetup.ShowToolbarButtonRunSetup := FButtons.Checked[2];
+  PrgSetup.ShowToolbarButtonAdd := FButtons.Checked[3];
+  PrgSetup.ShowToolbarButtonEdit := FButtons.Checked[4];
+  PrgSetup.ShowToolbarButtonDelete := FButtons.Checked[5];
+  PrgSetup.ShowSearchBox := FButtons.Checked[6];
+  PrgSetup.ShowToolbarButtonHelp := FButtons.Checked[7];
+  PrgSetup.ShowToolbarCaptions := FShowCaptions.Checked;
+  PrgSetup.ToolbarFontSize := FFontSize.Value;
+  if FAddFuncCombo.ItemIndex >= 0 then
+    PrgSetup.AddButtonFunction := FAddFuncCombo.ItemIndex;
+  if FToolbarImageChk.Checked then
+    PrgSetup.ToolbarBackground := Trim(FToolbarImageEdit.Text)
+  else
+    PrgSetup.ToolbarBackground := '';
 end;
 
 procedure TSetupToolbarPage.RestoreDefaults;
 begin
   FShowToolbar.Checked := True;
-  FButtons.Checked[0] := True;
-  FButtons.Checked[1] := False;
-  FButtons.Checked[2] := True;
+  FButtons.Checked[0] := False;
+  FButtons.Checked[1] := True;
+  FButtons.Checked[2] := False;
   FButtons.Checked[3] := True;
   FButtons.Checked[4] := True;
   FButtons.Checked[5] := True;
   FButtons.Checked[6] := True;
   FButtons.Checked[7] := True;
+  FShowCaptions.Checked := True;
+  FFontSize.Value := 9;
+  FAddFuncCombo.ItemIndex := 2;
+  FToolbarImageChk.Checked := False;
+  FToolbarImageEdit.Text := '';
+  FToolbarImageEdit.Enabled := False;
 end;
 
 { TSetupGamesListPage }

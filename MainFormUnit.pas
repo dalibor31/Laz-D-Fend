@@ -175,6 +175,7 @@ type
     FProfilesDir: string;
     FScummProc: TProcess;
     FBtnClose: TBitBtn;
+    FToolbarBgPic: TPicture;
     FAppliedIconSize: Integer;
     FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
@@ -190,6 +191,8 @@ type
     function IconIndexForProfile(P: TGameProfile): Integer;
     procedure ApplySettingsVisibility;
     procedure ApplyToolbarIcons;
+    procedure ApplyToolbarBackground;
+    procedure PanelTopPaint(Sender: TObject);
     function IconSetFile(const AName: string): string;
     procedure RestoreLastSelected;
     procedure UpdateCaptureLists;
@@ -490,6 +493,7 @@ begin
   FBtnClose.Caption := 'Close';
   FBtnClose.OnClick := @CloseButtonClick;
   SetBtnGlyph(FBtnClose, 'door_in.gif');
+  PanelTop.OnPaint := @PanelTopPaint;
 
   ApplyMainGeometry;
   CapturePageControl.OnChange := @CapturePageChange;
@@ -931,6 +935,51 @@ begin
     PanelTop.Height := 38;
   ApplyToolbarCaptions;
   ApplyGamesListAppearance;
+  ApplyToolbarBackground;
+end;
+
+{ ToolbarBackground polje je kod oraclea ili boja ili fajl slike
+  (SetupFrameToolbar ToolbarImage); fajl ima prednost ako postoji }
+procedure TMainForm.ApplyToolbarBackground;
+var
+  S: string;
+  C: TColor;
+begin
+  if FToolbarBgPic = nil then
+    FToolbarBgPic := TPicture.Create;
+  FToolbarBgPic.Clear;
+  S := Trim(PrgSetup.ToolbarBackground);
+  if S <> '' then
+  begin
+    if FileExists(S) then
+    begin
+      try
+        FToolbarBgPic.LoadFromFile(S);
+      except
+        FToolbarBgPic.Clear;
+      end;
+    end;
+    if FToolbarBgPic.Graphic = nil then
+    begin
+      try
+        C := StringToColor(S);
+        PanelTop.Color := C;
+      except
+        PanelTop.Color := clBtnFace;
+      end;
+    end;
+  end
+  else
+    PanelTop.Color := clBtnFace;
+  PanelTop.Invalidate;
+end;
+
+procedure TMainForm.PanelTopPaint(Sender: TObject);
+begin
+  PanelTop.Canvas.Brush.Color := PanelTop.Color;
+  PanelTop.Canvas.FillRect(PanelTop.ClientRect);
+  if (FToolbarBgPic <> nil) and (FToolbarBgPic.Graphic <> nil) then
+    PanelTop.Canvas.StretchDraw(PanelTop.ClientRect, FToolbarBgPic.Graphic);
 end;
 
 procedure TMainForm.RestoreLastSelected;

@@ -176,6 +176,10 @@ type
     FScummProc: TProcess;
     FBtnClose: TBitBtn;
     FToolbarBgPic: TPicture;
+    FTrayIcon: TTrayIcon;
+    FTrayPopup: TPopupMenu;
+    FTrayRecentItem: TMenuItem;
+    FRecentGames: TStringList;
     FAppliedIconSize: Integer;
     FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
@@ -193,6 +197,13 @@ type
     procedure ApplyToolbarIcons;
     procedure ApplyToolbarBackground;
     procedure PanelTopPaint(Sender: TObject);
+    procedure AppMinimizeEvt(Sender: TObject);
+    procedure TrayDblClick(Sender: TObject);
+    procedure TrayPopupClick(Sender: TObject);
+    procedure TrayMenuPopup(Sender: TObject);
+    procedure RestoreFromTray;
+    procedure AddRecentGame(const AName: string);
+    function TrayAvailable: Boolean;
     function IconSetFile(const AName: string): string;
     procedure RestoreLastSelected;
     procedure UpdateCaptureLists;
@@ -457,6 +468,18 @@ end;
 procedure TMainForm.FormCreate(Sender: TObject);
 var
   Col: TListColumn;
+
+  procedure AddTrayItem(const ACaption: string; ATag: Integer);
+  var
+    MI: TMenuItem;
+  begin
+    MI := TMenuItem.Create(FTrayPopup);
+    MI.Caption := ACaption;
+    MI.Tag := ATag;
+    MI.OnClick := @TrayPopupClick;
+    FTrayPopup.Items.Add(MI);
+  end;
+
 begin
   FProfiles := TList.Create;
   FIconCache := TStringList.Create;
@@ -495,7 +518,37 @@ begin
   SetBtnGlyph(FBtnClose, 'door_in.gif');
   PanelTop.OnPaint := @PanelTopPaint;
 
+  { Tray ikona (C1): popup Restore / Recently started / Add / Close }
+  FTrayPopup := TPopupMenu.Create(Self);
+  FTrayPopup.OnPopup := @TrayMenuPopup;
+  AddTrayItem('Restore', 0);
+  AddTrayItem('-', 0);
+  FTrayRecentItem := TMenuItem.Create(FTrayPopup);
+  FTrayRecentItem.Caption := 'Recently started';
+  FTrayPopup.Items.Add(FTrayRecentItem);
+  AddTrayItem('-', 0);
+  AddTrayItem('Add...', 1);
+  AddTrayItem('Add with wizard...', 3);
+  AddTrayItem('-', 0);
+  AddTrayItem('Close', 4);
+  FTrayIcon := TTrayIcon.Create(Self);
+  FTrayIcon.Hint := 'D-Fend Reloaded';
+  FTrayIcon.PopupMenu := FTrayPopup;
+  FTrayIcon.OnDblClick := @TrayDblClick;
+  FTrayIcon.Visible := False;
+  if FileExists(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico') then
+    FTrayIcon.Icon.LoadFromFile(FindProgramDir + 'IconLibrary' +
+      PathDelim + 'dosbox.ico');
+  FRecentGames := TStringList.Create;
+  Application.AddOnMinimizeHandler(@AppMinimizeEvt);
+
   ApplyMainGeometry;
+  if (PrgSetup <> nil) and (PrgSetup.StartWindowSize = 2) and
+     PrgSetup.MinimizeToTray and TrayAvailable then
+  begin
+    FTrayIcon.Visible := True;
+    Visible := False;
+  end;
   CapturePageControl.OnChange := @CapturePageChange;
   if (PrgSetup <> nil) and PrgSetup.RestorePreviewerCategory and
      (PrgSetup.PreviewerCategory >= 0) and
@@ -796,6 +849,94 @@ begin
   end;
 end;
 
+{ Legacy system tray na GNOME-u ne postoji (ikona bi bila nevidljiva,
+  a prozor sakriven bez nacina da se vrati) - tu ne skrivamo u tray }
+function TMainForm.TrayAvailable: Boolean;
+var
+  Desk: string;
+begin
+  Desk := UpperCase(SysUtils.GetEnvironmentVariable('XDG_CURRENT_DESKTOP'));
+  Result := Pos('GNOME', Desk) = 0;
+end;
+
+procedure TMainForm.AppMinimizeEvt(Sender: TObject);
+begin
+  if (PrgSetup <> nil) and PrgSetup.MinimizeToTray and TrayAvailable then
+  begin
+    FTrayIcon.Visible := True;
+    Visible := False;
+  end;
+end;
+
+procedure TMainForm.RestoreFromTray;
+begin
+  if FTrayIcon <> nil then FTrayIcon.Visible := False;
+  Visible := True;
+  WindowState := wsNormal;
+  BringToFront;
+end;
+
+procedure TMainForm.TrayDblClick(Sender: TObject);
+begin
+  RestoreFromTray;
+end;
+
+procedure TMainForm.AddRecentGame(const AName: string);
+var
+  i: Integer;
+begin
+  if (FRecentGames = nil) or (Trim(AName) = '') then Exit;
+  i := FRecentGames.IndexOf(AName);
+  if i >= 0 then FRecentGames.Delete(i);
+  FRecentGames.Insert(0, AName);
+  while FRecentGames.Count > 10 do
+    FRecentGames.Delete(FRecentGames.Count - 1);
+end;
+
+procedure TMainForm.TrayMenuPopup(Sender: TObject);
+var
+  i: Integer;
+  M: TMenuItem;
+begin
+  if FTrayRecentItem = nil then Exit;
+  while FTrayRecentItem.Count > 0 do
+    FTrayRecentItem.Items[0].Free;
+  if FRecentGames <> nil then
+    for i := 0 to FRecentGames.Count - 1 do
+    begin
+      M := TMenuItem.Create(FTrayRecentItem);
+      M.Caption := FRecentGames[i];
+      M.Tag := 10 + i;
+      M.OnClick := @TrayPopupClick;
+      FTrayRecentItem.Add(M);
+    end;
+end;
+
+procedure TMainForm.TrayPopupClick(Sender: TObject);
+var
+  i: Integer;
+  Item: TListItem;
+begin
+  case TComponent(Sender).Tag of
+    0: RestoreFromTray;
+    1: begin RestoreFromTray; AddClick(Self); end;
+    3: begin RestoreFromTray; AddWizardClick(Self); end;
+    4: Close;
+    10..19:
+      begin
+        for i := 0 to GamesListView.Items.Count - 1 do
+          if SameText(GamesListView.Items[i].Caption,
+              TMenuItem(Sender).Caption) then
+          begin
+            Item := GamesListView.Items[i];
+            Item.Selected := True;
+            RunClick(Self);
+            Break;
+          end;
+      end;
+  end;
+end;
+
 procedure TMainForm.ApplyGamesListAppearance;
 
   procedure TrySetColor(AObj: TObject; const AColorName: string;
@@ -1030,6 +1171,7 @@ procedure TMainForm.FormClose(Sender: TObject; var CloseAction: TCloseAction);
 var
   P: TGameProfile;
 begin
+  FreeAndNil(FRecentGames);
   if PrgSetup = nil then Exit;
   P := SelectedProfile;
   if P <> nil then PrgSetup.LastSelectedProfile := P.ProfileFile;
@@ -2165,7 +2307,7 @@ begin
   end;
   if ProfileIsScummVM(P) then
   begin
-    LaunchSelectedScummVM(P);
+    if LaunchSelectedScummVM(P) then AddRecentGame(P.Name);
     Exit;
   end;
   if P.GameExe = '' then
@@ -2181,8 +2323,11 @@ begin
     Exit;
   end;
   if LaunchProfile(P, Err) then
+  begin
+    AddRecentGame(P.Name);
     SetStatus('Started with DOSBox Staging: ' + P.Name +
-      ' (if nothing appears, see DOSBox output / errorlevel)')
+      ' (if nothing appears, see DOSBox output / errorlevel)');
+  end
   else
   begin
     SetStatus(Err);

@@ -196,6 +196,7 @@ type
     procedure ApplySettingsVisibility;
     procedure ApplyToolbarIcons;
     procedure ApplyToolbarBackground;
+    procedure ApplyStartWithWindows;
     procedure PanelTopPaint(Sender: TObject);
     procedure AppMinimizeEvt(Sender: TObject);
     procedure TrayDblClick(Sender: TObject);
@@ -227,7 +228,7 @@ implementation
 
 uses
 {$IFDEF WINDOWS}
-  Windows, ShellAPI,
+  Windows, ShellAPI, Registry,
 {$ENDIF}
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit,
@@ -1081,6 +1082,59 @@ end;
 
 { ToolbarBackground polje je kod oraclea ili boja ili fajl slike
   (SetupFrameToolbar ToolbarImage); fajl ima prednost ako postoji }
+{ StartWithWindows: Linux .desktop autostart / Windows Run kljuc;
+  primjenjuje se pri cuvanju podešavanja (oracle paritet) }
+procedure TMainForm.ApplyStartWithWindows;
+var
+  Exe: string;
+{$IFNDEF WINDOWS}
+  AutoDir, AutoFile, ExecLine: string;
+  Lines: TStringList;
+{$ENDIF}
+begin
+  if PrgSetup = nil then Exit;
+  Exe := ExpandFileName(ParamStr(0));
+{$IFDEF WINDOWS}
+  with TRegistry.Create do
+  try
+    RootKey := HKEY_CURRENT_USER;
+    if OpenKey('\Software\Microsoft\Windows\CurrentVersion\Run', True) then
+    begin
+      if PrgSetup.StartWithWindows then
+        WriteString('LazDFend', '"' + Exe + '"')
+      else
+        DeleteValue('LazDFend');
+      CloseKey;
+    end;
+  finally
+    Free;
+  end;
+{$ELSE}
+  AutoDir := SysUtils.GetEnvironmentVariable('HOME') + PathDelim + '.config' +
+    PathDelim + 'autostart';
+  AutoFile := IncludeTrailingPathDelimiter(AutoDir) + 'lazdfend.desktop';
+  if PrgSetup.StartWithWindows then
+  begin
+    ForceDirectories(AutoDir);
+    ExecLine := Exe;
+    if Pos(' ', ExecLine) > 0 then ExecLine := '"' + ExecLine + '"';
+    Lines := TStringList.Create;
+    try
+      Lines.Add('[Desktop Entry]');
+      Lines.Add('Type=Application');
+      Lines.Add('Name=D-Fend Reloaded');
+      Lines.Add('Exec=' + ExecLine);
+      Lines.Add('X-GNOME-Autostart-enabled=true');
+      Lines.SaveToFile(AutoFile);
+    finally
+      Lines.Free;
+    end;
+  end
+  else if FileExists(AutoFile) then
+    SysUtils.DeleteFile(AutoFile);
+{$ENDIF}
+end;
+
 procedure TMainForm.ApplyToolbarBackground;
 var
   S: string;
@@ -1658,6 +1712,7 @@ begin
       // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
       ApplySettingsVisibility;
       ApplyToolbarIcons;
+      ApplyStartWithWindows;
       FillTree;
       RefreshList;
       SetStatus('Settings saved: ' + PrgSetup.FileName);

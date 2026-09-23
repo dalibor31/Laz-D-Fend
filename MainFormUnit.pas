@@ -311,7 +311,6 @@ function TMainForm.ResolveIconFile(P: TGameProfile): string;
 var
   LibDirs: TStringList;
   i: Integer;
-  Exe: string;
 begin
   Result := '';
   LibDirs := TStringList.Create;
@@ -336,20 +335,9 @@ begin
         end;
       end;
     end;
-    // podrazumijevana ikona (kao DOSBox.ico template u originalu)
-    for i := 0 to LibDirs.Count - 1 do
-    begin
-      Result := FindIconInLibrary(LibDirs[i], 'dosbox.ico', 2);
-      if Result <> '' then Exit;
-    end;
-    Exe := BundledDOSBoxPath;
-    if Exe <> '' then
-    begin
-      Result := ExtractFilePath(Exe) + 'icons' + PathDelim + 'hicolor' + PathDelim +
-        '32x32' + PathDelim + 'apps' + PathDelim + 'org.dosbox_staging.dosbox_staging.png';
-      if FileExists(Result) then Exit;
-    end;
-    Result := '';
+    // podrazumijevana ikona: oracle koristi ImageList index 0 =
+    // Icons.ini [Main] slot 1 (disk.gif, floppy)
+    Result := IconSetImageFile('disk.gif');
   finally
     LibDirs.Free;
   end;
@@ -980,7 +968,13 @@ begin
     TrySetColor(TreeView, PrgSetup.GamesTreeViewBackground, False);
     TrySetColor(TreeView, PrgSetup.GamesTreeViewFontColor, True);
 
-    NewSize := PrgSetup.IconSize;
+    { Oracle: report/list small ikonice su 16px (ListviewImageList);
+      IconSize (32/64/128/256) vazi samo za icon mod }
+    S := UpperCase(Trim(PrgSetup.ILVS));
+    if (S = 'ICONS') or (S = 'SMALLICONS') or (S = 'SCREENSHOTS') then
+      NewSize := PrgSetup.IconSize
+    else
+      NewSize := 16;
     if NewSize < 16 then NewSize := 16;
     if NewSize > 256 then NewSize := 256;
     if NewSize <> FAppliedIconSize then
@@ -993,7 +987,6 @@ begin
       RefreshList;
     end;
 
-    S := UpperCase(Trim(PrgSetup.ILVS));
     if (S = 'ICONS') or (S = 'SMALLICONS') or (S = 'SCREENSHOTS') then
       GamesListView.ViewStyle := vsIcon
     else if (S = 'LISTNOICONS') or (S = 'SIMPLELISTNOICONS') then
@@ -2997,12 +2990,14 @@ end;
 
 procedure TMainForm.ViewReportClick(Sender: TObject);
 begin
-  GamesListView.ViewStyle := vsReport;
+  PrgSetup.ILVS := 'List';
+  ApplyGamesListAppearance;
 end;
 
 procedure TMainForm.ViewIconsClick(Sender: TObject);
 begin
-  GamesListView.ViewStyle := vsIcon;
+  PrgSetup.ILVS := 'Icons';
+  ApplyGamesListAppearance;
 end;
 
 end.

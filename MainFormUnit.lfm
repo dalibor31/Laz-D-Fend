@@ -422,6 +422,15 @@ object MainForm: TMainForm
         Checked = True
         OnClick = ViewSearchClick
       end
+      object MenuViewExtraInfo: TMenuItem
+        Caption = 'Show infocolumns in games list'
+        OnClick = ViewExtraInfoClick
+      end
+      object MenuViewTooltips: TMenuItem
+        Caption = 'Show tooltips in games list'
+        Checked = True
+        OnClick = ViewTooltipsClick
+      end
       object MenuViewReport: TMenuItem
         Caption = 'Report (no icons)'
         OnClick = ViewReportClick

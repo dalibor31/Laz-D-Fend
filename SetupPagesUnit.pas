@@ -205,6 +205,8 @@ type
     FDownBtn: TBitBtn;
     FStoreWidths: TCheckBox;
     FGridLines: TCheckBox;
+    FTooltipsChk: TCheckBox;
+    FNoteLinesSpin: TSpinEdit;
     procedure UpClick(Sender: TObject);
     procedure DownClick(Sender: TObject);
     procedure MoveSelected(ADelta: Integer);
@@ -1520,12 +1522,14 @@ end;
 
 { TColumnsPage }
 
-{ Fiksne kolone nase liste po ColNrForCaption (MainFormUnit):
-  Nr 1..5 = Genre..Favorite; Name je uvijek kolona 0. User kolone
+{ Oracle numeracija kolona (GameDBTools): 1=Setup, 2=Genre,
+  3=Developer, 4=Publisher, 5=Year, 6=Language, 7=Notes,
+  8=Number of starts; Name je uvijek kolona 0. User kolone
   (oracle Add/Del u ovoj stranici) kod nas ne postoje. }
 const
-  ColumnNames: array[1..5] of string =
-    ('Genre', 'Developer', 'Publisher', 'Year', 'Favorite');
+  ColumnNames: array[1..8] of string =
+    ('Setup', 'Genre', 'Developer', 'Publisher', 'Year', 'Language',
+     'Notes', 'Number of starts');
 
 constructor TColumnsPage.Create(AOwner: TComponent);
 begin
@@ -1564,6 +1568,16 @@ begin
   FDownBtn.OnClick := @DownClick;
   FStoreWidths := AddCheckBox('Store column widths', 16, 290, 460);
   FGridLines := AddCheckBox('Grid lines in games list', 16, 314, 460);
+  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 342, 460);
+  AddLabel('Note lines in tooltip:', 16, 374, 180);
+  FNoteLinesSpin := TSpinEdit.Create(Self);
+  FNoteLinesSpin.Parent := Self;
+  FNoteLinesSpin.Left := 200;
+  FNoteLinesSpin.Top := 370;
+  FNoteLinesSpin.Width := 80;
+  FNoteLinesSpin.Height := 24;
+  FNoteLinesSpin.MinValue := 1;
+  FNoteLinesSpin.MaxValue := 100;
 end;
 
 procedure TColumnsPage.MoveSelected(ADelta: Integer);
@@ -1596,7 +1610,7 @@ procedure TColumnsPage.LoadSettings;
 var
   O, V: string;
   i, Nr: Integer;
-  Seen: array[1..5] of Boolean;
+  Seen: array[1..8] of Boolean;
 
   procedure AddCol(ANr: Integer);
   begin
@@ -1611,18 +1625,25 @@ var
 begin
   O := PrgSetup.ColOrder;
   V := PrgSetup.ColVisible;
-  for i := 1 to 5 do Seen[i] := False;
+  for i := 1 to 8 do Seen[i] := False;
   FList.Items.Clear;
   for i := 1 to Length(O) do
-    if O[i] in ['1'..'5'] then
-    begin
-      Nr := StrToInt(O[i]);
-      if not Seen[Nr] then AddCol(Nr);
-    end;
-  for i := 1 to 5 do
+  begin
+    Nr := -1;
+    if O[i] in ['1'..'9'] then
+      Nr := StrToInt(O[i])
+    else if O[i] in ['A'..'Z'] then
+      Nr := Ord(O[i]) - Ord('A') + 10
+    else if O[i] in ['a'..'z'] then
+      Nr := Ord(O[i]) - Ord('a') + 10;
+    if (Nr >= 1) and (Nr <= 8) and (not Seen[Nr]) then AddCol(Nr);
+  end;
+  for i := 1 to 8 do
     if not Seen[i] then AddCol(i);
   FStoreWidths.Checked := PrgSetup.StoreColWidths;
   FGridLines.Checked := PrgSetup.GridLinesInGamesList;
+  FTooltipsChk.Checked := PrgSetup.TooltipsInGamesList;
+  FNoteLinesSpin.Value := PrgSetup.NoteLinesInTooltips;
 end;
 
 procedure TColumnsPage.SaveSettings;
@@ -1631,13 +1652,11 @@ var
   NewVisible: string;
 begin
   PrgSetup.ColOrder := '';
-  NewVisible := '11111';
-  if Length(PrgSetup.ColVisible) > 5 then
-    NewVisible := NewVisible + Copy(PrgSetup.ColVisible, 6, MaxInt);
+  NewVisible := '11111111';
   for i := 0 to FList.Items.Count - 1 do
   begin
     Nr := Integer(PtrInt(Pointer(FList.Items.Objects[i])));
-    if (Nr >= 1) and (Nr <= 5) then
+    if (Nr >= 1) and (Nr <= 8) then
     begin
       PrgSetup.ColOrder := PrgSetup.ColOrder + Chr(Ord('0') + Nr);
       if not FList.Checked[i] then
@@ -1647,6 +1666,8 @@ begin
   PrgSetup.ColVisible := NewVisible;
   PrgSetup.StoreColWidths := FStoreWidths.Checked;
   PrgSetup.GridLinesInGamesList := FGridLines.Checked;
+  PrgSetup.TooltipsInGamesList := FTooltipsChk.Checked;
+  PrgSetup.NoteLinesInTooltips := FNoteLinesSpin.Value;
 end;
 
 procedure TColumnsPage.RestoreDefaults;
@@ -1654,13 +1675,16 @@ var
   i: Integer;
 begin
   FList.Items.Clear;
-  for i := 1 to 5 do
+  for i := 1 to 8 do
   begin
     FList.Items.AddObject(ColumnNames[i], TObject(Pointer(i)));
-    FList.Checked[FList.Items.Count - 1] := True;
+    { oracle default ColVisible 11111100: Notes/Starts sakriveni }
+    FList.Checked[FList.Items.Count - 1] := i <= 6;
   end;
   FStoreWidths.Checked := False;
   FGridLines.Checked := False;
+  FTooltipsChk.Checked := True;
+  FNoteLinesSpin.Value := 5;
 end;
 
 { TTreePage }

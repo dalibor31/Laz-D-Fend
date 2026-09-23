@@ -30,6 +30,8 @@ type
     MenuViewTree: TMenuItem;
     MenuViewCapture: TMenuItem;
     MenuViewSearch: TMenuItem;
+    MenuViewExtraInfo: TMenuItem;
+    MenuViewTooltips: TMenuItem;
     MenuViewReport: TMenuItem;
     MenuViewIcons: TMenuItem;
     MenuRun: TMenuItem;
@@ -163,7 +165,11 @@ type
     procedure ViewTreeClick(Sender: TObject);
     procedure ViewCaptureClick(Sender: TObject);
     procedure ViewSearchClick(Sender: TObject);
+    procedure ViewExtraInfoClick(Sender: TObject);
+    procedure ViewTooltipsClick(Sender: TObject);
     procedure ViewReportClick(Sender: TObject);
+    procedure AppShowHint(var HintStr: string; var CanShow: Boolean;
+      var HintInfo: THintInfo);
     procedure ViewIconsClick(Sender: TObject);
     procedure GamesListCustomDrawItem(Sender: TCustomListView; Item: TListItem;
       State: TCustomDrawState; var DefaultDraw: Boolean);
@@ -530,6 +536,7 @@ begin
       PathDelim + 'dosbox.ico');
   FRecentGames := TStringList.Create;
   Application.AddOnMinimizeHandler(@AppMinimizeEvt);
+  Application.OnShowHint := @AppShowHint;
 
   ApplyMainGeometry;
   if (PrgSetup <> nil) and (PrgSetup.StartWindowSize = 2) and
@@ -746,52 +753,87 @@ begin
   end;
 end;
 
+{ Oracle numeracija kolona (GameDBTools InitListViewForGamesList):
+  0=Name, 1=Setup, 2=Genre, 3=Developer, 4=Publisher, 5=Year,
+  6=Language, 7=Notes, 8=Number of starts }
 function ColNrForCaption(const ACaption: string): Integer;
 begin
   if SameText(ACaption, 'Name') then Result := 0
-  else if SameText(ACaption, 'Genre') then Result := 1
-  else if SameText(ACaption, 'Developer') then Result := 2
-  else if SameText(ACaption, 'Publisher') then Result := 3
-  else if SameText(ACaption, 'Year') then Result := 4
-  else if SameText(ACaption, 'Favorite') then Result := 5
+  else if SameText(ACaption, 'Setup') then Result := 1
+  else if SameText(ACaption, 'Genre') then Result := 2
+  else if SameText(ACaption, 'Developer') then Result := 3
+  else if SameText(ACaption, 'Publisher') then Result := 4
+  else if SameText(ACaption, 'Year') then Result := 5
+  else if SameText(ACaption, 'Language') then Result := 6
+  else if SameText(ACaption, 'Notes') then Result := 7
+  else if SameText(ACaption, 'Number of starts') then Result := 8
   else Result := -1;
+end;
+
+function ColCaptionForNr(ANr: Integer): string;
+begin
+  case ANr of
+    1: Result := 'Setup';
+    2: Result := 'Genre';
+    3: Result := 'Developer';
+    4: Result := 'Publisher';
+    5: Result := 'Year';
+    6: Result := 'Language';
+    7: Result := 'Notes';
+    8: Result := 'Number of starts';
+  else
+    Result := '';
+  end;
 end;
 
 procedure TMainForm.ApplyGamesColumns;
 var
   St: TStringList;
-  Order: TStringList;
   O, V: string;
-  i, Nr, C, W: Integer;
-  Col: TListColumn;
+  i, Nr, W: Integer;
+  C: TListColumn;
 begin
-  if GamesListView.Columns.Count = 0 then Exit;
+  if PrgSetup = nil then Exit;
   O := PrgSetup.ColOrder;
   V := PrgSetup.ColVisible;
-  { redoslijed (naše kolone Nr 1..5 = Genre..Favorite; Name je uvijek 0) }
-  Order := TStringList.Create;
+  while Length(O) < 8 do
+    O := O + Chr(Ord('0') + Length(O) + 1);
+  while Length(V) < 8 do
+    V := V + '1';
+  { Oracle InitListViewForGamesList: kolone se grade iznova -
+    Name uvijek; bez ShowExtraInfo samo Name+Setup, sa njim
+    vidljive kolone po ColOrder/ColVisible }
+  GamesListView.Columns.BeginUpdate;
   try
-    for i := 1 to Length(O) do
+    GamesListView.Columns.Clear;
+    C := GamesListView.Columns.Add;
+    C.Caption := 'Name';
+    C.Width := -1;
+    if not PrgSetup.ShowExtraInfo then
     begin
-      if O[i] in ['1'..'5'] then
-        Order.AddObject(O[i], GamesListView.Columns[StrToInt(O[i])]);
-    end;
-    for i := 0 to Order.Count - 1 do
-      TListColumn(Order.Objects[i]).Index := i + 1;
+      C := GamesListView.Columns.Add;
+      C.Caption := 'Setup';
+      C.Width := -2;
+    end
+    else
+      for i := 1 to Length(O) do
+      begin
+        Nr := -1;
+        if O[i] in ['1'..'9'] then
+          Nr := StrToInt(O[i])
+        else if O[i] in ['A'..'Z'] then
+          Nr := Ord(O[i]) - Ord('A') + 10
+        else if O[i] in ['a'..'z'] then
+          Nr := Ord(O[i]) - Ord('a') + 10;
+        if Nr < 1 then Continue;
+        if Nr > 8 then Continue; // user kolone kod nas nemaju model
+        if V[Nr] = '0' then Continue;
+        C := GamesListView.Columns.Add;
+        C.Caption := ColCaptionForNr(Nr);
+        if Nr = 1 then C.Width := -2 else C.Width := -1;
+      end;
   finally
-    Order.Free;
-  end;
-  { vidljivost }
-  for i := 1 to GamesListView.Columns.Count - 1 do
-  begin
-    Nr := ColNrForCaption(GamesListView.Columns[i].Caption);
-    if Nr >= 1 then
-    begin
-      if Nr <= Length(V) then
-        GamesListView.Columns[i].Visible := V[Nr] = '1'
-      else
-        GamesListView.Columns[i].Visible := True;
-    end;
+    GamesListView.Columns.EndUpdate;
   end;
   { sirine: ColWidths[0]=Name, ColWidths[Nr]=kolona Nr (oracle format) }
   St := TStringList.Create;
@@ -1060,6 +1102,9 @@ begin
   SearchEdit.Visible := PrgSetup.ShowSearchBox;
   lblSearch.Visible := PrgSetup.ShowSearchBox;
   MenuViewSearch.Checked := PrgSetup.ShowSearchBox;
+  MenuViewExtraInfo.Checked := PrgSetup.ShowExtraInfo;
+  MenuViewTooltips.Checked := PrgSetup.TooltipsInGamesList;
+  GamesListView.ShowHint := PrgSetup.TooltipsInGamesList;
 
   { toolbar captions + Close dugme }
   if FBtnClose <> nil then
@@ -1578,6 +1623,36 @@ begin
   end;
 end;
 
+{ Vrijednost za extra kolonu liste (oracle AddGameToList subitems) }
+function ProfileColumnValue(P: TGameProfile; const ACaption: string): string;
+var
+  S: string;
+begin
+  Result := '';
+  if P = nil then Exit;
+  if SameText(ACaption, 'Setup') then
+  begin
+    if Trim(P.SetupExe) <> '' then Result := 'Yes' else Result := 'No';
+  end
+  else if SameText(ACaption, 'Genre') then Result := P.Genre
+  else if SameText(ACaption, 'Developer') then Result := P.Developer
+  else if SameText(ACaption, 'Publisher') then Result := P.Publisher
+  else if SameText(ACaption, 'Year') then
+  begin
+    if P.Year > 0 then Result := IntToStr(P.Year);
+  end
+  else if SameText(ACaption, 'Language') then Result := P.Language
+  else if SameText(ACaption, 'Notes') then
+  begin
+    S := StringReplace(P.Notes, #13, ' ', [rfReplaceAll]);
+    S := StringReplace(S, #10, ' ', [rfReplaceAll]);
+    if Length(S) > 100 then S := Copy(S, 1, 100) + '...';
+    Result := S;
+  end
+  else if SameText(ACaption, 'Number of starts') then
+    Result := ''; // history/start-count jos nije pracen (TODO C4b)
+end;
+
 function ProfileEmulationType(P: TGameProfile): string;
 begin
   if ProfileIsScummVM(P) then
@@ -1592,7 +1667,7 @@ end;
 
 procedure TMainForm.RefreshList;
 var
-  i, ImgIdx: Integer;
+  i, ci, ImgIdx: Integer;
   P: TGameProfile;
   Item: TListItem;
   RootText, SubText, Search: string;
@@ -1651,11 +1726,9 @@ begin
       Item.Caption := P.Name;
       ImgIdx := IconIndexForProfile(P);
       if ImgIdx >= 0 then Item.ImageIndex := ImgIdx;
-      Item.SubItems.Add(P.Genre);
-      Item.SubItems.Add(P.Developer);
-      Item.SubItems.Add(P.Publisher);
-      Item.SubItems.Add(IntToStr(P.Year));
-      if P.Favorite then Item.SubItems.Add('Yes') else Item.SubItems.Add('No');
+      for ci := 1 to GamesListView.Columns.Count - 1 do
+        Item.SubItems.Add(ProfileColumnValue(P,
+          GamesListView.Columns[ci].Caption));
       Item.Data := P;
     end;
   finally
@@ -2986,6 +3059,85 @@ begin
     PrgSetup.ShowSearchBox := TMenuItem(Sender).Checked;
     PrgSetup.Save;
   end;
+end;
+
+procedure TMainForm.ViewExtraInfoClick(Sender: TObject);
+begin
+  PrgSetup.ShowExtraInfo := not PrgSetup.ShowExtraInfo;
+  MenuViewExtraInfo.Checked := PrgSetup.ShowExtraInfo;
+  ApplyGamesColumns;
+  RefreshList;
+end;
+
+procedure TMainForm.ViewTooltipsClick(Sender: TObject);
+begin
+  PrgSetup.TooltipsInGamesList := not PrgSetup.TooltipsInGamesList;
+  MenuViewTooltips.Checked := PrgSetup.TooltipsInGamesList;
+  GamesListView.ShowHint := PrgSetup.TooltipsInGamesList;
+end;
+
+{ Tooltip nad listom (oracle ListViewInfoTip): ime, poznata polja,
+  WWW/License, prvih NoteLinesInTooltips linija beleške, DataDirInfo }
+procedure TMainForm.AppShowHint(var HintStr: string; var CanShow: Boolean;
+  var HintInfo: THintInfo);
+var
+  Pt: TPoint;
+  Item: TListItem;
+  P: TGameProfile;
+  S, WWWName, WWWVal, Lic: string;
+  Lines: TStringList;
+  MaxNotes, Lim, i: Integer;
+begin
+  if (HintInfo.HintControl <> GamesListView) or (PrgSetup = nil) or
+     (not PrgSetup.TooltipsInGamesList) then Exit;
+  Pt := GamesListView.ScreenToClient(HintInfo.CursorPos);
+  Item := GamesListView.GetItemAt(Pt.X, Pt.Y);
+  if (Item = nil) or (Item.Data = nil) then
+  begin
+    CanShow := False;
+    Exit;
+  end;
+  P := TGameProfile(Item.Data);
+  HintStr := P.Name;
+  if P.Genre <> '' then HintStr := HintStr + LineEnding + 'Genre: ' + P.Genre;
+  if P.Developer <> '' then HintStr := HintStr + LineEnding + 'Developer: ' + P.Developer;
+  if P.Publisher <> '' then HintStr := HintStr + LineEnding + 'Publisher: ' + P.Publisher;
+  if P.Year > 0 then HintStr := HintStr + LineEnding + 'Year: ' + IntToStr(P.Year);
+  if P.Language <> '' then HintStr := HintStr + LineEnding + 'Language: ' + P.Language;
+  WWWVal := P.IniReadString('ExtraInfo', 'WWW', '');
+  WWWName := P.IniReadString('ExtraInfo', 'WWWName', '');
+  if Trim(WWWVal) <> '' then
+  begin
+    if Trim(WWWName) = '' then WWWName := 'WWW';
+    HintStr := HintStr + LineEnding + WWWName + ': ' + WWWVal;
+  end;
+  Lic := P.IniReadString('ExtraInfo', 'License', '');
+  if Trim(Lic) <> '' then HintStr := HintStr + LineEnding + 'License: ' + Lic;
+  MaxNotes := PrgSetup.NoteLinesInTooltips;
+  if MaxNotes < 1 then MaxNotes := 1;
+  if MaxNotes > 100 then MaxNotes := 100;
+  if Trim(P.Notes) <> '' then
+  begin
+    Lines := TStringList.Create;
+    try
+      Lines.Text := P.Notes;
+      if Lines.Count > 0 then
+      begin
+        HintStr := HintStr + LineEnding;
+        Lim := MaxNotes;
+        if Lim > Lines.Count then Lim := Lines.Count;
+        for i := 0 to Lim - 1 do
+          HintStr := HintStr + LineEnding + Lines[i];
+      end;
+    finally
+      Lines.Free;
+    end;
+  end;
+  S := Trim(P.DataDir);
+  if S <> '' then
+    HintStr := HintStr + LineEnding + LineEnding +
+      'This game has a data folder with additional files (manuals etc.).';
+  CanShow := HintStr <> '';
 end;
 
 procedure TMainForm.ViewReportClick(Sender: TObject);

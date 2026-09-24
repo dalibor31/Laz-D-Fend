@@ -237,7 +237,7 @@ uses
   Windows, ShellAPI, Registry,
 {$ENDIF}
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
-  DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit,
+  DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
 
 {$R *.lfm}
@@ -814,12 +814,12 @@ begin
     GamesListView.Columns.Clear;
     C := GamesListView.Columns.Add;
     C.Caption := 'Name';
-    C.Width := -1;
+    C.Width := 300;
     if not PrgSetup.ShowExtraInfo then
     begin
       C := GamesListView.Columns.Add;
       C.Caption := 'Setup';
-      C.Width := -2;
+      C.Width := 60;
     end
     else
       for i := 1 to Length(O) do
@@ -836,7 +836,14 @@ begin
         if V[Nr] = '0' then Continue;
         C := GamesListView.Columns.Add;
         C.Caption := ColCaptionForNr(Nr);
-        if Nr = 1 then C.Width := -2 else C.Width := -1;
+        case Nr of
+          1: C.Width := 60;
+          5: C.Width := 70;
+          7: C.Width := 300;
+          8: C.Width := 90;
+        else
+          C.Width := 150;
+        end;
       end;
   finally
     GamesListView.Columns.EndUpdate;
@@ -2560,13 +2567,97 @@ begin
   Result.Sort;
 end;
 
+{ Disk keš thumbnailova (oracle ScreenshotsCache: jedan cache fajl sa
+  ThumbnailCacheSize unosa, gate BinaryCache; kod nas folder sa PNG
+  fajlovima po MD5 ključu putanja|veličina|vrijeme|WxH) }
+function ThumbCacheDir: string;
+begin
+  Result := FindProgramDir + 'Cache' + PathDelim + 'thumbs' + PathDelim;
+end;
+
+procedure EvictThumbCache;
+var
+  Rec: TSearchRec;
+  Files: TStringList;
+  i, Limit: Integer;
+  Oldest: string;
+  OldestTime: TDateTime;
+begin
+  if (PrgSetup = nil) or (PrgSetup.ThumbnailCacheSize <= 0) then Exit;
+  Limit := PrgSetup.ThumbnailCacheSize;
+  Files := TStringList.Create;
+  try
+    if FindFirst(ThumbCacheDir + '*.png', faAnyFile, Rec) = 0 then
+    try
+      repeat
+        Files.AddObject(Rec.Name, TObject(Pointer(Trunc(Rec.Time))));
+      until FindNext(Rec) <> 0;
+    finally
+      SysUtils.FindClose(Rec);
+    end;
+    while Files.Count > Limit do
+    begin
+      Oldest := '';
+      OldestTime := 0;
+      for i := 0 to Files.Count - 1 do
+        if (Oldest = '') or
+           (TDateTime(PtrInt(Files.Objects[i])) < OldestTime) then
+        begin
+          Oldest := Files[i];
+          OldestTime := TDateTime(PtrInt(Files.Objects[i]));
+        end;
+      if Oldest = '' then Break;
+      SysUtils.DeleteFile(ThumbCacheDir + Oldest);
+      Files.Delete(Files.IndexOf(Oldest));
+    end;
+  finally
+    Files.Free;
+  end;
+end;
+
 function MakeThumbnail(const AFile: string): Graphics.TBitmap;
 var
   Pic: TPicture;
   W, H, SW, SH, DW, DH: Integer;
   Scale: Double;
+  UseCache, CacheOK: Boolean;
+  CacheFile, Key: string;
+  Rec: TSearchRec;
+  PNG: TPortableNetworkGraphic;
 begin
   Result := nil;
+  W := 160;
+  H := 100;
+  UseCache := (PrgSetup <> nil) and PrgSetup.BinaryCache;
+  CacheFile := '';
+  if UseCache and (FindFirst(AFile, faAnyFile, Rec) = 0) then
+  try
+    Key := AFile + '|' + IntToStr(Rec.Size) + '|' +
+      IntToStr(Trunc(Rec.Time)) + '|' + IntToStr(W) + 'x' + IntToStr(H);
+    CacheFile := ThumbCacheDir + MD5Print(MD5String(Key)) + '.png';
+  finally
+    SysUtils.FindClose(Rec);
+  end;
+  if (CacheFile <> '') and FileExists(CacheFile) then
+  begin
+    Pic := TPicture.Create;
+    try
+      try
+        Pic.LoadFromFile(CacheFile);
+      except
+        Exit;
+      end;
+      if (Pic.Graphic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
+      begin
+        Result := Graphics.TBitmap.Create;
+        Result.SetSize(Pic.Width, Pic.Height);
+        Result.Canvas.Draw(0, 0, Pic.Graphic);
+      end;
+      Exit;
+    finally
+      Pic.Free;
+    end;
+  end;
   Pic := TPicture.Create;
   try
     try
@@ -2577,8 +2668,6 @@ begin
     SW := Pic.Width;
     SH := Pic.Height;
     if (SW <= 0) or (SH <= 0) then Exit;
-    W := 160;
-    H := 100;
     if SW / SH > W / H then
       Scale := W / SW
     else
@@ -2592,6 +2681,24 @@ begin
     Result.Canvas.StretchDraw(Types.Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
   finally
     Pic.Free;
+  end;
+  if (CacheFile <> '') and (Result <> nil) then
+  begin
+    CacheOK := False;
+    try
+      ForceDirectories(ThumbCacheDir);
+      PNG := TPortableNetworkGraphic.Create;
+      try
+        PNG.Assign(Result);
+        PNG.SaveToFile(CacheFile);
+        CacheOK := True;
+      finally
+        PNG.Free;
+      end;
+    except
+      CacheOK := False;
+    end;
+    if CacheOK then EvictThumbCache;
   end;
 end;
 

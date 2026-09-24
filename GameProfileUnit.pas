@@ -92,6 +92,7 @@ type
     CustomKeyMappingFile: string; // [sdl] mapperfile ('default' = globalni)
     CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = globalni)
     CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
+    LastOpenTab: Integer;         // [Extra] Tab (oracle NR_LastOpenTab, classic editor)
     // ScummVM (oracle GameDBUnit [ScummVM] sekcija; ScummVMUnit ih cita
     // iz FIni passthrougha, ova polja su ogledalo za editor)
     ScummVMGameName: string;
@@ -433,6 +434,7 @@ begin
   Result.CustomKeyMappingFile := CustomKeyMappingFile;
   Result.CustomDOSBoxLanguage := CustomDOSBoxLanguage;
   Result.CustomSettings := CustomSettings;
+  Result.LastOpenTab := LastOpenTab;
   Result.ScummVMGameName := ScummVMGameName;
   Result.ScummVMGamePath := ScummVMGamePath;
   Result.ScummVMGameZipFile := ScummVMGameZipFile;
@@ -679,6 +681,7 @@ begin
   CustomKeyMappingFile := Ini.ReadString('sdl', 'mapperfile', 'default');
   CustomDOSBoxLanguage := Ini.ReadString('sdl', 'DOSBoxlanguage', 'default');
   CustomSettings := DecodeMultiline(Ini.ReadString('Extra', 'CustomSettings', ''));
+  LastOpenTab := Ini.ReadInteger('Extra', 'Tab', 0);
 
   ScummVMGameName := Ini.ReadString('ScummVM', 'GameName', '');
   ScummVMGamePath := Ini.ReadString('ScummVM', 'GamePath', '');
@@ -823,6 +826,7 @@ begin
   else
     Ini.DeleteKey('sdl', 'DOSBoxlanguage');
   Ini.WriteString('Extra', 'CustomSettings', EncodeMultiline(CustomSettings));
+  Ini.WriteInteger('Extra', 'Tab', LastOpenTab);
 
   Ini.WriteString('ScummVM', 'GameName', ScummVMGameName);
   Ini.WriteString('ScummVM', 'GamePath', ScummVMGamePath);

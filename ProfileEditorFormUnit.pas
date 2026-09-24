@@ -421,6 +421,10 @@ begin
     SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
   end;
   if FProfile <> nil then LoadFromProfile;
+  if (FProfile <> nil) and (PrgSetup <> nil) and PrgSetup.ShowLastTab and
+     (FProfile.LastOpenTab >= 0) and
+     (FProfile.LastOpenTab < PageControl1.PageCount) then
+    PageControl1.ActivePageIndex := FProfile.LastOpenTab;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
   if (FProfile <> nil) and (PrgSetup <> nil) and
@@ -791,6 +795,7 @@ begin
       FProfile.CustomDOSBoxLanguage := Trim(FLangCombo.Text);
   end;
   if FCustomMemo <> nil then FProfile.CustomSettings := FCustomMemo.Text;
+  FProfile.LastOpenTab := PageControl1.ActivePageIndex;
   FProfile.ScummVMGameName := Trim(edtSvmGameName.Text);
   FProfile.ScummVMGamePath := Trim(edtSvmGamePath.Text);
   FProfile.ScummVMGameZipFile := Trim(edtSvmGameZip.Text);

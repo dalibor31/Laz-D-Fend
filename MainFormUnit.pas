@@ -539,8 +539,9 @@ begin
   Application.OnShowHint := @AppShowHint;
 
   ApplyMainGeometry;
-  if (PrgSetup <> nil) and (PrgSetup.StartWindowSize = 2) and
-     PrgSetup.MinimizeToTray and TrayAvailable then
+  if (PrgSetup <> nil) and PrgSetup.MinimizeToTray and TrayAvailable and
+     ((PrgSetup.StartWindowSize = 2) or
+      ((PrgSetup.StartWindowSize = 0) and PrgSetup.MinimizeMain)) then
   begin
     FTrayIcon.Visible := True;
     Visible := False;
@@ -676,6 +677,11 @@ begin
   { Oracle MainUnit: StartWindowSize 0=design, 1=restore last,
     2=minimized, 3=maximized, 4=fullscreen bez okvira }
   case PrgSetup.StartWindowSize of
+    0:
+      begin
+        { legacy 'Minimize' polje (oracle ga je zamijenio StartWindowSize=2) }
+        if PrgSetup.MinimizeMain then WindowState := wsMinimized;
+      end;
     1:
       begin
         if PrgSetup.MainWidth > 100 then Width := PrgSetup.MainWidth;

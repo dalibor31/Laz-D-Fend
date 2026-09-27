@@ -777,6 +777,9 @@ begin
       FProfile.Mounts[0] := edtDataDir.Text + ';Drive;C;false;';
   end;
   FProfile.CaptureDir := edtCaptureDir.Text;
+  if (PrgSetup <> nil) and PrgSetup.AlwaysSetScreenshotFolderAutomatically and
+     (Trim(FProfile.CaptureDir) = '') and (Trim(FProfile.Name) <> '') then
+    FProfile.CaptureDir := '.\Capture\' + Trim(FProfile.Name) + '\';
   FProfile.Fullscreen := chkFullscreen.Checked;
   FProfile.WindowResolution := cbWindowRes.Text;
   FProfile.FullscreenResolution := cbFullscreenRes.Text;

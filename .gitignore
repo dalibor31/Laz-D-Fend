@@ -25,3 +25,6 @@ LazDFend.ini
 # Win64 cross paketi (Debian fp-units-win-*, ~400MB; rekonstrukcija:
 # tools/setup-win64-cross.sh) - NE u /tmp, nestaje pri ciscenju
 cross-win64/
+
+# Disk kes thumbnailova (runtime, pravi MakeThumbnail)
+Cache/

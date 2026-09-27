@@ -223,6 +223,7 @@ type
     procedure LoadInitialProfiles;
     function SaveProfileAsNew(P: TGameProfile): Boolean;
     procedure SaveProfileQuiet(P: TGameProfile);
+    procedure RenameProfileFileIfNeeded(P: TGameProfile);
     function StoredPath(const AAbsPath: string): string;
   public
   end;
@@ -448,6 +449,33 @@ begin
     Inc(N);
   end;
   Result := P.SaveToFile(FileName);
+end;
+
+{ RenameProfFileOnRenamingProfile (oracle ModernProfileEditorBaseFrame):
+  ako se ime profila razlikuje od imena .prof fajla, fajl se preimenuje }
+procedure TMainForm.RenameProfileFileIfNeeded(P: TGameProfile);
+var
+  SafeName, NewFile: string;
+  i, N: Integer;
+begin
+  if (P = nil) or (P.ProfileFile = '') or (Trim(P.Name) = '') then Exit;
+  SafeName := P.Name;
+  for i := 1 to Length(SafeName) do
+    if SafeName[i] in ['\', '/', ':', '*', '?', '"', '<', '>', '|'] then
+      SafeName[i] := '_';
+  NewFile := IncludeTrailingPathDelimiter(ExtractFilePath(P.ProfileFile)) +
+    SafeName + '.prof';
+  if SameText(NewFile, P.ProfileFile) then Exit;
+  N := 2;
+  while FileExists(NewFile) and (not SameText(NewFile, P.ProfileFile)) do
+  begin
+    NewFile := IncludeTrailingPathDelimiter(ExtractFilePath(P.ProfileFile)) +
+      SafeName + ' (' + IntToStr(N) + ').prof';
+    Inc(N);
+  end;
+  if SameText(NewFile, P.ProfileFile) then Exit;
+  if SysUtils.RenameFile(P.ProfileFile, NewFile) then
+    P.ProfileFile := NewFile;
 end;
 
 procedure TMainForm.SaveProfileQuiet(P: TGameProfile);
@@ -1961,6 +1989,9 @@ begin
     F.Caption := 'Edit profile: ' + P.Name;
     if F.ShowModal = mrOk then
     begin
+      if (P.ProfileFile <> '') and (PrgSetup <> nil) and
+         PrgSetup.RenameProfFileOnRenamingProfile then
+        RenameProfileFileIfNeeded(P);
       if P.ProfileFile <> '' then
         SaveProfileQuiet(P)
       else

@@ -36,12 +36,64 @@ uses
   Classes, SysUtils, IniFiles;
 
 type
+  { Jedna DOSBox instalacija (oracle TDOSBoxSetting): Nr=0 se cuva u
+    [ProgramSets], Nr>0 u [DOSBox-<Nr+1>]. }
+  TDOSBoxSetting = class
+  public
+    Name: string;
+    Location: string;
+    MapperFile: string;
+    LanguageFile: string;
+    SDLVideodriver: string;
+    CommandLineParameters: string;
+    CustomSettings: string;
+    KeyboardLayout: string;
+    Codepage: string;
+    HideConsole: Boolean;
+    CenterWindow: Boolean;
+    DisableScreensaver: Boolean;
+    WaitOnError: Boolean;
+    constructor Create;
+    procedure LoadFromIni(AIni: TMemIniFile; ANr: Integer);
+    procedure SaveToIni(AIni: TMemIniFile; ANr: Integer);
+  end;
+
   TPrgSetup = class
   private
     FIni: TMemIniFile;
     FFileName: string;
+    FDOSBoxSettings: TList;
+    function DB0: TDOSBoxSetting;
+    function GetDOSBoxLocation: string;
+    procedure SetDOSBoxLocation(const AValue: string);
+    function GetDOSBoxMapperFile: string;
+    procedure SetDOSBoxMapperFile(const AValue: string);
+    function GetDOSBoxLanguageFile: string;
+    procedure SetDOSBoxLanguageFile(const AValue: string);
+    function GetSDLVideodriver: string;
+    procedure SetSDLVideodriver(const AValue: string);
+    function GetDOSBoxCustomSettings: string;
+    procedure SetDOSBoxCustomSettings(const AValue: string);
+    function GetKeyboardLayout: string;
+    procedure SetKeyboardLayout(const AValue: string);
+    function GetCodepage: string;
+    procedure SetCodepage(const AValue: string);
+    function GetDOSBoxCommandLineParameters: string;
+    procedure SetDOSBoxCommandLineParameters(const AValue: string);
+    function GetHideDOSBoxConsole: Boolean;
+    procedure SetHideDOSBoxConsole(AValue: Boolean);
+    function GetCenterDOSBoxWindow: Boolean;
+    procedure SetCenterDOSBoxWindow(AValue: Boolean);
+    function GetDisableScreensaver: Boolean;
+    procedure SetDisableScreensaver(AValue: Boolean);
+    function GetWaitOnError: Boolean;
+    procedure SetWaitOnError(AValue: Boolean);
+    function GetDOSBoxSettingsCount: Integer;
+    function GetDOSBoxSetting(I: Integer): TDOSBoxSetting;
+    procedure LoadDOSBoxSettings;
   public
-    DOSBoxLocation: string;
+    property DOSBoxLocation: string read GetDOSBoxLocation write SetDOSBoxLocation;
+  public
     ScummVMPath: string;
     BaseDir: string;
     GamesDir: string;
@@ -82,11 +134,21 @@ type
     UseChecksumsForProfiles: Boolean;
     DeleteToRecycleBin: string;
     OfferRunAsAdmin: Boolean;
-    DOSBoxCommandLineParameters: string;
-    HideDOSBoxConsole: Boolean;
-    CenterDOSBoxWindow: Boolean;
-    DisableScreensaver: Boolean;
-    WaitOnError: Boolean;
+    property DOSBoxCommandLineParameters: string
+      read GetDOSBoxCommandLineParameters write SetDOSBoxCommandLineParameters;
+    property HideDOSBoxConsole: Boolean
+      read GetHideDOSBoxConsole write SetHideDOSBoxConsole;
+    property CenterDOSBoxWindow: Boolean
+      read GetCenterDOSBoxWindow write SetCenterDOSBoxWindow;
+    property DisableScreensaver: Boolean
+      read GetDisableScreensaver write SetDisableScreensaver;
+    property WaitOnError: Boolean read GetWaitOnError write SetWaitOnError;
+    property DOSBoxSettingsCount: Integer read GetDOSBoxSettingsCount;
+    property DOSBoxSettings[I: Integer]: TDOSBoxSetting
+      read GetDOSBoxSetting;
+    function AddDOSBoxSetting(const AName: string): Integer;
+    function DeleteDOSBoxSetting(AIndex: Integer): Boolean;
+  public
     ScummVMAdditionalCommandLine: string;
     MinimizeOnScummVMStart: Boolean;
     CenterScummVMWindow: Boolean;
@@ -128,12 +190,18 @@ type
     DefaultTreeFilter: string;
     DefaultFloppyDrive: string;
     ShellScriptPreamble: string;
-    DOSBoxMapperFile: string;
-    DOSBoxLanguageFile: string;
-    SDLVideodriver: string;
-    DOSBoxCustomSettings: string;
-    KeyboardLayout: string;
-    Codepage: string;
+    property DOSBoxMapperFile: string
+      read GetDOSBoxMapperFile write SetDOSBoxMapperFile;
+    property DOSBoxLanguageFile: string
+      read GetDOSBoxLanguageFile write SetDOSBoxLanguageFile;
+    property SDLVideodriver: string
+      read GetSDLVideodriver write SetSDLVideodriver;
+    property DOSBoxCustomSettings: string
+      read GetDOSBoxCustomSettings write SetDOSBoxCustomSettings;
+    property KeyboardLayout: string
+      read GetKeyboardLayout write SetKeyboardLayout;
+    property Codepage: string read GetCodepage write SetCodepage;
+  public
     ShowLastTab: Boolean;
     MinimizeMain: Boolean;
     MainMaximized: Boolean;
@@ -339,6 +407,256 @@ begin
   end;
 end;
 
+function DOSBoxSettingSection(ANr: Integer): string;
+begin
+  if ANr = 0 then
+    Result := 'ProgramSets'
+  else
+    Result := 'DOSBox-' + IntToStr(ANr + 1);
+end;
+
+constructor TDOSBoxSetting.Create;
+begin
+  inherited Create;
+  Name := '';
+  Location := '';
+  MapperFile := '.\mapper.map';
+  LanguageFile := '';
+  SDLVideodriver := 'DirectX';
+  CommandLineParameters := '';
+  CustomSettings := '';
+  KeyboardLayout := '';
+  Codepage := '';
+  HideConsole := True;
+  CenterWindow := False;
+  DisableScreensaver := False;
+  WaitOnError := True;
+end;
+
+procedure TDOSBoxSetting.LoadFromIni(AIni: TMemIniFile; ANr: Integer);
+var
+  Section: string;
+begin
+  Section := DOSBoxSettingSection(ANr);
+  if ANr = 0 then
+    Name := 'Default'
+  else
+    Name := AIni.ReadString(Section, 'Name', '');
+  Location := AIni.ReadString(Section, 'Location', '');
+  MapperFile := AIni.ReadString(Section, 'LocationMap', '.\mapper.map');
+  LanguageFile := AIni.ReadString(Section, 'DosBoxLanguageFile', '');
+  SDLVideodriver := AIni.ReadString(Section, 'SDLVideodriver', 'DirectX');
+  CommandLineParameters := AIni.ReadString(Section, 'CommandLineParameters', '');
+  CustomSettings := AIni.ReadString(Section, 'CustomSettings', '');
+  KeyboardLayout := AIni.ReadString(Section, 'KeyboardLayout', '');
+  Codepage := AIni.ReadString(Section, 'Codepage', '');
+  HideConsole := AIni.ReadBool(Section, 'Hideconsole', True);
+  CenterWindow := AIni.ReadBool(Section, 'CenterDOSBoxWindow', False);
+  DisableScreensaver := AIni.ReadBool(Section, 'DisableScreensaver', False);
+  WaitOnError := AIni.ReadBool(Section, 'WaitOnError', True);
+end;
+
+procedure TDOSBoxSetting.SaveToIni(AIni: TMemIniFile; ANr: Integer);
+var
+  Section: string;
+begin
+  Section := DOSBoxSettingSection(ANr);
+  if ANr <> 0 then
+    AIni.WriteString(Section, 'Name', Name);
+  AIni.WriteString(Section, 'Location', Location);
+  AIni.WriteString(Section, 'LocationMap', MapperFile);
+  AIni.WriteString(Section, 'DosBoxLanguageFile', LanguageFile);
+  AIni.WriteString(Section, 'SDLVideodriver', SDLVideodriver);
+  AIni.WriteString(Section, 'CommandLineParameters', CommandLineParameters);
+  AIni.WriteString(Section, 'CustomSettings', CustomSettings);
+  AIni.WriteString(Section, 'KeyboardLayout', KeyboardLayout);
+  AIni.WriteString(Section, 'Codepage', Codepage);
+  AIni.WriteBool(Section, 'Hideconsole', HideConsole);
+  AIni.WriteBool(Section, 'CenterDOSBoxWindow', CenterWindow);
+  AIni.WriteBool(Section, 'DisableScreensaver', DisableScreensaver);
+  AIni.WriteBool(Section, 'WaitOnError', WaitOnError);
+end;
+
+function TPrgSetup.DB0: TDOSBoxSetting;
+begin
+  if (FDOSBoxSettings <> nil) and (FDOSBoxSettings.Count > 0) then
+    Result := TDOSBoxSetting(FDOSBoxSettings[0])
+  else
+    Result := nil;
+end;
+
+function TPrgSetup.GetDOSBoxLocation: string;
+begin
+  if DB0 <> nil then Result := DB0.Location else Result := '';
+end;
+
+procedure TPrgSetup.SetDOSBoxLocation(const AValue: string);
+begin
+  if DB0 <> nil then DB0.Location := AValue;
+end;
+
+function TPrgSetup.GetDOSBoxMapperFile: string;
+begin
+  if DB0 <> nil then Result := DB0.MapperFile else Result := '';
+end;
+
+procedure TPrgSetup.SetDOSBoxMapperFile(const AValue: string);
+begin
+  if DB0 <> nil then DB0.MapperFile := AValue;
+end;
+
+function TPrgSetup.GetDOSBoxLanguageFile: string;
+begin
+  if DB0 <> nil then Result := DB0.LanguageFile else Result := '';
+end;
+
+procedure TPrgSetup.SetDOSBoxLanguageFile(const AValue: string);
+begin
+  if DB0 <> nil then DB0.LanguageFile := AValue;
+end;
+
+function TPrgSetup.GetSDLVideodriver: string;
+begin
+  if DB0 <> nil then Result := DB0.SDLVideodriver else Result := '';
+end;
+
+procedure TPrgSetup.SetSDLVideodriver(const AValue: string);
+begin
+  if DB0 <> nil then DB0.SDLVideodriver := AValue;
+end;
+
+function TPrgSetup.GetDOSBoxCustomSettings: string;
+begin
+  if DB0 <> nil then Result := DB0.CustomSettings else Result := '';
+end;
+
+procedure TPrgSetup.SetDOSBoxCustomSettings(const AValue: string);
+begin
+  if DB0 <> nil then DB0.CustomSettings := AValue;
+end;
+
+function TPrgSetup.GetKeyboardLayout: string;
+begin
+  if DB0 <> nil then Result := DB0.KeyboardLayout else Result := '';
+end;
+
+procedure TPrgSetup.SetKeyboardLayout(const AValue: string);
+begin
+  if DB0 <> nil then DB0.KeyboardLayout := AValue;
+end;
+
+function TPrgSetup.GetCodepage: string;
+begin
+  if DB0 <> nil then Result := DB0.Codepage else Result := '';
+end;
+
+procedure TPrgSetup.SetCodepage(const AValue: string);
+begin
+  if DB0 <> nil then DB0.Codepage := AValue;
+end;
+
+function TPrgSetup.GetDOSBoxCommandLineParameters: string;
+begin
+  if DB0 <> nil then Result := DB0.CommandLineParameters else Result := '';
+end;
+
+procedure TPrgSetup.SetDOSBoxCommandLineParameters(const AValue: string);
+begin
+  if DB0 <> nil then DB0.CommandLineParameters := AValue;
+end;
+
+function TPrgSetup.GetHideDOSBoxConsole: Boolean;
+begin
+  if DB0 <> nil then Result := DB0.HideConsole else Result := True;
+end;
+
+procedure TPrgSetup.SetHideDOSBoxConsole(AValue: Boolean);
+begin
+  if DB0 <> nil then DB0.HideConsole := AValue;
+end;
+
+function TPrgSetup.GetCenterDOSBoxWindow: Boolean;
+begin
+  if DB0 <> nil then Result := DB0.CenterWindow else Result := False;
+end;
+
+procedure TPrgSetup.SetCenterDOSBoxWindow(AValue: Boolean);
+begin
+  if DB0 <> nil then DB0.CenterWindow := AValue;
+end;
+
+function TPrgSetup.GetDisableScreensaver: Boolean;
+begin
+  if DB0 <> nil then Result := DB0.DisableScreensaver else Result := False;
+end;
+
+procedure TPrgSetup.SetDisableScreensaver(AValue: Boolean);
+begin
+  if DB0 <> nil then DB0.DisableScreensaver := AValue;
+end;
+
+function TPrgSetup.GetWaitOnError: Boolean;
+begin
+  if DB0 <> nil then Result := DB0.WaitOnError else Result := True;
+end;
+
+procedure TPrgSetup.SetWaitOnError(AValue: Boolean);
+begin
+  if DB0 <> nil then DB0.WaitOnError := AValue;
+end;
+
+function TPrgSetup.GetDOSBoxSettingsCount: Integer;
+begin
+  if FDOSBoxSettings <> nil then
+    Result := FDOSBoxSettings.Count
+  else
+    Result := 0;
+end;
+
+function TPrgSetup.GetDOSBoxSetting(I: Integer): TDOSBoxSetting;
+begin
+  if (FDOSBoxSettings <> nil) and (I >= 0) and
+     (I < FDOSBoxSettings.Count) then
+    Result := TDOSBoxSetting(FDOSBoxSettings[I])
+  else
+    Result := DB0;
+end;
+
+function TPrgSetup.AddDOSBoxSetting(const AName: string): Integer;
+var
+  S: TDOSBoxSetting;
+begin
+  S := TDOSBoxSetting.Create;
+  S.Name := AName;
+  FDOSBoxSettings.Add(S);
+  Result := FDOSBoxSettings.Count - 1;
+end;
+
+function TPrgSetup.DeleteDOSBoxSetting(AIndex: Integer): Boolean;
+begin
+  Result := False;
+  if (AIndex <= 0) or (FDOSBoxSettings = nil) or
+     (AIndex >= FDOSBoxSettings.Count) then Exit;
+  TDOSBoxSetting(FDOSBoxSettings[AIndex]).Free;
+  FDOSBoxSettings.Delete(AIndex);
+  Result := True;
+end;
+
+procedure TPrgSetup.LoadDOSBoxSettings;
+var
+  Nr: Integer;
+  S: TDOSBoxSetting;
+begin
+  Nr := 1;
+  while FIni.SectionExists('DOSBox-' + IntToStr(Nr + 1)) do
+  begin
+    S := TDOSBoxSetting.Create;
+    S.LoadFromIni(FIni, Nr);
+    FDOSBoxSettings.Add(S);
+    Inc(Nr);
+  end;
+end;
+
 constructor TPrgSetup.Create(const AFileName: string);
 var
   i: Integer;
@@ -346,6 +664,8 @@ begin
   inherited Create;
   FFileName := AFileName;
   FIni := TMemIniFile.Create(AFileName);
+  FDOSBoxSettings := TList.Create;
+  FDOSBoxSettings.Add(TDOSBoxSetting.Create);
   DOSBoxLocation := '';
   ScummVMPath := '';
   BaseDir := '';
@@ -545,7 +865,15 @@ begin
 end;
 
 destructor TPrgSetup.Destroy;
+var
+  i: Integer;
 begin
+  if FDOSBoxSettings <> nil then
+  begin
+    for i := 0 to FDOSBoxSettings.Count - 1 do
+      TDOSBoxSetting(FDOSBoxSettings[i]).Free;
+    FDOSBoxSettings.Free;
+  end;
   FIni.Free;
   inherited Destroy;
 end;
@@ -775,6 +1103,7 @@ begin
   CenterScummVMWindow := FIni.ReadBool('ProgramSets', 'CenterScummVMWindow', False);
   HideScummVMConsole := FIni.ReadBool('ProgramSets', 'HideScummVMConsole', True);
   RestoreWhenScummVMCloses := FIni.ReadBool('ProgramSets', 'RestoreWhenScummVMCloses', False);
+  LoadDOSBoxSettings;
 end;
 
 procedure TPrgSetup.Save;
@@ -982,6 +1311,17 @@ begin
   FIni.WriteBool('ProgramSets', 'CenterScummVMWindow', CenterScummVMWindow);
   FIni.WriteBool('ProgramSets', 'HideScummVMConsole', HideScummVMConsole);
   FIni.WriteBool('ProgramSets', 'RestoreWhenScummVMCloses', RestoreWhenScummVMCloses);
+
+  { instalacije 1..N u [DOSBox-2..] sekcije; visak sekcija iza liste
+    se brise (oracle DeleteOldDOSBoxSettings) }
+  for i := 1 to FDOSBoxSettings.Count - 1 do
+    TDOSBoxSetting(FDOSBoxSettings[i]).SaveToIni(FIni, i);
+  i := FDOSBoxSettings.Count + 1;
+  while FIni.SectionExists('DOSBox-' + IntToStr(i)) do
+  begin
+    FIni.EraseSection('DOSBox-' + IntToStr(i));
+    Inc(i);
+  end;
 
   FIni.UpdateFile;
 end;

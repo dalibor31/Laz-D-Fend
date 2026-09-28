@@ -199,8 +199,22 @@ begin
 end;
 
 function FindDOSBoxForProfile(AProfile: TGameProfile): string;
+var
+  S: string;
+  i: Integer;
 begin
-  // Profilni DOSBoxDirectory ima prednost nad globalnim podešavanjem
+  Result := '';
+  S := Trim(AProfile.CustomDOSBoxDir);
+  if (S <> '') and (not SameText(S, 'default')) and (PrgSetup <> nil) then
+    for i := 1 to PrgSetup.DOSBoxSettingsCount - 1 do
+      if SameText(Trim(PrgSetup.DOSBoxSettings[i].Name), S) then
+      begin
+        // DOSBoxDirectory je ime instalacije (oracle GetDOSBoxNr)
+        Result := ResolveEmulatorLocation(PrgSetup.DOSBoxSettings[i].Location);
+        if Result <> '' then Exit;
+        Break;
+      end;
+  // Profilni DOSBoxDirectory (putanja) ima prednost nad globalnim podešavanjem
   Result := ResolveEmulatorLocation(AProfile.CustomDOSBoxDir);
   if Result <> '' then Exit;
   Result := FindDOSBox;
@@ -817,12 +831,39 @@ procedure RunLog(const Msg: string); forward;
   (GameDBUnit DefaultValuesKeyboardLayout/Codepage liste): kod layouta se
   vadi sadrzaj zagrade, kod codepage-a dio prije zagrade. }
 
+{ Oracle GetDOSBoxNr (GameDBTools): profil bira instalaciju po imenu
+  iz [dosbox] DOSBoxDirectory; 'default'/prazno -> 0 }
+function DOSBoxNrForProfile(AProfile: TGameProfile): Integer;
+var
+  S: string;
+  i: Integer;
+begin
+  Result := 0;
+  if (AProfile = nil) or (PrgSetup = nil) then Exit;
+  S := Trim(AProfile.CustomDOSBoxDir);
+  if (S = '') or SameText(S, 'default') then Exit;
+  for i := 1 to PrgSetup.DOSBoxSettingsCount - 1 do
+    if SameText(Trim(PrgSetup.DOSBoxSettings[i].Name), S) then
+    begin
+      Result := i;
+      Exit;
+    end;
+end;
+
+function EffectiveDOSBoxSetting(AProfile: TGameProfile): TDOSBoxSetting;
+begin
+  if PrgSetup = nil then
+    Result := nil
+  else
+    Result := PrgSetup.DOSBoxSettings[DOSBoxNrForProfile(AProfile)];
+end;
+
 function HostBaseName(const P: string): string;
 begin
   Result := ExtractFileName(StringReplace(P, '\', '/', [rfReplaceAll]));
 end;
 
-procedure ResolveKeyboard(AProfile: TGameProfile;
+procedure ResolveKeyboard(AProfile: TGameProfile; ADBS: TDOSBoxSetting;
   out LayoutCode, CodepageNum: string);
 
   function IsUnset(const S: string): Boolean;
@@ -864,12 +905,12 @@ var
   Raw: string;
 begin
   Raw := AProfile.KeyboardLayout;
-  if IsUnset(Raw) and (PrgSetup <> nil) then Raw := PrgSetup.KeyboardLayout;
+  if IsUnset(Raw) and (ADBS <> nil) then Raw := ADBS.KeyboardLayout;
   if IsUnset(Raw) then Raw := 'US (US)';
   LayoutCode := LowerCase(FromParens(Raw));
 
   Raw := AProfile.Codepage;
-  if IsUnset(Raw) and (PrgSetup <> nil) then Raw := PrgSetup.Codepage;
+  if IsUnset(Raw) and (ADBS <> nil) then Raw := ADBS.Codepage;
   if IsUnset(Raw) then Raw := '437';
   CodepageNum := BeforeParens(Raw);
 end;
@@ -878,7 +919,8 @@ end;
   globalni DOSBoxMapperFile/LocationMap), absolutizovan. Za razliku od
   originala liniju pisemo samo ako fajl postoji (Staging inace pri svakom
   pokretanju upozorava "Failed loading mapperfile" i koristi default). }
-function ResolveMapperPath(AProfile: TGameProfile): string;
+function ResolveMapperPath(AProfile: TGameProfile;
+  ADBS: TDOSBoxSetting): string;
 var
   Raw, Res: string;
 begin
@@ -886,7 +928,7 @@ begin
   Raw := Trim(AProfile.CustomKeyMappingFile);
   if (Raw = '') or SameText(Raw, 'default') then
   begin
-    if PrgSetup <> nil then Raw := Trim(PrgSetup.DOSBoxMapperFile) else Raw := '';
+    if ADBS <> nil then Raw := Trim(ADBS.MapperFile) else Raw := '';
   end;
   if Raw = '' then Exit;
   Res := AProfile.ResolvePath(Raw);
@@ -902,7 +944,8 @@ end;
 { Oracle [dosbox] language=: profilni CustomDOSBoxLanguage ('ENGLISH' =
   bez linije; ''/'default' -> globalni DosBoxLanguageFile), pa basename
   provjera u DOSBoxLang podfolderu programa; linija samo ako fajl postoji. }
-function ResolveDosBoxLanguage(AProfile: TGameProfile): string;
+function ResolveDosBoxLanguage(AProfile: TGameProfile;
+  ADBS: TDOSBoxSetting): string;
 var
   Dirs: TStringList;
   Raw, S, T, Exe: string;
@@ -944,7 +987,8 @@ begin
   Dirs := TStringList.Create;
   try
     AddLocationDir(AProfile.CustomDOSBoxDir);
-    if PrgSetup <> nil then AddLocationDir(PrgSetup.DOSBoxLocation);
+    if ADBS <> nil then AddLocationDir(ADBS.Location)
+    else if PrgSetup <> nil then AddLocationDir(PrgSetup.DOSBoxLocation);
     Exe := BundledDOSBoxPath;
     if Exe <> '' then AddDir(IncludeTrailingPathDelimiter(ExtractFilePath(Exe)));
 
@@ -960,7 +1004,7 @@ begin
     end;
     if S = '' then
     begin
-      if PrgSetup <> nil then Raw := Trim(PrgSetup.DOSBoxLanguageFile) else Raw := '';
+      if ADBS <> nil then Raw := Trim(ADBS.LanguageFile) else Raw := '';
       if Raw <> '' then
       begin
         T := MakeAbsPath(Raw, FindProgramDir);
@@ -984,14 +1028,16 @@ end;
   slovima). Na Linuxu Windows vrijednosti nemaju smisla (SDL2 ih ne
   poznaje, DOSBox bi ostao bez videa) pa ih preskacemo; eksplicitno
   zadat SDL2 drajver (x11, wayland, ...) se prosljedjuje kakav jeste. }
-function SDLVideoDriverEnvValue: string;
+function SDLVideoDriverEnvValue(AProfile: TGameProfile): string;
 var
   V: string;
   i: Integer;
+  ADBS: TDOSBoxSetting;
 begin
   Result := '';
-  if PrgSetup = nil then Exit;
-  V := LowerCase(Trim(PrgSetup.SDLVideodriver));
+  ADBS := EffectiveDOSBoxSetting(AProfile);
+  if ADBS = nil then Exit;
+  V := LowerCase(Trim(ADBS.SDLVideodriver));
   if (V = '') or (V = 'default') or (V = 'auto') then Exit;
   for i := 1 to Length(V) do
     if not (V[i] in ['a'..'z', '0'..'9', '-', '_']) then Exit;
@@ -1040,7 +1086,7 @@ begin
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
     if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
       Lines.Add('window_size=' + AProfile.WindowResolution);
-    MapperPath := ResolveMapperPath(AProfile);
+    MapperPath := ResolveMapperPath(AProfile, EffectiveDOSBoxSetting(AProfile));
     if MapperPath <> '' then
       Lines.Add('mapperfile=' + MapperPath);
     Lines.Add('');
@@ -1052,7 +1098,7 @@ begin
       Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
     { capture_dir je u [capture] sekciji kod DOSBox Staging; dodato ispod }
     Lines.Add('memsize=' + AProfile.Memory);
-    LangPath := ResolveDosBoxLanguage(AProfile);
+    LangPath := ResolveDosBoxLanguage(AProfile, EffectiveDOSBoxSetting(AProfile));
     if LangPath <> '' then
       Lines.Add('language=' + LangPath);
     Lines.Add('');
@@ -1170,7 +1216,7 @@ begin
     Lines.Add('xms=' + BoolStr(IniB('dos', 'xms', True)));
     Lines.Add('ems=' + BoolStr(IniB('dos', 'ems', True)));
     Lines.Add('umb=' + BoolStr(IniB('dos', 'umb', True)));
-    ResolveKeyboard(AProfile, KbLayout, KbCodepage);
+    ResolveKeyboard(AProfile, EffectiveDOSBoxSetting(AProfile), KbLayout, KbCodepage);
     { Staging sintaksa: keyboard_layout=<layout> <codepage>. 'none'
       Staging odbija (upozorenje + fallback 'us'), pa liniju tada
       izostavljamo; 'keyb none ...' u autoexec-u i dalje nosi 'none'
@@ -1347,7 +1393,8 @@ begin
     end;
     // WaitOnError: prije zatvaranja otvori DOS 'pause' ako je greska
     // (DOSBox Staging nema 'waitonerror' kljuc; emuliramo autoexec 'pause').
-    if (PrgSetup = nil) or PrgSetup.WaitOnError then
+    if (EffectiveDOSBoxSetting(AProfile) = nil) or
+       EffectiveDOSBoxSetting(AProfile).WaitOnError then
       Lines.Add('@if errorlevel 1 pause');
     if AAddExit then
       Lines.Add('exit');
@@ -1364,9 +1411,10 @@ begin
         St.Free;
       end;
     end;
-    if (PrgSetup <> nil) and (Trim(PrgSetup.DOSBoxCustomSettings) <> '') then
+    if (EffectiveDOSBoxSetting(AProfile) <> nil) and
+       (Trim(EffectiveDOSBoxSetting(AProfile).CustomSettings) <> '') then
     begin
-      St := DecodeToList(PrgSetup.DOSBoxCustomSettings);
+      St := DecodeToList(EffectiveDOSBoxSetting(AProfile).CustomSettings);
       try
         Lines.AddStrings(St);
       finally
@@ -1844,7 +1892,8 @@ begin
     Params.Add('--conf');
     Params.Add(ConfPath);
     if PrgSetup <> nil then
-      AddCommandLineParams(Params, PrgSetup.DOSBoxCommandLineParameters);
+      AddCommandLineParams(Params,
+        EffectiveDOSBoxSetting(AProfile).CommandLineParameters);
   finally
     { Params se kopira u Proc ispod; osloboditi poslije spawn-a nije ovdje }
   end;
@@ -1853,10 +1902,11 @@ begin
     DataDir := AProfile.ResolvePath(AProfile.DataDir);
     if (DataDir <> '') and DirectoryExists(DataDir) then
       Proc.CurrentDirectory := DataDir;
-    SDLDriver := SDLVideoDriverEnvValue;
+    SDLDriver := SDLVideoDriverEnvValue(AProfile);
     if SDLDriver <> '' then
       RunLog('SDL_VIDEODRIVER=' + SDLDriver);
-    HideConsole := (PrgSetup <> nil) and PrgSetup.HideDOSBoxConsole;
+    HideConsole := (EffectiveDOSBoxSetting(AProfile) <> nil) and
+      EffectiveDOSBoxSetting(AProfile).HideConsole;
 {$IFDEF UNIX}
     if HideConsole or (SDLDriver <> '') then
     begin

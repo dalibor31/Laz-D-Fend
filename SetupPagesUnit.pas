@@ -94,7 +94,11 @@ type
 
   TDOSBoxPage = class(TSetupPage)
   private
-    FBundled: TCheckBox;
+    FInstallCombo: TComboBox;
+    FBtnAddInst: TBitBtn;
+    FBtnDelInst: TBitBtn;
+    FBtnRenameInst: TBitBtn;
+    FCurrentIndex: Integer;
     FDosBoxEdit: TEdit;
     FCommandLineEdit: TEdit;
     FHideConsole: TCheckBox;
@@ -110,7 +114,13 @@ type
     FCustomMemo: TMemo;
     procedure BrowseClick(Sender: TObject);
     procedure MapperBrowseClick(Sender: TObject);
-    procedure BundledClick(Sender: TObject);
+    procedure InstallComboChange(Sender: TObject);
+    procedure AddInstallClick(Sender: TObject);
+    procedure DelInstallClick(Sender: TObject);
+    procedure RenameInstallClick(Sender: TObject);
+    procedure LoadSettingIntoControls(ASetting: TDOSBoxSetting);
+    procedure SaveControlsToSetting(ASetting: TDOSBoxSetting);
+    procedure RebuildInstallCombo(ASelect: Integer);
     procedure FillLanguageList;
   public
     constructor Create(AOwner: TComponent); override;
@@ -713,40 +723,74 @@ var
   end;
 
 begin
-  FBundled := AddCheckBox('Use bundled DOSBox Staging (DOSBoxStaging folder)', 16, 76, 460);
-  FBundled.OnClick := @BundledClick;
+  AddLabel('DOSBox installation:', 16, 76, 220);
+  FInstallCombo := TComboBox.Create(Self);
+  FInstallCombo.Parent := Self;
+  FInstallCombo.Left := 16;
+  FInstallCombo.Top := 94;
+  FInstallCombo.Width := 220;
+  FInstallCombo.Height := 26;
+  FInstallCombo.Style := csDropDownList;
+  FInstallCombo.OnChange := @InstallComboChange;
+  FBtnAddInst := TBitBtn.Create(Self);
+  FBtnAddInst.Parent := Self;
+  FBtnAddInst.Left := 244;
+  FBtnAddInst.Top := 93;
+  FBtnAddInst.Width := 64;
+  FBtnAddInst.Height := 26;
+  FBtnAddInst.Caption := 'Add';
+  SetBtnGlyph(FBtnAddInst, 'add.gif');
+  FBtnAddInst.OnClick := @AddInstallClick;
+  FBtnDelInst := TBitBtn.Create(Self);
+  FBtnDelInst.Parent := Self;
+  FBtnDelInst.Left := 312;
+  FBtnDelInst.Top := 93;
+  FBtnDelInst.Width := 64;
+  FBtnDelInst.Height := 26;
+  FBtnDelInst.Caption := 'Delete';
+  SetBtnGlyph(FBtnDelInst, 'delete.gif');
+  FBtnDelInst.OnClick := @DelInstallClick;
+  FBtnRenameInst := TBitBtn.Create(Self);
+  FBtnRenameInst.Parent := Self;
+  FBtnRenameInst.Left := 380;
+  FBtnRenameInst.Top := 93;
+  FBtnRenameInst.Width := 80;
+  FBtnRenameInst.Height := 26;
+  FBtnRenameInst.Caption := 'Rename';
+  SetBtnGlyph(FBtnRenameInst, 'pencil.gif');
+  FBtnRenameInst.OnClick := @RenameInstallClick;
 
-  AddLabel('DOSBox executable or folder (blank = bundled):', 16, 100, 470);
-  FDosBoxEdit := AddEdit(16, 118, 380);
-  AddBrowseBtn(117, @BrowseClick);
+  AddLabel('DOSBox executable or folder (blank = bundled):', 16, 128, 470);
+  FDosBoxEdit := AddEdit(16, 146, 380);
+  AddBrowseBtn(145, @BrowseClick);
 
-  AddLabel('Additional command line parameters when calling DOSBox:', 16, 146, 470);
-  FCommandLineEdit := AddEdit(16, 164, 468);
+  AddLabel('Additional command line parameters when calling DOSBox:', 16, 174, 470);
+  FCommandLineEdit := AddEdit(16, 192, 468);
 
-  FHideConsole := AddCheckBox('Hide DOSBox console', 16, 194, 235);
-  FCenterWindow := AddCheckBox('Center DOSBox window', 252, 194, 235);
-  FDisableScreensaver := AddCheckBox('Disable screensaver', 16, 218, 235);
+  FHideConsole := AddCheckBox('Hide DOSBox console', 16, 222, 235);
+  FCenterWindow := AddCheckBox('Center DOSBox window', 252, 222, 235);
+  FDisableScreensaver := AddCheckBox('Disable screensaver', 16, 246, 235);
   FDisableScreensaver.Hint := 'Disable screensaver when DOSBox is running';
   FDisableScreensaver.ShowHint := True;
-  FWaitOnError := AddCheckBox('Wait before closing on error', 252, 218, 235);
+  FWaitOnError := AddCheckBox('Wait before closing on error', 252, 246, 235);
   FWaitOnError.Hint := 'Wait before closing the console if DOSBox encounters an error';
   FWaitOnError.ShowHint := True;
 
-  AddLabel('Keyboard layout:', 16, 244, 228);
-  FKeyboardCombo := AddCombo(16, 262, 228);
+  AddLabel('Keyboard layout:', 16, 272, 228);
+  FKeyboardCombo := AddCombo(16, 290, 228);
   SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
-  AddLabel('Codepage:', 256, 244, 228);
-  FCodepageCombo := AddCombo(256, 262, 228);
+  AddLabel('Codepage:', 256, 272, 228);
+  FCodepageCombo := AddCombo(256, 290, 228);
   SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
 
-  AddLabel('Keymapper config file:', 16, 292, 470);
-  FMapperEdit := AddEdit(16, 310, 380);
-  AddBrowseBtn(309, @MapperBrowseClick);
+  AddLabel('Keymapper config file:', 16, 318, 470);
+  FMapperEdit := AddEdit(16, 336, 380);
+  AddBrowseBtn(335, @MapperBrowseClick);
 
-  AddLabel('DOSBox language file:', 16, 338, 228);
-  FLangCombo := AddCombo(16, 356, 228);
-  AddLabel('SDL videodriver:', 256, 338, 228);
-  FSDLCombo := AddCombo(256, 356, 228);
+  AddLabel('DOSBox language file:', 16, 364, 228);
+  FLangCombo := AddCombo(16, 382, 228);
+  AddLabel('SDL videodriver:', 256, 364, 228);
+  FSDLCombo := AddCombo(256, 382, 228);
   FSDLCombo.Items.Add('DirectX');
   FSDLCombo.Items.Add('WinDIB');
   FSDLCombo.Items.Add('x11');
@@ -755,20 +799,81 @@ begin
   FSDLCombo.Hint := 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.';
   FSDLCombo.ShowHint := True;
 
-  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 388, 470);
+  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 414, 470);
   FCustomMemo := TMemo.Create(Self);
   FCustomMemo.Parent := Self;
   FCustomMemo.Left := 16;
-  FCustomMemo.Top := 406;
+  FCustomMemo.Top := 432;
   FCustomMemo.Width := 468;
-  FCustomMemo.Height := 66;
+  FCustomMemo.Height := 50;
   FCustomMemo.Font.Name := 'Courier New';
   FCustomMemo.ScrollBars := ssVertical;
 end;
 
-procedure TDOSBoxPage.BundledClick(Sender: TObject);
+procedure TDOSBoxPage.RebuildInstallCombo(ASelect: Integer);
+var
+  i: Integer;
 begin
-  FDosBoxEdit.Enabled := not FBundled.Checked;
+  FInstallCombo.Items.Clear;
+  FInstallCombo.Items.Add('Default');
+  for i := 1 to PrgSetup.DOSBoxSettingsCount - 1 do
+    FInstallCombo.Items.Add(PrgSetup.DOSBoxSettings[i].Name);
+  if ASelect < 0 then ASelect := 0;
+  if ASelect >= FInstallCombo.Items.Count then
+    ASelect := FInstallCombo.Items.Count - 1;
+  FInstallCombo.ItemIndex := ASelect;
+  FCurrentIndex := ASelect;
+  FBtnDelInst.Enabled := ASelect > 0;
+  FBtnRenameInst.Enabled := ASelect > 0;
+end;
+
+procedure TDOSBoxPage.InstallComboChange(Sender: TObject);
+begin
+  if FInstallCombo.ItemIndex < 0 then Exit;
+  if FCurrentIndex >= 0 then
+    SaveControlsToSetting(PrgSetup.DOSBoxSettings[FCurrentIndex]);
+  FCurrentIndex := FInstallCombo.ItemIndex;
+  FBtnDelInst.Enabled := FCurrentIndex > 0;
+  FBtnRenameInst.Enabled := FCurrentIndex > 0;
+  LoadSettingIntoControls(PrgSetup.DOSBoxSettings[FCurrentIndex]);
+end;
+
+procedure TDOSBoxPage.AddInstallClick(Sender: TObject);
+var
+  S: string;
+begin
+  if not InputQuery('New DOSBox installation', 'Name:', S) then Exit;
+  S := Trim(S);
+  if S = '' then Exit;
+  if FCurrentIndex >= 0 then
+    SaveControlsToSetting(PrgSetup.DOSBoxSettings[FCurrentIndex]);
+  RebuildInstallCombo(PrgSetup.AddDOSBoxSetting(S));
+  LoadSettingIntoControls(PrgSetup.DOSBoxSettings[FCurrentIndex]);
+end;
+
+procedure TDOSBoxPage.DelInstallClick(Sender: TObject);
+begin
+  if FCurrentIndex <= 0 then Exit;
+  if MessageDlg('Delete DOSBox installation?',
+      'Delete installation "' +
+      PrgSetup.DOSBoxSettings[FCurrentIndex].Name + '"?',
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  PrgSetup.DeleteDOSBoxSetting(FCurrentIndex);
+  RebuildInstallCombo(0);
+  LoadSettingIntoControls(PrgSetup.DOSBoxSettings[0]);
+end;
+
+procedure TDOSBoxPage.RenameInstallClick(Sender: TObject);
+var
+  S: string;
+begin
+  if FCurrentIndex <= 0 then Exit;
+  S := PrgSetup.DOSBoxSettings[FCurrentIndex].Name;
+  if not InputQuery('Rename DOSBox installation', 'Name:', S) then Exit;
+  S := Trim(S);
+  if S = '' then Exit;
+  PrgSetup.DOSBoxSettings[FCurrentIndex].Name := S;
+  RebuildInstallCombo(FCurrentIndex);
 end;
 
 procedure TDOSBoxPage.BrowseClick(Sender: TObject);
@@ -849,7 +954,10 @@ begin
   FLangFiles.Clear;
   Dirs := TStringList.Create;
   try
-    Loc := Trim(PrgSetup.DOSBoxLocation);
+    Loc := '';
+    if (FCurrentIndex >= 0) and
+       (FCurrentIndex < PrgSetup.DOSBoxSettingsCount) then
+      Loc := Trim(PrgSetup.DOSBoxSettings[FCurrentIndex].Location);
     if Loc <> '' then
     begin
       Res := MakeAbsPath(Loc, FindProgramDir);
@@ -869,25 +977,30 @@ begin
 end;
 
 procedure TDOSBoxPage.LoadSettings;
+begin
+  RebuildInstallCombo(0);
+  LoadSettingIntoControls(PrgSetup.DOSBoxSettings[0]);
+end;
+
+procedure TDOSBoxPage.LoadSettingIntoControls(ASetting: TDOSBoxSetting);
 var
   Stored, Base: string;
   i: Integer;
 begin
-  FBundled.Checked := PrgSetup.DOSBoxLocation = '';
-  FDosBoxEdit.Text := PrgSetup.DOSBoxLocation;
-  FDosBoxEdit.Enabled := not FBundled.Checked;
-  FCommandLineEdit.Text := PrgSetup.DOSBoxCommandLineParameters;
-  FHideConsole.Checked := PrgSetup.HideDOSBoxConsole;
-  FCenterWindow.Checked := PrgSetup.CenterDOSBoxWindow;
-  FDisableScreensaver.Checked := PrgSetup.DisableScreensaver;
-  FWaitOnError.Checked := PrgSetup.WaitOnError;
+  if ASetting = nil then Exit;
+  FDosBoxEdit.Text := ASetting.Location;
+  FCommandLineEdit.Text := ASetting.CommandLineParameters;
+  FHideConsole.Checked := ASetting.HideConsole;
+  FCenterWindow.Checked := ASetting.CenterWindow;
+  FDisableScreensaver.Checked := ASetting.DisableScreensaver;
+  FWaitOnError.Checked := ASetting.WaitOnError;
 
-  SelectComboValue(FKeyboardCombo, PrgSetup.KeyboardLayout, 0);
-  SelectComboValue(FCodepageCombo, PrgSetup.Codepage, 1);
-  FMapperEdit.Text := PrgSetup.DOSBoxMapperFile;
+  SelectComboValue(FKeyboardCombo, ASetting.KeyboardLayout, 0);
+  SelectComboValue(FCodepageCombo, ASetting.Codepage, 1);
+  FMapperEdit.Text := ASetting.MapperFile;
 
   FillLanguageList;
-  Stored := Trim(PrgSetup.DOSBoxLanguageFile);
+  Stored := Trim(ASetting.LanguageFile);
   FLangCombo.ItemIndex := -1;
   for i := 0 to FLangFiles.Count - 1 do
     if SameText(FLangFiles[i], Stored) then
@@ -917,45 +1030,47 @@ begin
   if FLangCombo.ItemIndex < 0 then
     FLangCombo.Text := Stored;
 
-  SelectComboValue(FSDLCombo, PrgSetup.SDLVideodriver, 0);
+  SelectComboValue(FSDLCombo, ASetting.SDLVideodriver, 0);
   if Trim(FSDLCombo.Text) = '' then
     FSDLCombo.Text := 'DirectX';
 
-  FCustomMemo.Text := DecodeMultiline(PrgSetup.DOSBoxCustomSettings);
+  FCustomMemo.Text := DecodeMultiline(ASetting.CustomSettings);
 end;
 
 procedure TDOSBoxPage.SaveSettings;
+begin
+  if (FCurrentIndex >= 0) and (FCurrentIndex < PrgSetup.DOSBoxSettingsCount) then
+    SaveControlsToSetting(PrgSetup.DOSBoxSettings[FCurrentIndex]);
+end;
+
+procedure TDOSBoxPage.SaveControlsToSetting(ASetting: TDOSBoxSetting);
 var
   LangValue: string;
 begin
-  if FBundled.Checked then
-    PrgSetup.DOSBoxLocation := ''
-  else
-    PrgSetup.DOSBoxLocation := Trim(FDosBoxEdit.Text);
-  PrgSetup.DOSBoxCommandLineParameters := Trim(FCommandLineEdit.Text);
-  PrgSetup.HideDOSBoxConsole := FHideConsole.Checked;
-  PrgSetup.CenterDOSBoxWindow := FCenterWindow.Checked;
-  PrgSetup.DisableScreensaver := FDisableScreensaver.Checked;
-  PrgSetup.WaitOnError := FWaitOnError.Checked;
+  if ASetting = nil then Exit;
+  ASetting.Location := Trim(FDosBoxEdit.Text);
+  ASetting.CommandLineParameters := Trim(FCommandLineEdit.Text);
+  ASetting.HideConsole := FHideConsole.Checked;
+  ASetting.CenterWindow := FCenterWindow.Checked;
+  ASetting.DisableScreensaver := FDisableScreensaver.Checked;
+  ASetting.WaitOnError := FWaitOnError.Checked;
 
-  PrgSetup.KeyboardLayout := Trim(FKeyboardCombo.Text);
-  PrgSetup.Codepage := Trim(FCodepageCombo.Text);
-  PrgSetup.DOSBoxMapperFile := Trim(FMapperEdit.Text);
+  ASetting.KeyboardLayout := Trim(FKeyboardCombo.Text);
+  ASetting.Codepage := Trim(FCodepageCombo.Text);
+  ASetting.MapperFile := Trim(FMapperEdit.Text);
   if (FLangCombo.ItemIndex >= 0) and (FLangCombo.ItemIndex < FLangFiles.Count) and
      (FLangFiles[FLangCombo.ItemIndex] <> '') then
     LangValue := FLangFiles[FLangCombo.ItemIndex]
   else
     LangValue := Trim(FLangCombo.Text);
-  PrgSetup.DOSBoxLanguageFile := LangValue;
-  PrgSetup.SDLVideodriver := Trim(FSDLCombo.Text);
-  PrgSetup.DOSBoxCustomSettings := EncodeMultiline(FCustomMemo.Text);
+  ASetting.LanguageFile := LangValue;
+  ASetting.SDLVideodriver := Trim(FSDLCombo.Text);
+  ASetting.CustomSettings := EncodeMultiline(FCustomMemo.Text);
 end;
 
 procedure TDOSBoxPage.RestoreDefaults;
 begin
-  FBundled.Checked := True;
   FDosBoxEdit.Text := '';
-  FDosBoxEdit.Enabled := False;
   FCommandLineEdit.Text := '';
   FHideConsole.Checked := True;
   FCenterWindow.Checked := False;

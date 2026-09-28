@@ -14,7 +14,7 @@ unit DialogIconsUnit;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Buttons, PrgSetupUnit;
+  Classes, SysUtils, Types, Graphics, Buttons, PrgSetupUnit;
 
 function IconSetImageFile(const AGif: string): string;
 function LoadDialogIconBitmap(const AGif: string): TBitmap;
@@ -71,8 +71,18 @@ begin
     end;
     if Pic.Graphic = nil then Exit;
     Result := TBitmap.Create;
-    Result.SetSize(Pic.Width, Pic.Height);
-    Result.Canvas.Draw(0, 0, Pic.Graphic);
+    if (Pic.Width > 16) or (Pic.Height > 16) then
+    begin
+      { npr. dosbox.ico ima 256x256 sloj; meni/dugme ikonice su 16px }
+      Result.SetSize(16, 16);
+      Result.Canvas.Brush.Style := bsClear;
+      Result.Canvas.StretchDraw(Rect(0, 0, 16, 16), Pic.Graphic);
+    end
+    else
+    begin
+      Result.SetSize(Pic.Width, Pic.Height);
+      Result.Canvas.Draw(0, 0, Pic.Graphic);
+    end;
   finally
     Pic.Free;
   end;

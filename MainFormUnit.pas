@@ -614,6 +614,9 @@ procedure TMainForm.ApplyToolbarIcons;
         Exit;
       end;
       if Pic.Graphic = nil then Exit;
+      if Pic.Graphic is TCustomIcon then
+        TCustomIcon(Pic.Graphic).Current :=
+          TCustomIcon(Pic.Graphic).GetBestIndexForSize(Types.Size(16, 16));
       Result := Graphics.TBitmap.Create;
       if (Pic.Width > 16) or (Pic.Height > 16) then
       begin

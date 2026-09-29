@@ -70,6 +70,11 @@ begin
       Exit;
     end;
     if Pic.Graphic = nil then Exit;
+    { .ico: izaberi 16px sloj umjesto skaliranja najveceg (256px bi
+      pri smanjenju dao pruge/moar) }
+    if Pic.Graphic is TCustomIcon then
+      TCustomIcon(Pic.Graphic).Current :=
+        TCustomIcon(Pic.Graphic).GetBestIndexForSize(Size(16, 16));
     Result := TBitmap.Create;
     if (Pic.Width > 16) or (Pic.Height > 16) then
     begin

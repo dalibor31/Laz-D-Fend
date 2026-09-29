@@ -88,6 +88,9 @@ begin
       Result.SetSize(Pic.Width, Pic.Height);
       Result.Canvas.Draw(0, 0, Pic.Graphic);
     end;
+    { Canvas.Draw pravi masku providnosti; widgeti je koriste samo
+      uz Transparent=True (inace providni pikseli ostaju crni kvadrat) }
+    Result.Transparent := True;
   finally
     Pic.Free;
   end;

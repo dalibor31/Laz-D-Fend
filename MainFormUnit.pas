@@ -306,9 +306,12 @@ begin
     DH := Round(SH * Scale);
     Result := Graphics.TBitmap.Create;
     Result.SetSize(W, H);
-    Result.Canvas.Brush.Color := clBtnFace;
+    { providna pozadina umjesto clBtnFace kvadrata (maska se pravi
+      pri crtanju providnog grafika; Transparent=True je aktivira) }
+    Result.Canvas.Brush.Style := bsClear;
     Result.Canvas.FillRect(0, 0, W, H);
     Result.Canvas.StretchDraw(Types.Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
+    Result.Transparent := True;
   finally
     Pic.Free;
   end;
@@ -630,6 +633,7 @@ procedure TMainForm.ApplyToolbarIcons;
         Result.SetSize(Pic.Width, Pic.Height);
         Result.Canvas.Draw(0, 0, Pic.Graphic);
       end;
+      Result.Transparent := True;
     finally
       Pic.Free;
     end;

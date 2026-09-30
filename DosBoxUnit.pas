@@ -1054,7 +1054,8 @@ function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
 var
   Lines: TStringList;
   i: Integer;
-  KbLayout, KbCodepage, MapperPath, LangPath: string;
+  KbLayout, KbCodepage, MapperPath, LangPath, PxShader: string;
+  VRam: Integer;
   ExeAbs, ExeDir, BestLetter, BestInside, MidiDevice: string;
   GusDma, SbDmaC, SbHdmaC: Integer;
   GusOn: Boolean;
@@ -1089,6 +1090,18 @@ begin
     MapperPath := ResolveMapperPath(AProfile, EffectiveDOSBoxSetting(AProfile));
     if MapperPath <> '' then
       Lines.Add('mapperfile=' + MapperPath);
+    if (PrgSetup <> nil) and PrgSetup.AllowPixelShader then
+    begin
+      PxShader := Trim(IniS('vga', 'PixelShader', ''));
+      if SameText(PxShader, 'none') then PxShader := '';
+      if PxShader <> '' then
+      begin
+        if (Length(PxShader) < 3) or
+           (not SameText(Copy(PxShader, Length(PxShader) - 2, 3), '.fx')) then
+          PxShader := PxShader + '.fx';
+        Lines.Add('pixelshader=' + PxShader);
+      end;
+    end;
     Lines.Add('');
 
     Lines.Add('[dosbox]');
@@ -1101,6 +1114,15 @@ begin
     LangPath := ResolveDosBoxLanguage(AProfile, EffectiveDOSBoxSetting(AProfile));
     if LangPath <> '' then
       Lines.Add('language=' + LangPath);
+    if (PrgSetup <> nil) and PrgSetup.AllowVGAChipsetSettings then
+    begin
+      VRam := IniI('vga', 'videoram', 2048);
+      if (VRam mod 1024) <> 0 then
+        VRam := (VRam div 1024) + 1
+      else
+        VRam := VRam div 1024;
+      Lines.Add('vmemsize=' + IntToStr(VRam));
+    end;
     Lines.Add('');
 
     Lines.Add('[render]');
@@ -1212,6 +1234,49 @@ begin
       Lines.Add('');
     end;
 
+    { DOSBox extended sekcije (oracle BuildConfFile, iza Allow* gate-a) }
+    if (PrgSetup <> nil) and PrgSetup.AllowVGAChipsetSettings then
+    begin
+      Lines.Add('[vga]');
+      Lines.Add('svgachipset=' + IniS('vga', 'svgachipset', 's3'));
+      Lines.Add('videoram=' + IntToStr(IniI('vga', 'videoram', 2048)));
+      Lines.Add('');
+    end;
+    if (PrgSetup <> nil) and PrgSetup.AllowPrinterSettings then
+    begin
+      Lines.Add('[printer]');
+      Lines.Add('printer=' + BoolStr(IniB('printer', 'printer', False)));
+      if Trim(AProfile.CaptureDir) <> '' then
+        Lines.Add('docpath=' + AProfile.ResolvePath(AProfile.CaptureDir))
+      else
+        Lines.Add('docpath=');
+      Lines.Add('dpi=' + IntToStr(IniI('printer', 'dpi', 360)));
+      Lines.Add('width=' + IntToStr(IniI('printer', 'width', 85)));
+      Lines.Add('height=' + IntToStr(IniI('printer', 'height', 110)));
+      Lines.Add('printoutput=' + IniS('printer', 'printoutput', 'ps'));
+      Lines.Add('multipage=' + BoolStr(IniB('printer', 'multipage', False)));
+      Lines.Add('');
+    end;
+    if (PrgSetup <> nil) and PrgSetup.AllowNe2000 then
+    begin
+      Lines.Add('[ne2000]');
+      Lines.Add('ne2000=' + BoolStr(IniB('ne2000', 'ne2000', False)));
+      Lines.Add('nicbase=' + IniS('ne2000', 'ne2000base', '300'));
+      Lines.Add('nicirq=' + IntToStr(IniI('ne2000', 'ne2000irq', 3)));
+      Lines.Add('macaddr=' + IniS('ne2000', 'macaddress', 'AC:DE:48:88:99:AA'));
+      Lines.Add('realnic=' + IniS('ne2000', 'realinterface', ''));
+      Lines.Add('');
+    end;
+    if (PrgSetup <> nil) and PrgSetup.AllowInnova then
+    begin
+      Lines.Add('[innova]');
+      Lines.Add('innova=' + BoolStr(IniB('innova', 'innova', False)));
+      Lines.Add('samplerate=' + IntToStr(IniI('innova', 'samplerate', 22050)));
+      Lines.Add('sidbase=' + IniS('innova', 'sidbase', '260'));
+      Lines.Add('quality=' + IntToStr(IniI('innova', 'quality', 1)));
+      Lines.Add('');
+    end;
+
     Lines.Add('[dos]');
     Lines.Add('xms=' + BoolStr(IniB('dos', 'xms', True)));
     Lines.Add('ems=' + BoolStr(IniB('dos', 'ems', True)));
@@ -1248,6 +1313,12 @@ begin
       Lines.Add('keyb ' + KbLayout + ' ' + KbCodepage)
     else
       Lines.Add('keyb ' + KbLayout);
+    if (PrgSetup <> nil) and PrgSetup.AllowTextModeLineChange then
+    begin
+      VRam := IniI('render', 'TextModeLines', 25);
+      if VRam = 28 then Lines.Add('Z:\28.COM');
+      if VRam = 50 then Lines.Add('Z:\50.COM');
+    end;
 
     // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
     if AProfile.Mounts.Count = 0 then

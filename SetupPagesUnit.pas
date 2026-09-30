@@ -296,6 +296,43 @@ type
     procedure BuildPage; override;
   end;
 
+  TDOSBoxExtPage = class(TSetupPage)
+  private
+    FChkMultiFloppy: TCheckBox;
+    FChkPhysFS: TCheckBox;
+    FChkTextMode: TCheckBox;
+    FChkGlide: TCheckBox;
+    FChkVGA: TCheckBox;
+    FChkPixelShader: TCheckBox;
+    FChkInnova: TCheckBox;
+    FChkPrinter: TCheckBox;
+    FChkNe2000: TCheckBox;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TGlobalDOSBoxPage = class(TSetupPage)
+  private
+    FChkMinimize: TCheckBox;
+    FChkRestore: TCheckBox;
+    FChkShortNames: TCheckBox;
+    FChkShortWarnings: TCheckBox;
+    FChkCreateConf: TCheckBox;
+    FTimeoutSpin: TSpinEdit;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -2113,6 +2150,142 @@ end;
 procedure TIconModePage.RestoreDefaults;
 begin
   FIconSizeGroup.ItemIndex := 1;
+end;
+
+{ TDOSBoxExtPage }
+
+constructor TDOSBoxExtPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'DOSBox extended';
+  FDescription := 'Extended DOSBox features and CVS settings.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TDOSBoxExtPage.BuildPage;
+var
+  L: TLabel;
+begin
+  L := AddLabel('Mount dialog:', 16, 78, 300);
+  L.Font.Style := [fsBold];
+  FChkMultiFloppy := AddCheckBox('Allow mounting multiple floppy images', 16, 100, 460);
+  FChkPhysFS := AddCheckBox('Allow PhysFS mounts', 16, 124, 460);
+  L := AddLabel('Graphics:', 16, 156, 300);
+  L.Font.Style := [fsBold];
+  FChkTextMode := AddCheckBox('Extended text mode (28/50 lines)', 16, 178, 460);
+  FChkGlide := AddCheckBox('Glide emulation (Voodoo) settings', 16, 202, 460);
+  FChkVGA := AddCheckBox('VGA chipset settings', 16, 226, 460);
+  FChkPixelShader := AddCheckBox('Pixel shader', 16, 250, 460);
+  L := AddLabel('Sound:', 16, 282, 300);
+  L.Font.Style := [fsBold];
+  FChkInnova := AddCheckBox('Innova SSI-2001', 16, 304, 460);
+  L := AddLabel('Printer:', 16, 336, 300);
+  L.Font.Style := [fsBold];
+  FChkPrinter := AddCheckBox('Printer emulation', 16, 358, 460);
+  L := AddLabel('Network:', 16, 390, 300);
+  L.Font.Style := [fsBold];
+  FChkNe2000 := AddCheckBox('NE2000 network adapter', 16, 412, 460);
+end;
+
+procedure TDOSBoxExtPage.LoadSettings;
+begin
+  FChkMultiFloppy.Checked := PrgSetup.AllowMultiFloppyImagesMount;
+  FChkPhysFS.Checked := PrgSetup.AllowPhysFSUsage;
+  FChkTextMode.Checked := PrgSetup.AllowTextModeLineChange;
+  FChkGlide.Checked := PrgSetup.AllowGlideSettings;
+  FChkVGA.Checked := PrgSetup.AllowVGAChipsetSettings;
+  FChkPixelShader.Checked := PrgSetup.AllowPixelShader;
+  FChkInnova.Checked := PrgSetup.AllowInnova;
+  FChkPrinter.Checked := PrgSetup.AllowPrinterSettings;
+  FChkNe2000.Checked := PrgSetup.AllowNe2000;
+end;
+
+procedure TDOSBoxExtPage.SaveSettings;
+begin
+  PrgSetup.AllowMultiFloppyImagesMount := FChkMultiFloppy.Checked;
+  PrgSetup.AllowPhysFSUsage := FChkPhysFS.Checked;
+  PrgSetup.AllowTextModeLineChange := FChkTextMode.Checked;
+  PrgSetup.AllowGlideSettings := FChkGlide.Checked;
+  PrgSetup.AllowVGAChipsetSettings := FChkVGA.Checked;
+  PrgSetup.AllowPixelShader := FChkPixelShader.Checked;
+  PrgSetup.AllowInnova := FChkInnova.Checked;
+  PrgSetup.AllowPrinterSettings := FChkPrinter.Checked;
+  PrgSetup.AllowNe2000 := FChkNe2000.Checked;
+end;
+
+procedure TDOSBoxExtPage.RestoreDefaults;
+begin
+  FChkMultiFloppy.Checked := False;
+  FChkPhysFS.Checked := False;
+  FChkTextMode.Checked := False;
+  FChkGlide.Checked := False;
+  FChkVGA.Checked := False;
+  FChkPixelShader.Checked := False;
+  FChkInnova.Checked := False;
+  FChkPrinter.Checked := False;
+  FChkNe2000.Checked := False;
+end;
+
+{ TGlobalDOSBoxPage }
+
+constructor TGlobalDOSBoxPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Global DOSBox settings';
+  FDescription := 'Global settings that apply to all DOSBox installations.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TGlobalDOSBoxPage.BuildPage;
+begin
+  FChkMinimize := AddCheckBox('Minimize D-Fend Reloaded when DOSBox starts', 16, 78, 460);
+  FChkRestore := AddCheckBox('Restore window when DOSBox closes', 16, 102, 460);
+  FChkShortNames := AddCheckBox('Use short folder names', 16, 126, 460);
+  FChkShortNames.Hint := 'No effect on Linux (host short names are a Windows concept)';
+  FChkShortNames.ShowHint := True;
+  FChkShortWarnings := AddCheckBox('Show warnings for short folder names', 16, 150, 460);
+  FChkCreateConf := AddCheckBox('Create conf files for profiles on save', 16, 174, 460);
+  AddLabel('Show dialog to fix problems if DOSBox closes in less than this number of seconds:',
+    16, 214, 470, True, 30);
+  FTimeoutSpin := TSpinEdit.Create(Self);
+  FTimeoutSpin.Parent := Self;
+  FTimeoutSpin.Left := 16;
+  FTimeoutSpin.Top := 248;
+  FTimeoutSpin.Width := 80;
+  FTimeoutSpin.Height := 24;
+  FTimeoutSpin.MinValue := 0;
+  FTimeoutSpin.MaxValue := 120;
+  AddLabel('seconds', 104, 252, 80);
+end;
+
+procedure TGlobalDOSBoxPage.LoadSettings;
+begin
+  FChkMinimize.Checked := PrgSetup.MinimizeMain;
+  FChkRestore.Checked := PrgSetup.RestoreWindowWhenDOSBoxCloses;
+  FChkShortNames.Checked := PrgSetup.UseShortFolderNames;
+  FChkShortWarnings.Checked := PrgSetup.ShowShortNameWarnings;
+  FChkCreateConf.Checked := PrgSetup.CreateConfFilesForProfiles;
+  FTimeoutSpin.Value := PrgSetup.DOSBoxStartFailedTimeout;
+end;
+
+procedure TGlobalDOSBoxPage.SaveSettings;
+begin
+  PrgSetup.MinimizeMain := FChkMinimize.Checked;
+  PrgSetup.RestoreWindowWhenDOSBoxCloses := FChkRestore.Checked;
+  PrgSetup.UseShortFolderNames := FChkShortNames.Checked;
+  PrgSetup.ShowShortNameWarnings := FChkShortWarnings.Checked;
+  PrgSetup.CreateConfFilesForProfiles := FChkCreateConf.Checked;
+  PrgSetup.DOSBoxStartFailedTimeout := FTimeoutSpin.Value;
+end;
+
+procedure TGlobalDOSBoxPage.RestoreDefaults;
+begin
+  FChkMinimize.Checked := False;
+  FChkRestore.Checked := False;
+  FChkShortNames.Checked := True;
+  FChkShortWarnings.Checked := True;
+  FChkCreateConf.Checked := False;
+  FTimeoutSpin.Value := 3;
 end;
 
 { TViewerPage }

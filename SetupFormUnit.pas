@@ -220,10 +220,8 @@ begin
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Programs',
     'External programs used by the program.'));
   AddPage(Root, TDOSBoxPage.Create(Self));
-  N := AddPage(Root, TPlaceholderPage.Create(Self, 'Global DOSBox settings',
-    'Global settings that apply to all DOSBox installations.'));
-  AddPage(N, TPlaceholderPage.Create(Self, 'DOSBox extended',
-    'Extended DOSBox features and CVS settings.'));
+  N := AddPage(Root, TGlobalDOSBoxPage.Create(Self));
+  AddPage(N, TDOSBoxExtPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'FreeDOS',
     'Path to FreeDOS and FreeDOS options.'));
   AddPage(Root, TPlaceholderPage.Create(Self, 'QBasic',

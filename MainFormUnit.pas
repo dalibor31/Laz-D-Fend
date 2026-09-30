@@ -223,6 +223,7 @@ type
     procedure LoadInitialProfiles;
     function SaveProfileAsNew(P: TGameProfile): Boolean;
     procedure SaveProfileQuiet(P: TGameProfile);
+    procedure MaybeCreateConfFile(P: TGameProfile);
     procedure RenameProfileFileIfNeeded(P: TGameProfile);
     function StoredPath(const AAbsPath: string): string;
   public
@@ -452,6 +453,7 @@ begin
     Inc(N);
   end;
   Result := P.SaveToFile(FileName);
+  if Result then MaybeCreateConfFile(P);
 end;
 
 { RenameProfFileOnRenamingProfile (oracle ModernProfileEditorBaseFrame):
@@ -481,6 +483,21 @@ begin
     P.ProfileFile := NewFile;
 end;
 
+{ CreateConfFilesForProfiles (oracle GameDB.CreateConfFilesOnSave):
+  pri snimanju profila pise i <ime>.conf pored .prof fajla }
+procedure TMainForm.MaybeCreateConfFile(P: TGameProfile);
+begin
+  if (PrgSetup = nil) or (not PrgSetup.CreateConfFilesForProfiles) then Exit;
+  if (P = nil) or (P.ProfileFile = '') or (Trim(P.GameExe) = '') then Exit;
+  try
+    WriteProfileConfEx(P, ChangeFileExt(P.ProfileFile, '.conf'),
+      P.GameExe, P.GameParameters,
+      P.IniReadBool('Extra', 'CloseOnExit', False));
+  except
+    // .conf je pomocni izlaz, ne smije rusiti snimanje profila
+  end;
+end;
+
 procedure TMainForm.SaveProfileQuiet(P: TGameProfile);
 begin
   if (P = nil) or (P.ProfileFile = '') then Exit;
@@ -489,6 +506,7 @@ begin
   except
     // snimanje u pozadini ne smije rusiti program
   end;
+  MaybeCreateConfFile(P);
 end;
 
 procedure TMainForm.FormCreate(Sender: TObject);

@@ -37,6 +37,9 @@ function WriteProfileConf(AProfile: TGameProfile; const AConfPath: string): Bool
 function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
   const AExe, AParams: string; AAddExit: Boolean): Boolean;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
+{ Posljednji pokrenuti DOSBox proces (za MinimizeOnDosBoxStart /
+  RestoreWhenDOSBoxCloses u glavnoj formi) }
+function DOSBoxProcessActive: Boolean;
 { Pokrece setup exe profila (original: Run setup). }
 function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
 { Import DOSBox .conf fajla u profil (oracle ImportConfFileData +
@@ -1875,6 +1878,9 @@ begin
   Result := not SameText(AActual, AStored);
 end;
 
+var
+  LastDOSBoxProc: TProcess = nil;
+
 function LaunchExeInternal(AProfile: TGameProfile; const AExe, AParams,
   AConfPrefix: string; AAddExit: Boolean; out AError: string): Boolean;
 var
@@ -2038,6 +2044,12 @@ begin
     Proc.Execute;
     Result := True;
     RunLog('TProcess.Execute OK (app NE potvrdjuje da je igra pokrenula)');
+    { vlasnistvo nad procesom prelazi na LastDOSBoxProc (pracenje
+      za restore-on-close); prethodni objekat se oslobadja }
+    if LastDOSBoxProc <> nil then
+      FreeAndNil(LastDOSBoxProc);
+    LastDOSBoxProc := Proc;
+    Proc := nil;
   except
     on E: Exception do
     begin
@@ -2046,7 +2058,12 @@ begin
       RunLog('FAIL spawn: ' + AError);
     end;
   end;
-  Proc.Free;
+  if Proc <> nil then Proc.Free;
+end;
+
+function DOSBoxProcessActive: Boolean;
+begin
+  Result := (LastDOSBoxProc <> nil) and LastDOSBoxProc.Active;
 end;
 
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
@@ -2082,5 +2099,8 @@ begin
   Result := LaunchExeInternal(AProfile, AProfile.SetupExe, AProfile.SetupParameters,
     'setup-', CloseOnExit, AError);
 end;
+
+finalization
+  FreeAndNil(LastDOSBoxProc);
 
 end.

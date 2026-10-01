@@ -127,6 +127,7 @@ type
     procedure MenuRunScummVMClick(Sender: TObject);
     function LaunchSelectedScummVM(P: TGameProfile): Boolean;
     procedure AppIdleScumm(Sender: TObject; var Done: Boolean);
+    procedure MinimizeForDOSBoxStart;
     function CheckChecksumBeforeRun(P: TGameProfile; ASetup: Boolean): Boolean;
     procedure ApplyMainGeometry;
     procedure ApplyGamesListAppearance;
@@ -180,6 +181,7 @@ type
     FTestShown: Boolean;
     FProfilesDir: string;
     FScummProc: TProcess;
+    FMinimizedForDOSBox: Boolean;
     FBtnClose: TBitBtn;
     FToolbarBgPic: TPicture;
     FTrayIcon: TTrayIcon;
@@ -2477,9 +2479,30 @@ begin
   LaunchSelectedScummVM(P);
 end;
 
+procedure TMainForm.MinimizeForDOSBoxStart;
+begin
+  if (PrgSetup <> nil) and PrgSetup.MinimizeMain and
+     (WindowState <> wsMinimized) then
+  begin
+    WindowState := wsMinimized;
+    FMinimizedForDOSBox := True;
+  end;
+end;
+
 procedure TMainForm.AppIdleScumm(Sender: TObject; var Done: Boolean);
 begin
   Done := True;
+  if FMinimizedForDOSBox and (not DOSBoxProcessActive) then
+  begin
+    if (PrgSetup <> nil) and PrgSetup.RestoreWindowWhenDOSBoxCloses and
+       (WindowState = wsMinimized) then
+    begin
+      WindowState := wsNormal;
+      Visible := True;
+      if FTrayIcon <> nil then FTrayIcon.Visible := False;
+    end;
+    FMinimizedForDOSBox := False;
+  end;
   if (FScummProc <> nil) and (not FScummProc.Active) then
   begin
     if FScummMinimizedByUs and (PrgSetup <> nil) and
@@ -2525,6 +2548,7 @@ begin
   if LaunchProfile(P, Err) then
   begin
     AddRecentGame(P.Name);
+    MinimizeForDOSBoxStart;
     SetStatus('Started with DOSBox Staging: ' + P.Name +
       ' (if nothing appears, see DOSBox output / errorlevel)');
   end
@@ -2566,7 +2590,10 @@ begin
     Exit;
   end;
   if LaunchSetupProfile(P, Err) then
-    SetStatus('Setup started with DOSBox Staging: ' + P.Name)
+  begin
+    MinimizeForDOSBoxStart;
+    SetStatus('Setup started with DOSBox Staging: ' + P.Name);
+  end
   else
   begin
     SetStatus(Err);

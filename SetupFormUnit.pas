@@ -124,7 +124,6 @@ const
 var
   i: Integer;
   Bmp: TBitmap;
-  Pic: TPicture;
 begin
   FTreeImages := TImageList.Create(Self);
   FTreeImages.Width := 16;
@@ -137,21 +136,10 @@ begin
       Bmp := LoadDialogIconBitmap(SlotGif[i]);
     if (Bmp = nil) and (i = 4) then
     begin
-      { slot 4 = DOSBox ikona (oracle builtin): IconLibrary/dosbox.ico }
-      Pic := TPicture.Create;
-      try
-        try
-          Pic.LoadFromFile(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico');
-          Bmp := TBitmap.Create;
-          Bmp.SetSize(16, 16);
-          Bmp.Canvas.Draw(0, 0, Pic.Graphic);
-        except
-          Bmp.Free;
-          Bmp := nil;
-        end;
-      finally
-        Pic.Free;
-      end;
+      { slot 4 = DOSBox ikona (oracle builtin): centralni loader bira
+        pravi 16x16 sloj iz dosbox.ico (direktan Draw 256px slike na
+        16px bitmapu je davao pruge) }
+      Bmp := LoadDialogIconBitmap('dosbox.gif');
     end;
     if Bmp = nil then
     begin

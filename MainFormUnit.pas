@@ -298,6 +298,11 @@ begin
     except
       Exit;
     end;
+    { .ico: izaberi sloj za ciljnu velicinu (najveci sloj 256px bi se
+      pri smanjenju na 16/32px isprugao) }
+    if Pic.Graphic is TCustomIcon then
+      TCustomIcon(Pic.Graphic).Current :=
+        TCustomIcon(Pic.Graphic).GetBestIndexForSize(Types.Size(W, H));
     SW := Pic.Width;
     SH := Pic.Height;
     if (SW <= 0) or (SH <= 0) then Exit;

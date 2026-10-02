@@ -1057,7 +1057,7 @@ function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
 var
   Lines: TStringList;
   i: Integer;
-  KbLayout, KbCodepage, MapperPath, LangPath, PxShader: string;
+  KbLayout, KbCodepage, MapperPath, LangPath, PxShader, TmpS: string;
   VRam: Integer;
   ExeAbs, ExeDir, BestLetter, BestInside, MidiDevice: string;
   GusDma, SbDmaC, SbHdmaC: Integer;
@@ -1086,10 +1086,18 @@ begin
     { [sdl] - BuildConfFile originala }
     Lines.Add('[sdl]');
     Lines.Add('fullscreen=' + BoolStr(AProfile.Fullscreen));
+    Lines.Add('fulldouble=' + BoolStr(IniB('sdl', 'fulldouble', False)));
     if (AProfile.FullscreenResolution <> 'original') and (AProfile.FullscreenResolution <> '0x0') then
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
     if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
       Lines.Add('window_size=' + AProfile.WindowResolution);
+    if Trim(AProfile.Output) <> '' then
+      Lines.Add('output=' + Trim(AProfile.Output));
+    Lines.Add('autolock=' + BoolStr(IniB('sdl', 'autolock', True)));
+    Lines.Add('sensitivity=' + IntToStr(IniI('sdl', 'sensitivity', 100)));
+    Lines.Add('usescancodes=' +
+      BoolStr(IniB('sdl', 'usescancodes', IniB('sdl', 'usecancodes', True))));
+    Lines.Add('priority=' + IniS('sdl', 'priority', 'higher,normal'));
     MapperPath := ResolveMapperPath(AProfile, EffectiveDOSBoxSetting(AProfile));
     if MapperPath <> '' then
       Lines.Add('mapperfile=' + MapperPath);
@@ -1129,7 +1137,9 @@ begin
     Lines.Add('');
 
     Lines.Add('[render]');
+    Lines.Add('frameskip=' + IntToStr(IniI('render', 'frameskip', 0)));
     Lines.Add('aspect=' + BoolStr(IniB('render', 'aspect', True)));
+    Lines.Add('scaler=' + IniS('render', 'scaler', 'normal2x'));
     Lines.Add('shader=crt-auto');
     Lines.Add('');
 
@@ -1158,6 +1168,9 @@ begin
     MidiDevice := IniS('midi', 'device', 'port');
     if (MidiDevice = '') or SameText(MidiDevice, 'default') then MidiDevice := 'port';
     Lines.Add('mididevice=' + MidiDevice);
+    TmpS := Trim(IniS('midi', 'config', ''));
+    if TmpS <> '' then
+      Lines.Add('midiconfig=' + TmpS);
     Lines.Add('');
 
     if AProfile.CaptureDir <> '' then
@@ -1175,6 +1188,8 @@ begin
     Lines.Add('hdma=' + IntToStr(IniI('sblaster', 'hdma', 5)));
     Lines.Add('sbmixer=' + BoolStr(IniB('sblaster', 'mixer', True)));
     Lines.Add('oplmode=' + IniS('sblaster', 'oplmode', 'auto'));
+    Lines.Add('oplrate=' + IntToStr(IniI('sblaster', 'oplrate', 44100)));
+    Lines.Add('oplemu=' + IniS('sblaster', 'oplemu', 'default'));
     Lines.Add('');
 
     Lines.Add('[voodoo]');
@@ -1187,6 +1202,7 @@ begin
     Lines.Add('[gus]');
     GusOn := IniB('gus', 'gus', False);
     Lines.Add('gus=' + BoolStr(GusOn));
+    Lines.Add('gusrate=' + IntToStr(IniI('gus', 'gusrate', 44100)));
     Lines.Add('gusbase=' + IniS('gus', 'gusbase', '240'));
     Lines.Add('gusirq=' + IntToStr(IniI('gus', 'irq1', IniI('gus', 'gusirq', 5))));
     GusDma := IniI('gus', 'dma1', IniI('gus', 'gusdma', 3));
@@ -1212,7 +1228,10 @@ begin
 
     Lines.Add('[speaker]');
     if IniB('speaker', 'pcspeaker', True) then Lines.Add('pcspeaker=impulse') else Lines.Add('pcspeaker=none');
+    Lines.Add('pcrate=' + IntToStr(IniI('speaker', 'pcrate', 44100)));
     Lines.Add('tandy=' + IniS('speaker', 'tandy', 'auto'));
+    Lines.Add('tandyrate=' + IntToStr(IniI('speaker', 'tandyrate', 44100)));
+    Lines.Add('disney=' + BoolStr(IniB('speaker', 'disney', True)));
     Lines.Add('');
 
     Lines.Add('[joystick]');
@@ -1322,6 +1341,25 @@ begin
       if VRam = 28 then Lines.Add('Z:\28.COM');
       if VRam = 50 then Lines.Add('Z:\50.COM');
     end;
+    { oracle BuildAutoexec: reported DOS version, IPX init }
+    TmpS := Trim(IniS('dos', 'ReportedDOSVersion', 'default'));
+    if (TmpS <> '') and (not SameText(TmpS, 'default')) and
+       (not SameText(TmpS, 'auto')) then
+    begin
+      PxShader := '';
+      if Pos('.', TmpS) > 0 then
+      begin
+        PxShader := Trim(Copy(TmpS, Pos('.', TmpS) + 1, MaxInt));
+        TmpS := Trim(Copy(TmpS, 1, Pos('.', TmpS) - 1));
+      end;
+      Lines.Add('ver set ' + TmpS + ' ' + PxShader);
+    end;
+    TmpS := Trim(IniS('ipx', 'type', 'none'));
+    if SameText(TmpS, 'client') then
+      Lines.Add('IPXNET CONNECT ' + IniS('ipx', 'address', '') + ' ' +
+        IniS('ipx', 'port', '213'))
+    else if SameText(TmpS, 'server') then
+      Lines.Add('IPXNET STARTSERVER ' + IniS('ipx', 'port', '213'));
 
     // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
     if AProfile.Mounts.Count = 0 then

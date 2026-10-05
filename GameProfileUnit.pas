@@ -128,6 +128,27 @@ type
     ScummVMExtraPath: string;
     ScummVMPlatform: string;
     ScummVMParameters: string;
+    // DOSBox extended sekcije (oracle GameDBUnit [vga]/[printer]/
+    // [ne2000]/[Innova]/[render] TextModeLines)
+    VGAChipset: string;
+    VideoRam: Integer;
+    PixelShader: string;
+    TextModeLines: Integer;
+    PrinterEnabled: Boolean;
+    PrinterResolution: Integer;
+    PaperWidth: Integer;
+    PaperHeight: Integer;
+    PrinterOutput: string;
+    PrinterMultipage: Boolean;
+    NE2000Enabled: Boolean;
+    NE2000Base: string;
+    NE2000IRQ: Integer;
+    NE2000MAC: string;
+    NE2000RealInterface: string;
+    InnovaEnabled: Boolean;
+    InnovaRate: Integer;
+    InnovaBase: string;
+    InnovaQuality: Integer;
     // DosBox / zvuk
     Fullscreen: Boolean;
     WindowResolution: string;
@@ -383,6 +404,19 @@ begin
   CustomKeyMappingFile := 'default';
   CustomDOSBoxLanguage := 'default';
   CustomSettings := '';
+  VGAChipset := '3s';
+  VideoRam := 2048;
+  PixelShader := 'none';
+  TextModeLines := 25;
+  PrinterResolution := 360;
+  PaperWidth := 85;
+  PaperHeight := 110;
+  PrinterOutput := 'ps';
+  NE2000Base := '300';
+  NE2000IRQ := 3;
+  NE2000MAC := 'AC:DE:48:88:99:AA';
+  InnovaRate := 22050;
+  InnovaBase := '280';
   ScummVMFilter := '2x';
   ScummVMAutosave := 300;
   ScummVMMusicVolume := 192;
@@ -435,6 +469,25 @@ begin
   Result.CustomDOSBoxLanguage := CustomDOSBoxLanguage;
   Result.CustomSettings := CustomSettings;
   Result.LastOpenTab := LastOpenTab;
+  Result.VGAChipset := VGAChipset;
+  Result.VideoRam := VideoRam;
+  Result.PixelShader := PixelShader;
+  Result.TextModeLines := TextModeLines;
+  Result.PrinterEnabled := PrinterEnabled;
+  Result.PrinterResolution := PrinterResolution;
+  Result.PaperWidth := PaperWidth;
+  Result.PaperHeight := PaperHeight;
+  Result.PrinterOutput := PrinterOutput;
+  Result.PrinterMultipage := PrinterMultipage;
+  Result.NE2000Enabled := NE2000Enabled;
+  Result.NE2000Base := NE2000Base;
+  Result.NE2000IRQ := NE2000IRQ;
+  Result.NE2000MAC := NE2000MAC;
+  Result.NE2000RealInterface := NE2000RealInterface;
+  Result.InnovaEnabled := InnovaEnabled;
+  Result.InnovaRate := InnovaRate;
+  Result.InnovaBase := InnovaBase;
+  Result.InnovaQuality := InnovaQuality;
   Result.ScummVMGameName := ScummVMGameName;
   Result.ScummVMGamePath := ScummVMGamePath;
   Result.ScummVMGameZipFile := ScummVMGameZipFile;
@@ -683,6 +736,26 @@ begin
   CustomSettings := DecodeMultiline(Ini.ReadString('Extra', 'CustomSettings', ''));
   LastOpenTab := Ini.ReadInteger('Extra', 'Tab', 0);
 
+  VGAChipset := Ini.ReadString('vga', 'svgachipset', '3s');
+  VideoRam := Ini.ReadInteger('vga', 'videoram', 2048);
+  PixelShader := Ini.ReadString('vga', 'PixelShader', 'none');
+  TextModeLines := Ini.ReadInteger('render', 'TextModeLines', 25);
+  PrinterEnabled := Ini.ReadBool('printer', 'printer', False);
+  PrinterResolution := Ini.ReadInteger('printer', 'dpi', 360);
+  PaperWidth := Ini.ReadInteger('printer', 'width', 85);
+  PaperHeight := Ini.ReadInteger('printer', 'height', 110);
+  PrinterOutput := Ini.ReadString('printer', 'printoutput', 'ps');
+  PrinterMultipage := Ini.ReadBool('printer', 'multipage', False);
+  NE2000Enabled := Ini.ReadBool('ne2000', 'ne2000', False);
+  NE2000Base := Ini.ReadString('ne2000', 'ne2000base', '300');
+  NE2000IRQ := Ini.ReadInteger('ne2000', 'ne2000irq', 3);
+  NE2000MAC := Ini.ReadString('ne2000', 'macaddress', 'AC:DE:48:88:99:AA');
+  NE2000RealInterface := Ini.ReadString('ne2000', 'realinterface', '');
+  InnovaEnabled := Ini.ReadBool('Innova', 'Innova', False);
+  InnovaRate := Ini.ReadInteger('Innova', 'rate', 22050);
+  InnovaBase := Ini.ReadString('Innova', 'base', '280');
+  InnovaQuality := Ini.ReadInteger('Innova', 'quality', 0);
+
   ScummVMGameName := Ini.ReadString('ScummVM', 'GameName', '');
   ScummVMGamePath := Ini.ReadString('ScummVM', 'GamePath', '');
   ScummVMGameZipFile := Ini.ReadString('ScummVM', 'GameZipFile', '');
@@ -827,6 +900,26 @@ begin
     Ini.DeleteKey('sdl', 'DOSBoxlanguage');
   Ini.WriteString('Extra', 'CustomSettings', EncodeMultiline(CustomSettings));
   Ini.WriteInteger('Extra', 'Tab', LastOpenTab);
+
+  Ini.WriteString('vga', 'svgachipset', VGAChipset);
+  Ini.WriteInteger('vga', 'videoram', VideoRam);
+  Ini.WriteString('vga', 'PixelShader', PixelShader);
+  Ini.WriteInteger('render', 'TextModeLines', TextModeLines);
+  Ini.WriteBool('printer', 'printer', PrinterEnabled);
+  Ini.WriteInteger('printer', 'dpi', PrinterResolution);
+  Ini.WriteInteger('printer', 'width', PaperWidth);
+  Ini.WriteInteger('printer', 'height', PaperHeight);
+  Ini.WriteString('printer', 'printoutput', PrinterOutput);
+  Ini.WriteBool('printer', 'multipage', PrinterMultipage);
+  Ini.WriteBool('ne2000', 'ne2000', NE2000Enabled);
+  Ini.WriteString('ne2000', 'ne2000base', NE2000Base);
+  Ini.WriteInteger('ne2000', 'ne2000irq', NE2000IRQ);
+  Ini.WriteString('ne2000', 'macaddress', NE2000MAC);
+  Ini.WriteString('ne2000', 'realinterface', NE2000RealInterface);
+  Ini.WriteBool('Innova', 'Innova', InnovaEnabled);
+  Ini.WriteInteger('Innova', 'rate', InnovaRate);
+  Ini.WriteString('Innova', 'base', InnovaBase);
+  Ini.WriteInteger('Innova', 'quality', InnovaQuality);
 
   Ini.WriteString('ScummVM', 'GameName', ScummVMGameName);
   Ini.WriteString('ScummVM', 'GamePath', ScummVMGamePath);

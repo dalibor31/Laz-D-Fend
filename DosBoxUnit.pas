@@ -1103,7 +1103,7 @@ begin
       Lines.Add('mapperfile=' + MapperPath);
     if (PrgSetup <> nil) and PrgSetup.AllowPixelShader then
     begin
-      PxShader := Trim(IniS('vga', 'PixelShader', ''));
+      PxShader := Trim(AProfile.PixelShader);
       if SameText(PxShader, 'none') then PxShader := '';
       if PxShader <> '' then
       begin
@@ -1127,7 +1127,7 @@ begin
       Lines.Add('language=' + LangPath);
     if (PrgSetup <> nil) and PrgSetup.AllowVGAChipsetSettings then
     begin
-      VRam := IniI('vga', 'videoram', 2048);
+      VRam := AProfile.VideoRam;
       if (VRam mod 1024) <> 0 then
         VRam := (VRam div 1024) + 1
       else
@@ -1260,42 +1260,42 @@ begin
     if (PrgSetup <> nil) and PrgSetup.AllowVGAChipsetSettings then
     begin
       Lines.Add('[vga]');
-      Lines.Add('svgachipset=' + IniS('vga', 'svgachipset', 's3'));
-      Lines.Add('videoram=' + IntToStr(IniI('vga', 'videoram', 2048)));
+      Lines.Add('svgachipset=' + AProfile.VGAChipset);
+      Lines.Add('videoram=' + IntToStr(AProfile.VideoRam));
       Lines.Add('');
     end;
     if (PrgSetup <> nil) and PrgSetup.AllowPrinterSettings then
     begin
       Lines.Add('[printer]');
-      Lines.Add('printer=' + BoolStr(IniB('printer', 'printer', False)));
+      Lines.Add('printer=' + BoolStr(AProfile.PrinterEnabled));
       if Trim(AProfile.CaptureDir) <> '' then
         Lines.Add('docpath=' + AProfile.ResolvePath(AProfile.CaptureDir))
       else
         Lines.Add('docpath=');
-      Lines.Add('dpi=' + IntToStr(IniI('printer', 'dpi', 360)));
-      Lines.Add('width=' + IntToStr(IniI('printer', 'width', 85)));
-      Lines.Add('height=' + IntToStr(IniI('printer', 'height', 110)));
-      Lines.Add('printoutput=' + IniS('printer', 'printoutput', 'ps'));
-      Lines.Add('multipage=' + BoolStr(IniB('printer', 'multipage', False)));
+      Lines.Add('dpi=' + IntToStr(AProfile.PrinterResolution));
+      Lines.Add('width=' + IntToStr(AProfile.PaperWidth));
+      Lines.Add('height=' + IntToStr(AProfile.PaperHeight));
+      Lines.Add('printoutput=' + AProfile.PrinterOutput);
+      Lines.Add('multipage=' + BoolStr(AProfile.PrinterMultipage));
       Lines.Add('');
     end;
     if (PrgSetup <> nil) and PrgSetup.AllowNe2000 then
     begin
       Lines.Add('[ne2000]');
-      Lines.Add('ne2000=' + BoolStr(IniB('ne2000', 'ne2000', False)));
-      Lines.Add('nicbase=' + IniS('ne2000', 'ne2000base', '300'));
-      Lines.Add('nicirq=' + IntToStr(IniI('ne2000', 'ne2000irq', 3)));
-      Lines.Add('macaddr=' + IniS('ne2000', 'macaddress', 'AC:DE:48:88:99:AA'));
-      Lines.Add('realnic=' + IniS('ne2000', 'realinterface', ''));
+      Lines.Add('ne2000=' + BoolStr(AProfile.NE2000Enabled));
+      Lines.Add('nicbase=' + AProfile.NE2000Base);
+      Lines.Add('nicirq=' + IntToStr(AProfile.NE2000IRQ));
+      Lines.Add('macaddr=' + AProfile.NE2000MAC);
+      Lines.Add('realnic=' + AProfile.NE2000RealInterface);
       Lines.Add('');
     end;
     if (PrgSetup <> nil) and PrgSetup.AllowInnova then
     begin
       Lines.Add('[innova]');
-      Lines.Add('innova=' + BoolStr(IniB('innova', 'innova', False)));
-      Lines.Add('samplerate=' + IntToStr(IniI('innova', 'samplerate', 22050)));
-      Lines.Add('sidbase=' + IniS('innova', 'sidbase', '260'));
-      Lines.Add('quality=' + IntToStr(IniI('innova', 'quality', 1)));
+      Lines.Add('innova=' + BoolStr(AProfile.InnovaEnabled));
+      Lines.Add('samplerate=' + IntToStr(AProfile.InnovaRate));
+      Lines.Add('sidbase=' + AProfile.InnovaBase);
+      Lines.Add('quality=' + IntToStr(AProfile.InnovaQuality));
       Lines.Add('');
     end;
 
@@ -1337,7 +1337,7 @@ begin
       Lines.Add('keyb ' + KbLayout);
     if (PrgSetup <> nil) and PrgSetup.AllowTextModeLineChange then
     begin
-      VRam := IniI('render', 'TextModeLines', 25);
+      VRam := AProfile.TextModeLines;
       if VRam = 28 then Lines.Add('Z:\28.COM');
       if VRam = 50 then Lines.Add('Z:\50.COM');
     end;

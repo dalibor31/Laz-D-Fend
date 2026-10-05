@@ -20,6 +20,7 @@ type
     TabDOSBox: TTabSheet;
     TabSound: TTabSheet;
     TabScummVM: TTabSheet;
+    TabDOSBoxExt: TTabSheet;
     TabAutoexec: TTabSheet;
     lblName: TLabel;
     lblGenre: TLabel;
@@ -117,6 +118,25 @@ type
     chkSvmEnableGS: TCheckBox;
     chkSvmMultiMIDI: TCheckBox;
     chkSvmSpeechMute: TCheckBox;
+    cbExtChipset: TComboBox;
+    cbExtVideoRam: TComboBox;
+    edtExtPixelShader: TEdit;
+    cbExtTextMode: TComboBox;
+    chkExtInnova: TCheckBox;
+    spinExtInnovaRate: TSpinEdit;
+    edtExtInnovaBase: TEdit;
+    spinExtInnovaQuality: TSpinEdit;
+    chkExtPrinter: TCheckBox;
+    spinExtPrinterDPI: TSpinEdit;
+    spinExtPrinterW: TSpinEdit;
+    spinExtPrinterH: TSpinEdit;
+    cbExtPrinterOut: TComboBox;
+    chkExtPrinterMulti: TCheckBox;
+    chkExtNE2000: TCheckBox;
+    edtExtNE2000Base: TEdit;
+    spinExtNE2000IRQ: TSpinEdit;
+    edtExtNE2000MAC: TEdit;
+    edtExtNE2000Real: TEdit;
     OpenDialogExe: TOpenDialog;
     OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
@@ -223,6 +243,66 @@ var
   B: TBitBtn;
   Lbl: TLabel;
   StoredTmp, ActualTmp: string;
+
+  procedure AddExtLabel(const AName, ACaption: string; AX, AY: Integer);
+  var
+    L: TLabel;
+  begin
+    L := TLabel.Create(Self);
+    L.Name := AName;
+    L.Parent := TabDOSBoxExt;
+    L.Left := AX;
+    L.Top := AY;
+    L.Caption := ACaption;
+  end;
+
+  function AddExtEdit(const AName: string; AX, AY, AW: Integer): TEdit;
+  begin
+    Result := TEdit.Create(Self);
+    Result.Name := AName;
+    Result.Parent := TabDOSBoxExt;
+    Result.Left := AX;
+    Result.Top := AY;
+    Result.Width := AW;
+    Result.Height := 24;
+  end;
+
+  function AddExtSpin(const AName: string; AX, AY, AMin, AMax: Integer): TSpinEdit;
+  begin
+    Result := TSpinEdit.Create(Self);
+    Result.Name := AName;
+    Result.Parent := TabDOSBoxExt;
+    Result.Left := AX;
+    Result.Top := AY;
+    Result.Width := 90;
+    Result.Height := 24;
+    Result.MinValue := AMin;
+    Result.MaxValue := AMax;
+  end;
+
+  function AddExtCombo(const AName: string; AX, AY, AW: Integer): TComboBox;
+  begin
+    Result := TComboBox.Create(Self);
+    Result.Name := AName;
+    Result.Parent := TabDOSBoxExt;
+    Result.Left := AX;
+    Result.Top := AY;
+    Result.Width := AW;
+    Result.Height := 24;
+    Result.Style := csDropDown;
+  end;
+
+  function AddExtCheck(const AName, ACaption: string;
+    AX, AY: Integer): TCheckBox;
+  begin
+    Result := TCheckBox.Create(Self);
+    Result.Name := AName;
+    Result.Parent := TabDOSBoxExt;
+    Result.Left := AX;
+    Result.Top := AY;
+    Result.Caption := ACaption;
+  end;
+
 begin
   if FindComponent('btnInternet') = nil then
   begin
@@ -420,6 +500,99 @@ begin
     SplitCommaList(DefaultValuesScummVMPlatform, cbSvmPlatform.Items);
     SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
   end;
+  { DOSBox extended tab kontrole (D3c) }
+  if FindComponent('lblExtGraphics') = nil then
+  begin
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblExtGraphics';
+    Lbl.Parent := TabDOSBoxExt;
+    Lbl.Left := 16;
+    Lbl.Top := 12;
+    Lbl.Caption := 'Graphics:';
+    Lbl.Font.Style := [fsBold];
+    AddExtLabel('lblExtChipset', 'VGA chipset:', 16, 40);
+    cbExtChipset := AddExtCombo('cbExtChipset', 170, 36, 180);
+    SplitCommaList('s3,et4000,et4000new,et3000,pvga1a,none', cbExtChipset.Items);
+    AddExtLabel('lblExtVideoRam', 'Video RAM:', 16, 72);
+    cbExtVideoRam := AddExtCombo('cbExtVideoRam', 170, 68, 120);
+    SplitCommaList('512,1024,2048,4096,8192', cbExtVideoRam.Items);
+    AddExtLabel('lblExtPixelShader', 'Pixel shader:', 16, 104);
+    edtExtPixelShader := AddExtEdit('edtExtPixelShader', 170, 100, 180);
+    AddExtLabel('lblExtTextMode', 'Text mode lines:', 16, 136);
+    cbExtTextMode := AddExtCombo('cbExtTextMode', 170, 132, 100);
+    SplitCommaList('25,28,50', cbExtTextMode.Items);
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblExtInnovaHdr';
+    Lbl.Parent := TabDOSBoxExt;
+    Lbl.Left := 16;
+    Lbl.Top := 172;
+    Lbl.Caption := 'Innova SSI-2001:';
+    Lbl.Font.Style := [fsBold];
+    chkExtInnova := AddExtCheck('chkExtInnova', 'Enable Innova', 16, 194);
+    AddExtLabel('lblExtInnovaRate', 'Sample rate:', 16, 226);
+    spinExtInnovaRate := AddExtSpin('spinExtInnovaRate', 170, 222, 0, 96000);
+    AddExtLabel('lblExtInnovaBase', 'SID base:', 16, 258);
+    edtExtInnovaBase := AddExtEdit('edtExtInnovaBase', 170, 254, 120);
+    AddExtLabel('lblExtInnovaQuality', 'Quality:', 16, 290);
+    spinExtInnovaQuality := AddExtSpin('spinExtInnovaQuality', 170, 286, 0, 10);
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblExtPrinterHdr';
+    Lbl.Parent := TabDOSBoxExt;
+    Lbl.Left := 400;
+    Lbl.Top := 12;
+    Lbl.Caption := 'Printer:';
+    Lbl.Font.Style := [fsBold];
+    chkExtPrinter := AddExtCheck('chkExtPrinter', 'Enable printer emulation', 400, 36);
+    AddExtLabel('lblExtPrinterDPI', 'Resolution (dpi):', 400, 68);
+    spinExtPrinterDPI := AddExtSpin('spinExtPrinterDPI', 524, 64, 36, 1440);
+    AddExtLabel('lblExtPrinterW', 'Paper width (mm):', 400, 100);
+    spinExtPrinterW := AddExtSpin('spinExtPrinterW', 524, 96, 10, 500);
+    AddExtLabel('lblExtPrinterH', 'Paper height (mm):', 400, 132);
+    spinExtPrinterH := AddExtSpin('spinExtPrinterH', 524, 128, 10, 500);
+    AddExtLabel('lblExtPrinterOut', 'Output format:', 400, 164);
+    cbExtPrinterOut := AddExtCombo('cbExtPrinterOut', 524, 160, 140);
+    SplitCommaList('ps,pdf,png,bmp,txt', cbExtPrinterOut.Items);
+    chkExtPrinterMulti := AddExtCheck('chkExtPrinterMulti', 'Multi-page', 400, 196);
+    Lbl := TLabel.Create(Self);
+    Lbl.Name := 'lblExtNetworkHdr';
+    Lbl.Parent := TabDOSBoxExt;
+    Lbl.Left := 400;
+    Lbl.Top := 232;
+    Lbl.Caption := 'Network:';
+    Lbl.Font.Style := [fsBold];
+    chkExtNE2000 := AddExtCheck('chkExtNE2000', 'Enable NE2000 adapter', 400, 254);
+    AddExtLabel('lblExtNE2000Base', 'Base address:', 400, 286);
+    edtExtNE2000Base := AddExtEdit('edtExtNE2000Base', 524, 282, 140);
+    AddExtLabel('lblExtNE2000IRQ', 'IRQ:', 400, 318);
+    spinExtNE2000IRQ := AddExtSpin('spinExtNE2000IRQ', 524, 314, 0, 15);
+    AddExtLabel('lblExtNE2000MAC', 'MAC address:', 400, 350);
+    edtExtNE2000MAC := AddExtEdit('edtExtNE2000MAC', 524, 346, 180);
+    AddExtLabel('lblExtNE2000Real', 'Real interface:', 400, 382);
+    edtExtNE2000Real := AddExtEdit('edtExtNE2000Real', 524, 378, 180);
+  end
+  else
+  begin
+    cbExtChipset := TComboBox(FindComponent('cbExtChipset'));
+    cbExtVideoRam := TComboBox(FindComponent('cbExtVideoRam'));
+    edtExtPixelShader := TEdit(FindComponent('edtExtPixelShader'));
+    cbExtTextMode := TComboBox(FindComponent('cbExtTextMode'));
+    chkExtInnova := TCheckBox(FindComponent('chkExtInnova'));
+    spinExtInnovaRate := TSpinEdit(FindComponent('spinExtInnovaRate'));
+    edtExtInnovaBase := TEdit(FindComponent('edtExtInnovaBase'));
+    spinExtInnovaQuality := TSpinEdit(FindComponent('spinExtInnovaQuality'));
+    chkExtPrinter := TCheckBox(FindComponent('chkExtPrinter'));
+    spinExtPrinterDPI := TSpinEdit(FindComponent('spinExtPrinterDPI'));
+    spinExtPrinterW := TSpinEdit(FindComponent('spinExtPrinterW'));
+    spinExtPrinterH := TSpinEdit(FindComponent('spinExtPrinterH'));
+    cbExtPrinterOut := TComboBox(FindComponent('cbExtPrinterOut'));
+    chkExtPrinterMulti := TCheckBox(FindComponent('chkExtPrinterMulti'));
+    chkExtNE2000 := TCheckBox(FindComponent('chkExtNE2000'));
+    edtExtNE2000Base := TEdit(FindComponent('edtExtNE2000Base'));
+    spinExtNE2000IRQ := TSpinEdit(FindComponent('spinExtNE2000IRQ'));
+    edtExtNE2000MAC := TEdit(FindComponent('edtExtNE2000MAC'));
+    edtExtNE2000Real := TEdit(FindComponent('edtExtNE2000Real'));
+  end;
+
   if FProfile <> nil then LoadFromProfile;
   if (FProfile <> nil) and (PrgSetup <> nil) and PrgSetup.ShowLastTab and
      (FProfile.LastOpenTab >= 0) and
@@ -743,6 +916,28 @@ begin
   chkSvmEnableGS.Checked := FProfile.ScummVMEnableGS;
   chkSvmMultiMIDI.Checked := FProfile.ScummVMMultiMIDI;
   chkSvmSpeechMute.Checked := FProfile.ScummVMSpeechMute;
+  if cbExtChipset <> nil then
+  begin
+    SelectComboValue(cbExtChipset, FProfile.VGAChipset, 0);
+    cbExtVideoRam.Text := IntToStr(FProfile.VideoRam);
+    edtExtPixelShader.Text := FProfile.PixelShader;
+    cbExtTextMode.Text := IntToStr(FProfile.TextModeLines);
+    chkExtInnova.Checked := FProfile.InnovaEnabled;
+    spinExtInnovaRate.Value := FProfile.InnovaRate;
+    edtExtInnovaBase.Text := FProfile.InnovaBase;
+    spinExtInnovaQuality.Value := FProfile.InnovaQuality;
+    chkExtPrinter.Checked := FProfile.PrinterEnabled;
+    spinExtPrinterDPI.Value := FProfile.PrinterResolution;
+    spinExtPrinterW.Value := FProfile.PaperWidth;
+    spinExtPrinterH.Value := FProfile.PaperHeight;
+    SelectComboValue(cbExtPrinterOut, FProfile.PrinterOutput, 0);
+    chkExtPrinterMulti.Checked := FProfile.PrinterMultipage;
+    chkExtNE2000.Checked := FProfile.NE2000Enabled;
+    edtExtNE2000Base.Text := FProfile.NE2000Base;
+    spinExtNE2000IRQ.Value := FProfile.NE2000IRQ;
+    edtExtNE2000MAC.Text := FProfile.NE2000MAC;
+    edtExtNE2000Real.Text := FProfile.NE2000RealInterface;
+  end;
   cbCore.Text := FProfile.Core;
   edtCycles.Text := FProfile.Cycles;
   edtMemory.Text := FProfile.Memory;
@@ -846,6 +1041,28 @@ begin
   FProfile.ScummVMEnableGS := chkSvmEnableGS.Checked;
   FProfile.ScummVMMultiMIDI := chkSvmMultiMIDI.Checked;
   FProfile.ScummVMSpeechMute := chkSvmSpeechMute.Checked;
+  if cbExtChipset <> nil then
+  begin
+    FProfile.VGAChipset := Trim(cbExtChipset.Text);
+    FProfile.VideoRam := StrToIntDef(Trim(cbExtVideoRam.Text), 2048);
+    FProfile.PixelShader := Trim(edtExtPixelShader.Text);
+    FProfile.TextModeLines := StrToIntDef(Trim(cbExtTextMode.Text), 25);
+    FProfile.InnovaEnabled := chkExtInnova.Checked;
+    FProfile.InnovaRate := spinExtInnovaRate.Value;
+    FProfile.InnovaBase := Trim(edtExtInnovaBase.Text);
+    FProfile.InnovaQuality := spinExtInnovaQuality.Value;
+    FProfile.PrinterEnabled := chkExtPrinter.Checked;
+    FProfile.PrinterResolution := spinExtPrinterDPI.Value;
+    FProfile.PaperWidth := spinExtPrinterW.Value;
+    FProfile.PaperHeight := spinExtPrinterH.Value;
+    FProfile.PrinterOutput := Trim(cbExtPrinterOut.Text);
+    FProfile.PrinterMultipage := chkExtPrinterMulti.Checked;
+    FProfile.NE2000Enabled := chkExtNE2000.Checked;
+    FProfile.NE2000Base := Trim(edtExtNE2000Base.Text);
+    FProfile.NE2000IRQ := spinExtNE2000IRQ.Value;
+    FProfile.NE2000MAC := Trim(edtExtNE2000MAC.Text);
+    FProfile.NE2000RealInterface := Trim(edtExtNE2000Real.Text);
+  end;
   FProfile.Core := cbCore.Text;
   FProfile.Cycles := edtCycles.Text;
   FProfile.Memory := edtMemory.Text;

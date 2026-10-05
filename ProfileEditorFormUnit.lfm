@@ -954,6 +954,11 @@ object ProfileEditorForm: TProfileEditorForm
         TabOrder = 35
       end
     end
+    object TabDOSBoxExt: TTabSheet
+      Caption = 'DOSBox extended'
+      ClientWidth = 754
+      ClientHeight = 556
+    end
     object TabAutoexec: TTabSheet
       Caption = 'Mounting / Autoexec'
       ClientWidth = 754

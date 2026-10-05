@@ -117,10 +117,10 @@ const
   SlotGif: array[0..24] of string = (
     'list_components.gif', 'folder.gif', 'comment.gif', 'table.gif', '',
     'lock.gif', 'table_lightning.gif', 'list_errors.gif', 'list_settings.gif',
-    'sound.gif', 'scummvm.gif', '', 'list_images.gif', 'application_form.gif',
+    'sound.gif', 'scummvm.gif', 'application_xp.gif', 'list_images.gif', 'application_form.gif',
     'icon_get_world.gif', 'application_xp_terminal.gif', 'compress.gif',
     'text_allcaps.gif', 'picture.gif', 'tux.gif', 'application_view_tile.gif',
-    'application_view_icons.gif', 'application_side_tree.gif', '', 'wand.gif');
+    'application_view_icons.gif', 'application_side_tree.gif', 'cog.gif', 'wand.gif');
 var
   i: Integer;
   Bmp: TBitmap;

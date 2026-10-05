@@ -290,7 +290,9 @@ var
   SW, SH, DW, DH: Integer;
   Scale: Double;
 begin
-  Result := nil;
+  Result := LoadBitmapFromFile(AFile, W, H, True);
+  if Result <> nil then Exit;
+  { fallback: stari TPicture put }
   Pic := TPicture.Create;
   try
     try
@@ -380,7 +382,7 @@ begin
   Bmp := MakeIconBitmap(AFile, GameIconImageList.Width, GameIconImageList.Height);
   if Bmp = nil then Exit;
   try
-    Result := GameIconImageList.AddMasked(Bmp, clNone);
+    Result := AddIconToImageList(GameIconImageList, Bmp, AFile);
   finally
     Bmp.Free;
   end;
@@ -627,41 +629,8 @@ end;
 procedure TMainForm.ApplyToolbarIcons;
 
   function LoadIconBitmap(const Gif: string): Graphics.TBitmap;
-  var
-    F: string;
-    Pic: TPicture;
   begin
-    Result := nil;
-    F := IconSetFile(Gif);
-    if F = '' then Exit;
-    Pic := TPicture.Create;
-    try
-      try
-        Pic.LoadFromFile(F);
-      except
-        Exit;
-      end;
-      if Pic.Graphic = nil then Exit;
-      if Pic.Graphic is TCustomIcon then
-        TCustomIcon(Pic.Graphic).Current :=
-          TCustomIcon(Pic.Graphic).GetBestIndexForSize(Types.Size(16, 16));
-      Result := Graphics.TBitmap.Create;
-      if (Pic.Width > 16) or (Pic.Height > 16) then
-      begin
-        { npr. dosbox.ico ima 256x256 sloj; meni/toolbar ikonice su 16px }
-        Result.SetSize(16, 16);
-        Result.Canvas.Brush.Style := bsClear;
-        Result.Canvas.StretchDraw(Types.Rect(0, 0, 16, 16), Pic.Graphic);
-      end
-      else
-      begin
-        Result.SetSize(Pic.Width, Pic.Height);
-        Result.Canvas.Draw(0, 0, Pic.Graphic);
-      end;
-      Result.Transparent := True;
-    finally
-      Pic.Free;
-    end;
+    Result := LoadDialogIconBitmap(Gif);
   end;
 
   procedure SetBtnGlyph(B: TBitBtn; const Gif: string);

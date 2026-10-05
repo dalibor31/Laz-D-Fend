@@ -147,7 +147,10 @@ begin
       Bmp.SetSize(16, 16);
     end;
     try
-      FTreeImages.AddMasked(Bmp, clNone);
+      if i = 4 then
+        AddIconToImageList(FTreeImages, Bmp, IconSetImageFile('dosbox.gif'))
+      else
+        AddIconToImageList(FTreeImages, Bmp, IconSetImageFile(SlotGif[i]));
     finally
       Bmp.Free;
     end;

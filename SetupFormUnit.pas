@@ -213,21 +213,17 @@ begin
   AddPage(Root, TDOSBoxPage.Create(Self));
   N := AddPage(Root, TGlobalDOSBoxPage.Create(Self));
   AddPage(N, TDOSBoxExtPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'FreeDOS',
-    'Path to FreeDOS and FreeDOS options.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'QBasic',
-    'QBasic program file and parameters.'));
+  AddPage(Root, TFreeDOSPage.Create(Self));
+  AddPage(Root, TQBasicPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'User interpreters',
     'DOSBox based user interpreters.'));
   AddPage(Root, TScummVMPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'More emulators',
     'Windows based emulators and their parameters.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Wave encoder',
-    'MP3/OGG encoder used for captured sounds.'));
+  AddPage(Root, TWaveEncoderPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'ZIP programs',
     'ZIP/7Z programs used for packages.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Text editor',
-    'External text editor used for configuration files.'));
+  AddPage(Root, TTextEditorPage.Create(Self));
   AddPage(Root, TViewerPage.Create(Self));
   Root.Expanded := True;
 

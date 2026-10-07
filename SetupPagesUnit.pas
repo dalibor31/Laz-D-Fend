@@ -333,6 +333,62 @@ type
     procedure BuildPage; override;
   end;
 
+  TFreeDOSPage = class(TSetupPage)
+  private
+    FPathEdit: TEdit;
+    procedure DirBrowseClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TQBasicPage = class(TSetupPage)
+  private
+    FPathEdit: TEdit;
+    FParamsEdit: TEdit;
+    procedure FileBrowseClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TTextEditorPage = class(TSetupPage)
+  private
+    FPathEdit: TEdit;
+    procedure FileBrowseClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TWaveEncoderPage = class(TSetupPage)
+  private
+    FMp3Edit: TEdit;
+    FOggEdit: TEdit;
+    FMp3ParamsEdit: TEdit;
+    FOggParamsEdit: TEdit;
+    procedure FileBrowseClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -2286,6 +2342,215 @@ begin
   FChkShortWarnings.Checked := True;
   FChkCreateConf.Checked := False;
   FTimeoutSpin.Value := 3;
+end;
+
+{ TFreeDOSPage }
+
+constructor TFreeDOSPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'FreeDOS';
+  FDescription := 'Path to FreeDOS and FreeDOS options.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TFreeDOSPage.BuildPage;
+begin
+  AddPathRow('FreeDOS folder:', 78, 0, FPathEdit, @DirBrowseClick);
+  AddLabel('The FreeDOS folder is mounted temporarily when a profile uses 4DOS or DOS32A (DOSBox only).',
+    16, 140, 470, True, 44);
+end;
+
+procedure TFreeDOSPage.DirBrowseClick(Sender: TObject);
+var
+  Dlg: TSelectDirectoryDialog;
+begin
+  Dlg := TSelectDirectoryDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose FreeDOS folder';
+    Dlg.InitialDir := FPathEdit.Text;
+    if Dlg.Execute then
+      FPathEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TFreeDOSPage.LoadSettings;
+begin
+  FPathEdit.Text := PrgSetup.PathToFREEDOS;
+end;
+
+procedure TFreeDOSPage.SaveSettings;
+begin
+  PrgSetup.PathToFREEDOS := Trim(FPathEdit.Text);
+end;
+
+procedure TFreeDOSPage.RestoreDefaults;
+begin
+  FPathEdit.Text := '.\VirtualHD\FREEDOS\';
+end;
+
+{ TQBasicPage }
+
+constructor TQBasicPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'QBasic';
+  FDescription := 'QBasic program file and parameters.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TQBasicPage.BuildPage;
+begin
+  AddPathRow('QBasic program file:', 78, 0, FPathEdit, @FileBrowseClick);
+  AddLabel('Parameters:', 16, 140, 470);
+  FParamsEdit := AddEdit(16, 158, 468);
+end;
+
+procedure TQBasicPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose QBasic program file';
+    Dlg.Filter := 'Executable files (*.exe;*.com;*.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*';
+    Dlg.FileName := FPathEdit.Text;
+    if Dlg.Execute then
+      FPathEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TQBasicPage.LoadSettings;
+begin
+  FPathEdit.Text := PrgSetup.QBasicPath;
+  FParamsEdit.Text := PrgSetup.QBasicParams;
+end;
+
+procedure TQBasicPage.SaveSettings;
+begin
+  PrgSetup.QBasicPath := Trim(FPathEdit.Text);
+  PrgSetup.QBasicParams := Trim(FParamsEdit.Text);
+end;
+
+procedure TQBasicPage.RestoreDefaults;
+begin
+  FPathEdit.Text := '';
+  FParamsEdit.Text := '/run %s';
+end;
+
+{ TTextEditorPage }
+
+constructor TTextEditorPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Text editor';
+  FDescription := 'External text editor used for configuration files.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TTextEditorPage.BuildPage;
+begin
+  AddPathRow('Text editor:', 78, 0, FPathEdit, @FileBrowseClick);
+end;
+
+procedure TTextEditorPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose text editor';
+    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.FileName := FPathEdit.Text;
+    if Dlg.Execute then
+      FPathEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TTextEditorPage.LoadSettings;
+begin
+  FPathEdit.Text := PrgSetup.TextEditor;
+end;
+
+procedure TTextEditorPage.SaveSettings;
+begin
+  PrgSetup.TextEditor := Trim(FPathEdit.Text);
+end;
+
+procedure TTextEditorPage.RestoreDefaults;
+begin
+  FPathEdit.Text := '';
+end;
+
+{ TWaveEncoderPage }
+
+constructor TWaveEncoderPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Wave encoder';
+  FDescription := 'MP3/OGG encoder used for captured sounds.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TWaveEncoderPage.BuildPage;
+begin
+  AddPathRow('MP3 encoder:', 78, 1, FMp3Edit, @FileBrowseClick);
+  AddLabel('MP3 parameters:', 16, 140, 470);
+  FMp3ParamsEdit := AddEdit(16, 158, 468);
+  AddPathRow('Ogg encoder:', 190, 2, FOggEdit, @FileBrowseClick);
+  AddLabel('Ogg parameters:', 16, 252, 470);
+  FOggParamsEdit := AddEdit(16, 270, 468);
+end;
+
+procedure TWaveEncoderPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+  Target: TEdit;
+begin
+  if TBitBtn(Sender).Tag = 2 then
+    Target := FOggEdit
+  else
+    Target := FMp3Edit;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose encoder program';
+    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.FileName := Target.Text;
+    if Dlg.Execute then
+      Target.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TWaveEncoderPage.LoadSettings;
+begin
+  FMp3Edit.Text := PrgSetup.WaveEncMp3;
+  FOggEdit.Text := PrgSetup.WaveEncOgg;
+  FMp3ParamsEdit.Text := PrgSetup.WaveEncMp3Parameters;
+  FOggParamsEdit.Text := PrgSetup.WaveEncOggParameters;
+end;
+
+procedure TWaveEncoderPage.SaveSettings;
+begin
+  PrgSetup.WaveEncMp3 := Trim(FMp3Edit.Text);
+  PrgSetup.WaveEncOgg := Trim(FOggEdit.Text);
+  PrgSetup.WaveEncMp3Parameters := Trim(FMp3ParamsEdit.Text);
+  PrgSetup.WaveEncOggParameters := Trim(FOggParamsEdit.Text);
+end;
+
+procedure TWaveEncoderPage.RestoreDefaults;
+begin
+  FMp3Edit.Text := '';
+  FOggEdit.Text := '';
+  FMp3ParamsEdit.Text := '-h -V 0 "%1" "%2"';
+  FOggParamsEdit.Text := '"%1" --output="%2" --quality=10';
 end;
 
 { TViewerPage }

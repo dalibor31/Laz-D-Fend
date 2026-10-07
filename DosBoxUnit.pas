@@ -15,8 +15,8 @@ unit DosBoxUnit;
      (DRIVE, FLOPPY, CDROM, FLOPPYIMAGE, CDROMIMAGE, IMAGE)
    - run: najduzi preklapajuci DRIVE/CDROM/FLOPPY mount za exe folder,
      pa "<L>:", "cd\", "cd \<unutra>", exe + parametri
-   - izostavljeno za sada: FreeDOS temp mount, 4DOS/DOS32A, loadfix,
-     user interpreter, AutoMountCDs (Windows), ShortName/UnmapDrive (Win32)
+   - izostavljeno za sada: user interpreter, AutoMountCDs (Windows),
+     ShortName/UnmapDrive (Win32)
    - imena opcija po DOSBox Staging 0.83 (window_size, cpu_cycles,
      keyboard_layout, sbmixer...); klasicne prof vrijednosti se mapiraju }
 
@@ -1063,6 +1063,9 @@ var
   GusDma, SbDmaC, SbHdmaC: Integer;
   GusOn: Boolean;
   BestMountSrc, DosPath, CurHost, ExeFile83: string;
+  FreeDOSPath, FreeDOSUseDir, FreeDOSMount, FreeDOSUnmount: string;
+  UsedLetters: string;
+  Use4DOS, UseDOS32A, UseLoadFix: Boolean;
   BestLen: Integer;
   St: TStringList;
   MountLine, Inside: string;
@@ -1410,6 +1413,68 @@ begin
       end;
     end;
 
+    { FreeDOS temp mount (oracle TempMountFreeDOSDir): ako je FreeDOS
+      folder vec pod nekim mountom koristi se taj path, inace se
+      mountuje na slobodno slovo (od Y nadole) - samo uz 4DOS/DOS32A }
+    Use4DOS := IniB('dos', '4DOS', False);
+    UseDOS32A := IniB('dos', 'DOS32A', False);
+    UseLoadFix := IniB('Extra', 'Loadhigh', False);
+    FreeDOSUseDir := '';
+    FreeDOSMount := '';
+    FreeDOSUnmount := '';
+    if (Use4DOS or UseDOS32A) and (PrgSetup <> nil) and
+       (Trim(PrgSetup.PathToFREEDOS) <> '') then
+    begin
+      FreeDOSPath := IncludeTrailingPathDelimiter(
+        MakeAbsPath(PrgSetup.PathToFREEDOS, PrgSetup.BaseDir));
+      if DirectoryExists(FreeDOSPath) then
+      begin
+        for i := 0 to AProfile.Mounts.Count - 1 do
+        begin
+          St := ValueToList(AProfile.Mounts[i]);
+          try
+            if St.Count < 3 then Continue;
+            Inside := IncludeTrailingPathDelimiter(
+              AProfile.ResolvePath(Trim(St[0])));
+            if SameText(Copy(FreeDOSPath, 1, Length(Inside)), Inside) then
+            begin
+              FreeDOSUseDir := Trim(St[2]) + ':\' +
+                StringReplace(Copy(FreeDOSPath, Length(Inside) + 1, MaxInt),
+                  '/', '\', [rfReplaceAll]);
+              Break;
+            end;
+          finally
+            St.Free;
+          end;
+        end;
+        if FreeDOSUseDir = '' then
+        begin
+          UsedLetters := '';
+          for i := 0 to AProfile.Mounts.Count - 1 do
+          begin
+            St := ValueToList(AProfile.Mounts[i]);
+            try
+              if St.Count >= 3 then
+                UsedLetters := UsedLetters + UpperCase(Trim(St[2]));
+            finally
+              St.Free;
+            end;
+          end;
+          TmpS := 'Y';
+          for i := Ord('Y') downto Ord('C') do
+            if Pos(Chr(i), UsedLetters) = 0 then
+            begin
+              TmpS := Chr(i);
+              Break;
+            end;
+          FreeDOSMount := 'mount ' + TmpS + ': "' + FreeDOSPath + '"';
+          FreeDOSUseDir := TmpS + ':\';
+          FreeDOSUnmount := 'mount -u ' + TmpS;
+        end;
+      end;
+    end;
+    if FreeDOSMount <> '' then Lines.Add(FreeDOSMount);
+
     // Run komande (BuildRunCommands): najduzi preklapajuci mount
     ExeAbs := AProfile.ResolvePath(CleanGameExe(AExe));
     ExeDir := IncludeTrailingPathDelimiter(ExtractFilePath(ExeAbs));
@@ -1486,14 +1551,35 @@ begin
     if ExtractFileName(ExeAbs) <> '' then
     begin
       ExeFile83 := Short83FileName(ExeDir, ExtractFileName(ExeAbs));
-      { oracle BuildRunCommands: .BAT se pokrece sa 'call' da se
-        autoexec nastavi poslije batch fajla }
-      if SameText(ExtractFileExt(ExeAbs), '.BAT') then
-        ExeFile83 := 'call ' + ExeFile83;
-      if AParams <> '' then
-        Lines.Add(ExeFile83 + ' ' + AParams)
+      if IniB('Extra', 'SecureMode', True) then
+        Lines.Add('Z:\config.com -securemode > nul');
+      if UseDOS32A and (FreeDOSUseDir <> '') then
+      begin
+        TmpS := FreeDOSUseDir + 'DOS32A.EXE ' + ExeFile83;
+        if AParams <> '' then TmpS := TmpS + ' ' + AParams;
+        Lines.Add(TmpS);
+      end
+      else if Use4DOS and (FreeDOSUseDir <> '') then
+      begin
+        TmpS := FreeDOSUseDir + '4DOS.COM /C ' + ExeFile83;
+        if AParams <> '' then TmpS := TmpS + ' ' + AParams;
+        Lines.Add(TmpS);
+      end
       else
-        Lines.Add(ExeFile83);
+      begin
+        if UseLoadFix then
+          ExeFile83 := 'loadfix -' +
+            IntToStr(IniI('Extra', 'LoadFixVal', 64)) + ' ' + ExeFile83
+        else if SameText(ExtractFileExt(ExeAbs), '.BAT') then
+          { oracle BuildRunCommands: .BAT se pokrece sa 'call' da se
+            autoexec nastavi poslije batch fajla }
+          ExeFile83 := 'call ' + ExeFile83;
+        if AParams <> '' then
+          Lines.Add(ExeFile83 + ' ' + AParams)
+        else
+          Lines.Add(ExeFile83);
+      end;
+      if FreeDOSUnmount <> '' then Lines.Add(FreeDOSUnmount);
     end;
 
     // Finalization iz profa, pa exit ako CloseOnExit

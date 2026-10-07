@@ -58,11 +58,32 @@ type
     procedure SaveToIni(AIni: TMemIniFile; ANr: Integer);
   end;
 
+  { ZIP/RAR program (oracle TPackerSetting): sekcija Packer-<Nr+1> }
+  TPackerSetting = class
+  public
+    Name: string;
+    ZipFileName: string;
+    FileExtensions: string;
+    ExtractFile: string;
+    CreateFile: string;
+    UpdateFile: string;
+    TrailingBackslash: Boolean;
+    constructor Create;
+    procedure LoadFromIni(AIni: TMemIniFile; ANr: Integer);
+    procedure SaveToIni(AIni: TMemIniFile; ANr: Integer);
+  end;
+
   TPrgSetup = class
   private
     FIni: TMemIniFile;
     FFileName: string;
     FDOSBoxSettings: TList;
+    FPackerSettings: TList;
+    function GetPackerSettingsCount: Integer;
+    function GetPackerSetting(I: Integer): TPackerSetting;
+    procedure LoadPackerSettings;
+    procedure LoadStringLists;
+    procedure SaveStringLists;
     function DB0: TDOSBoxSetting;
     function GetDOSBoxLocation: string;
     procedure SetDOSBoxLocation(const AValue: string);
@@ -148,7 +169,23 @@ type
       read GetDOSBoxSetting;
     function AddDOSBoxSetting(const AName: string): Integer;
     function DeleteDOSBoxSetting(AIndex: Integer): Boolean;
+    property PackerSettingsCount: Integer read GetPackerSettingsCount;
+    property PackerSettings[I: Integer]: TPackerSetting
+      read GetPackerSetting;
+    function AddPackerSetting(const AName: string): Integer;
+    function DeletePackerSetting(AIndex: Integer): Boolean;
+    function SwapPackerSetting(A1, A2: Integer): Boolean;
   public
+    { Paralelne liste (oracle indexed strings 500..1199):
+      Interpreters Program/Parameters/Extensions 1..100,
+      WindowsBasedEmulators Name/Program/Parameters/Extensions 1..100 }
+    DOSBoxBasedUserInterpretersPrograms: TStringList;
+    DOSBoxBasedUserInterpretersParameters: TStringList;
+    DOSBoxBasedUserInterpretersExtensions: TStringList;
+    WindowsBasedEmulatorsNames: TStringList;
+    WindowsBasedEmulatorsPrograms: TStringList;
+    WindowsBasedEmulatorsParameters: TStringList;
+    WindowsBasedEmulatorsExtensions: TStringList;
     ScummVMAdditionalCommandLine: string;
     MinimizeOnScummVMStart: Boolean;
     CenterScummVMWindow: Boolean;
@@ -657,6 +694,207 @@ begin
   end;
 end;
 
+constructor TPackerSetting.Create;
+begin
+  inherited Create;
+  Name := '';
+  ZipFileName := '';
+  FileExtensions := '';
+  ExtractFile := '';
+  CreateFile := '';
+  UpdateFile := '';
+  TrailingBackslash := True;
+end;
+
+procedure TPackerSetting.LoadFromIni(AIni: TMemIniFile; ANr: Integer);
+var
+  Section: string;
+begin
+  Section := 'Packer-' + IntToStr(ANr + 1);
+  Name := AIni.ReadString(Section, 'Name', '');
+  ZipFileName := AIni.ReadString(Section, 'Filename', '');
+  FileExtensions := AIni.ReadString(Section, 'FileExtensions', '');
+  ExtractFile := AIni.ReadString(Section, 'ExtractFile', '');
+  CreateFile := AIni.ReadString(Section, 'CreateFile', '');
+  UpdateFile := AIni.ReadString(Section, 'UpdateFile', '');
+  TrailingBackslash := AIni.ReadBool(Section, 'TrailingBackslash', True);
+end;
+
+procedure TPackerSetting.SaveToIni(AIni: TMemIniFile; ANr: Integer);
+var
+  Section: string;
+begin
+  Section := 'Packer-' + IntToStr(ANr + 1);
+  AIni.WriteString(Section, 'Name', Name);
+  AIni.WriteString(Section, 'Filename', ZipFileName);
+  AIni.WriteString(Section, 'FileExtensions', FileExtensions);
+  AIni.WriteString(Section, 'ExtractFile', ExtractFile);
+  AIni.WriteString(Section, 'CreateFile', CreateFile);
+  AIni.WriteString(Section, 'UpdateFile', UpdateFile);
+  AIni.WriteBool(Section, 'TrailingBackslash', TrailingBackslash);
+end;
+
+function TPrgSetup.GetPackerSettingsCount: Integer;
+begin
+  if FPackerSettings <> nil then
+    Result := FPackerSettings.Count
+  else
+    Result := 0;
+end;
+
+function TPrgSetup.GetPackerSetting(I: Integer): TPackerSetting;
+begin
+  if (FPackerSettings <> nil) and (I >= 0) and
+     (I < FPackerSettings.Count) then
+    Result := TPackerSetting(FPackerSettings[I])
+  else
+    Result := nil;
+end;
+
+function TPrgSetup.AddPackerSetting(const AName: string): Integer;
+var
+  S: TPackerSetting;
+begin
+  S := TPackerSetting.Create;
+  S.Name := AName;
+  FPackerSettings.Add(S);
+  Result := FPackerSettings.Count - 1;
+end;
+
+function TPrgSetup.DeletePackerSetting(AIndex: Integer): Boolean;
+begin
+  Result := False;
+  if (FPackerSettings = nil) or (AIndex < 0) or
+     (AIndex >= FPackerSettings.Count) then Exit;
+  TPackerSetting(FPackerSettings[AIndex]).Free;
+  FPackerSettings.Delete(AIndex);
+  Result := True;
+end;
+
+function TPrgSetup.SwapPackerSetting(A1, A2: Integer): Boolean;
+begin
+  Result := False;
+  if (FPackerSettings = nil) or (A1 < 0) or (A2 < 0) or
+     (A1 >= FPackerSettings.Count) or (A2 >= FPackerSettings.Count) then Exit;
+  FPackerSettings.Exchange(A1, A2);
+  Result := True;
+end;
+
+procedure TPrgSetup.LoadPackerSettings;
+var
+  Nr: Integer;
+  S: TPackerSetting;
+begin
+  Nr := 1;
+  while FIni.SectionExists('Packer-' + IntToStr(Nr)) do
+  begin
+    S := TPackerSetting.Create;
+    S.LoadFromIni(FIni, Nr - 1);
+    FPackerSettings.Add(S);
+    Inc(Nr);
+  end;
+end;
+
+procedure TPrgSetup.LoadStringLists;
+var
+  i: Integer;
+  PS, PP, PE, EN, EP, EPa, EE: string;
+begin
+  { Interpreters: kompaktiranje kao oracle (prazne trojke se preskacu) }
+  for i := 0 to 99 do
+  begin
+    PS := Trim(FIni.ReadString('Interpreters', 'Program' + IntToStr(i + 1), ''));
+    PP := Trim(FIni.ReadString('Interpreters', 'Parameters' + IntToStr(i + 1), ''));
+    PE := Trim(FIni.ReadString('Interpreters', 'Extensions' + IntToStr(i + 1), ''));
+    if (PS <> '') or (PP <> '') or (PE <> '') then
+    begin
+      DOSBoxBasedUserInterpretersPrograms.Add(PS);
+      DOSBoxBasedUserInterpretersParameters.Add(PP);
+      DOSBoxBasedUserInterpretersExtensions.Add(PE);
+    end;
+  end;
+  for i := 0 to 99 do
+  begin
+    EN := Trim(FIni.ReadString('WindowsBasedEmulators', 'Name' + IntToStr(i + 1), ''));
+    EP := Trim(FIni.ReadString('WindowsBasedEmulators', 'Program' + IntToStr(i + 1), ''));
+    EPa := Trim(FIni.ReadString('WindowsBasedEmulators', 'Parameters' + IntToStr(i + 1), ''));
+    EE := Trim(FIni.ReadString('WindowsBasedEmulators', 'Extensions' + IntToStr(i + 1), ''));
+    if (EN <> '') or (EP <> '') or (EPa <> '') or (EE <> '') then
+    begin
+      WindowsBasedEmulatorsNames.Add(EN);
+      WindowsBasedEmulatorsPrograms.Add(EP);
+      WindowsBasedEmulatorsParameters.Add(EPa);
+      WindowsBasedEmulatorsExtensions.Add(EE);
+    end;
+  end;
+end;
+
+procedure TPrgSetup.SaveStringLists;
+var
+  i, M: Integer;
+
+  function At(L: TStringList; Idx: Integer): string;
+  begin
+    if (L <> nil) and (Idx >= 0) and (Idx < L.Count) then
+      Result := Trim(L[Idx])
+    else
+      Result := '';
+  end;
+
+begin
+  M := DOSBoxBasedUserInterpretersPrograms.Count;
+  if DOSBoxBasedUserInterpretersParameters.Count > M then
+    M := DOSBoxBasedUserInterpretersParameters.Count;
+  if DOSBoxBasedUserInterpretersExtensions.Count > M then
+    M := DOSBoxBasedUserInterpretersExtensions.Count;
+  for i := 0 to 99 do
+  begin
+    if i < M then
+    begin
+      FIni.WriteString('Interpreters', 'Program' + IntToStr(i + 1),
+        At(DOSBoxBasedUserInterpretersPrograms, i));
+      FIni.WriteString('Interpreters', 'Parameters' + IntToStr(i + 1),
+        At(DOSBoxBasedUserInterpretersParameters, i));
+      FIni.WriteString('Interpreters', 'Extensions' + IntToStr(i + 1),
+        At(DOSBoxBasedUserInterpretersExtensions, i));
+    end
+    else
+    begin
+      FIni.WriteString('Interpreters', 'Program' + IntToStr(i + 1), '');
+      FIni.WriteString('Interpreters', 'Parameters' + IntToStr(i + 1), '');
+      FIni.WriteString('Interpreters', 'Extensions' + IntToStr(i + 1), '');
+    end;
+  end;
+  M := WindowsBasedEmulatorsNames.Count;
+  if WindowsBasedEmulatorsPrograms.Count > M then
+    M := WindowsBasedEmulatorsPrograms.Count;
+  if WindowsBasedEmulatorsParameters.Count > M then
+    M := WindowsBasedEmulatorsParameters.Count;
+  if WindowsBasedEmulatorsExtensions.Count > M then
+    M := WindowsBasedEmulatorsExtensions.Count;
+  for i := 0 to 99 do
+  begin
+    if i < M then
+    begin
+      FIni.WriteString('WindowsBasedEmulators', 'Name' + IntToStr(i + 1),
+        At(WindowsBasedEmulatorsNames, i));
+      FIni.WriteString('WindowsBasedEmulators', 'Program' + IntToStr(i + 1),
+        At(WindowsBasedEmulatorsPrograms, i));
+      FIni.WriteString('WindowsBasedEmulators', 'Parameters' + IntToStr(i + 1),
+        At(WindowsBasedEmulatorsParameters, i));
+      FIni.WriteString('WindowsBasedEmulators', 'Extensions' + IntToStr(i + 1),
+        At(WindowsBasedEmulatorsExtensions, i));
+    end
+    else
+    begin
+      FIni.WriteString('WindowsBasedEmulators', 'Name' + IntToStr(i + 1), '');
+      FIni.WriteString('WindowsBasedEmulators', 'Program' + IntToStr(i + 1), '');
+      FIni.WriteString('WindowsBasedEmulators', 'Parameters' + IntToStr(i + 1), '');
+      FIni.WriteString('WindowsBasedEmulators', 'Extensions' + IntToStr(i + 1), '');
+    end;
+  end;
+end;
+
 constructor TPrgSetup.Create(const AFileName: string);
 var
   i: Integer;
@@ -666,6 +904,14 @@ begin
   FIni := TMemIniFile.Create(AFileName);
   FDOSBoxSettings := TList.Create;
   FDOSBoxSettings.Add(TDOSBoxSetting.Create);
+  FPackerSettings := TList.Create;
+  DOSBoxBasedUserInterpretersPrograms := TStringList.Create;
+  DOSBoxBasedUserInterpretersParameters := TStringList.Create;
+  DOSBoxBasedUserInterpretersExtensions := TStringList.Create;
+  WindowsBasedEmulatorsNames := TStringList.Create;
+  WindowsBasedEmulatorsPrograms := TStringList.Create;
+  WindowsBasedEmulatorsParameters := TStringList.Create;
+  WindowsBasedEmulatorsExtensions := TStringList.Create;
   DOSBoxLocation := '';
   ScummVMPath := '';
   BaseDir := '';
@@ -874,6 +1120,19 @@ begin
       TDOSBoxSetting(FDOSBoxSettings[i]).Free;
     FDOSBoxSettings.Free;
   end;
+  if FPackerSettings <> nil then
+  begin
+    for i := 0 to FPackerSettings.Count - 1 do
+      TPackerSetting(FPackerSettings[i]).Free;
+    FPackerSettings.Free;
+  end;
+  DOSBoxBasedUserInterpretersPrograms.Free;
+  DOSBoxBasedUserInterpretersParameters.Free;
+  DOSBoxBasedUserInterpretersExtensions.Free;
+  WindowsBasedEmulatorsNames.Free;
+  WindowsBasedEmulatorsPrograms.Free;
+  WindowsBasedEmulatorsParameters.Free;
+  WindowsBasedEmulatorsExtensions.Free;
   FIni.Free;
   inherited Destroy;
 end;
@@ -1104,6 +1363,8 @@ begin
   HideScummVMConsole := FIni.ReadBool('ProgramSets', 'HideScummVMConsole', True);
   RestoreWhenScummVMCloses := FIni.ReadBool('ProgramSets', 'RestoreWhenScummVMCloses', False);
   LoadDOSBoxSettings;
+  LoadPackerSettings;
+  LoadStringLists;
 end;
 
 procedure TPrgSetup.Save;
@@ -1322,6 +1583,15 @@ begin
     FIni.EraseSection('DOSBox-' + IntToStr(i));
     Inc(i);
   end;
+  for i := 0 to FPackerSettings.Count - 1 do
+    TPackerSetting(FPackerSettings[i]).SaveToIni(FIni, i);
+  i := FPackerSettings.Count + 1;
+  while FIni.SectionExists('Packer-' + IntToStr(i)) do
+  begin
+    FIni.EraseSection('Packer-' + IntToStr(i));
+    Inc(i);
+  end;
+  SaveStringLists;
 
   FIni.UpdateFile;
 end;

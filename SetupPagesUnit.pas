@@ -389,6 +389,100 @@ type
     procedure BuildPage; override;
   end;
 
+  TZipProgramsPage = class(TSetupPage)
+  private
+    FSelectCombo: TComboBox;
+    FBtnAdd: TBitBtn;
+    FBtnDel: TBitBtn;
+    FBtnUp: TBitBtn;
+    FBtnDown: TBitBtn;
+    FFileNameEdit: TEdit;
+    FExtensionsEdit: TEdit;
+    FExtractEdit: TEdit;
+    FCreateEdit: TEdit;
+    FUpdateEdit: TEdit;
+    FTrailingChk: TCheckBox;
+    FCurrentIndex: Integer;
+    procedure SelectChange(Sender: TObject);
+    procedure AddClick(Sender: TObject);
+    procedure DelClick(Sender: TObject);
+    procedure UpClick(Sender: TObject);
+    procedure DownClick(Sender: TObject);
+    procedure FileBrowseClick(Sender: TObject);
+    procedure RebuildCombo(ASelect: Integer);
+    procedure LoadPackerIntoControls(APacker: TPackerSetting);
+    procedure SaveControlsToPacker(APacker: TPackerSetting);
+    procedure SetControlsEnabled(AEnabled: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TUserInterpretersPage = class(TSetupPage)
+  private
+    FSelectCombo: TComboBox;
+    FBtnAdd: TBitBtn;
+    FBtnDel: TBitBtn;
+    FBtnUp: TBitBtn;
+    FBtnDown: TBitBtn;
+    FProgramEdit: TEdit;
+    FParamsEdit: TEdit;
+    FExtensionsEdit: TEdit;
+    FCurrentIndex: Integer;
+    procedure SelectChange(Sender: TObject);
+    procedure AddClick(Sender: TObject);
+    procedure DelClick(Sender: TObject);
+    procedure UpClick(Sender: TObject);
+    procedure DownClick(Sender: TObject);
+    procedure FileBrowseClick(Sender: TObject);
+    procedure RebuildCombo(ASelect: Integer);
+    procedure LoadRowIntoEdits;
+    procedure SyncEditsToLists;
+    procedure SetControlsEnabled(AEnabled: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
+  TMoreEmulatorsPage = class(TSetupPage)
+  private
+    FSelectCombo: TComboBox;
+    FBtnAdd: TBitBtn;
+    FBtnDel: TBitBtn;
+    FBtnUp: TBitBtn;
+    FBtnDown: TBitBtn;
+    FNameEdit: TEdit;
+    FProgramEdit: TEdit;
+    FParamsEdit: TEdit;
+    FExtensionsEdit: TEdit;
+    FCurrentIndex: Integer;
+    procedure SelectChange(Sender: TObject);
+    procedure AddClick(Sender: TObject);
+    procedure DelClick(Sender: TObject);
+    procedure UpClick(Sender: TObject);
+    procedure DownClick(Sender: TObject);
+    procedure FileBrowseClick(Sender: TObject);
+    procedure RebuildCombo(ASelect: Integer);
+    procedure LoadRowIntoEdits;
+    procedure SyncEditsToLists;
+    procedure SetControlsEnabled(AEnabled: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -2551,6 +2645,664 @@ begin
   FOggEdit.Text := '';
   FMp3ParamsEdit.Text := '-h -V 0 "%1" "%2"';
   FOggParamsEdit.Text := '"%1" --output="%2" --quality=10';
+end;
+
+{ TZipProgramsPage }
+
+constructor TZipProgramsPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'ZIP programs';
+  FDescription := 'ZIP/7Z programs used for packages.';
+  FCurrentIndex := -1;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TZipProgramsPage.BuildPage;
+
+  function AddSmallBtn(AX: Integer; const ACaption, AGif: string;
+    AHandler: TNotifyEvent): TBitBtn;
+  begin
+    Result := TBitBtn.Create(Self);
+    Result.Parent := Self;
+    Result.Left := AX;
+    Result.Top := 126;
+    Result.Width := 80;
+    Result.Height := 26;
+    Result.Caption := ACaption;
+    SetBtnGlyph(Result, AGif);
+    Result.OnClick := AHandler;
+  end;
+
+begin
+  AddLabel('Packer program:', 16, 78, 300);
+  FSelectCombo := TComboBox.Create(Self);
+  FSelectCombo.Parent := Self;
+  FSelectCombo.Left := 16;
+  FSelectCombo.Top := 96;
+  FSelectCombo.Width := 280;
+  FSelectCombo.Height := 26;
+  FSelectCombo.Style := csDropDown;
+  FSelectCombo.OnChange := @SelectChange;
+  FBtnAdd := AddSmallBtn(16, 'Add', 'add.gif', @AddClick);
+  FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
+  FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
+  FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
+  AddPathRow('Program file:', 164, 0, FFileNameEdit, @FileBrowseClick);
+  AddLabel('File extensions handled:', 16, 218, 470);
+  FExtensionsEdit := AddEdit(16, 236, 468);
+  AddLabel('Extract command parameters (extract archive):', 16, 272, 470);
+  FExtractEdit := AddEdit(16, 290, 468);
+  AddLabel('Create command parameters (create archive):', 16, 326, 470);
+  FCreateEdit := AddEdit(16, 344, 468);
+  AddLabel('Update command parameters (add to archive):', 16, 380, 470);
+  FUpdateEdit := AddEdit(16, 398, 468);
+  FTrailingChk := AddCheckBox('Trailing backslash on folder names', 16, 434, 460);
+end;
+
+procedure TZipProgramsPage.SetControlsEnabled(AEnabled: Boolean);
+begin
+  FSelectCombo.Enabled := AEnabled;
+  FBtnDel.Enabled := AEnabled;
+  FBtnUp.Enabled := AEnabled;
+  FBtnDown.Enabled := AEnabled;
+  FFileNameEdit.Enabled := AEnabled;
+  FExtensionsEdit.Enabled := AEnabled;
+  FExtractEdit.Enabled := AEnabled;
+  FCreateEdit.Enabled := AEnabled;
+  FUpdateEdit.Enabled := AEnabled;
+  FTrailingChk.Enabled := AEnabled;
+end;
+
+procedure TZipProgramsPage.LoadPackerIntoControls(APacker: TPackerSetting);
+begin
+  if APacker = nil then Exit;
+  FSelectCombo.Text := APacker.Name;
+  FFileNameEdit.Text := APacker.ZipFileName;
+  FExtensionsEdit.Text := APacker.FileExtensions;
+  FExtractEdit.Text := APacker.ExtractFile;
+  FCreateEdit.Text := APacker.CreateFile;
+  FUpdateEdit.Text := APacker.UpdateFile;
+  FTrailingChk.Checked := APacker.TrailingBackslash;
+end;
+
+procedure TZipProgramsPage.SaveControlsToPacker(APacker: TPackerSetting);
+begin
+  if APacker = nil then Exit;
+  APacker.Name := Trim(FSelectCombo.Text);
+  APacker.ZipFileName := Trim(FFileNameEdit.Text);
+  APacker.FileExtensions := Trim(FExtensionsEdit.Text);
+  APacker.ExtractFile := Trim(FExtractEdit.Text);
+  APacker.CreateFile := Trim(FCreateEdit.Text);
+  APacker.UpdateFile := Trim(FUpdateEdit.Text);
+  APacker.TrailingBackslash := FTrailingChk.Checked;
+end;
+
+procedure TZipProgramsPage.RebuildCombo(ASelect: Integer);
+var
+  i: Integer;
+begin
+  FSelectCombo.Items.Clear;
+  for i := 0 to PrgSetup.PackerSettingsCount - 1 do
+    FSelectCombo.Items.Add(PrgSetup.PackerSettings[i].Name);
+  if (ASelect < 0) or (ASelect >= FSelectCombo.Items.Count) then
+    ASelect := 0;
+  if FSelectCombo.Items.Count = 0 then
+  begin
+    FCurrentIndex := -1;
+    FSelectCombo.Text := '';
+    SetControlsEnabled(False);
+    FBtnAdd.Enabled := True;
+    Exit;
+  end;
+  FSelectCombo.ItemIndex := ASelect;
+  FCurrentIndex := ASelect;
+  SetControlsEnabled(True);
+  FBtnUp.Enabled := ASelect > 0;
+  FBtnDown.Enabled := ASelect < FSelectCombo.Items.Count - 1;
+end;
+
+procedure TZipProgramsPage.SelectChange(Sender: TObject);
+begin
+  if (FCurrentIndex >= 0) and (FCurrentIndex < PrgSetup.PackerSettingsCount) then
+    SaveControlsToPacker(PrgSetup.PackerSettings[FCurrentIndex]);
+  FCurrentIndex := FSelectCombo.ItemIndex;
+  if (FCurrentIndex >= 0) and (FCurrentIndex < PrgSetup.PackerSettingsCount) then
+    LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+  FBtnUp.Enabled := FCurrentIndex > 0;
+  FBtnDown.Enabled := (FCurrentIndex >= 0) and
+    (FCurrentIndex < PrgSetup.PackerSettingsCount - 1);
+end;
+
+procedure TZipProgramsPage.AddClick(Sender: TObject);
+var
+  S: string;
+begin
+  if not InputQuery('New packer program', 'Name:', S) then Exit;
+  S := Trim(S);
+  if S = '' then Exit;
+  if FCurrentIndex >= 0 then
+    SaveControlsToPacker(PrgSetup.PackerSettings[FCurrentIndex]);
+  RebuildCombo(PrgSetup.AddPackerSetting(S));
+  LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+end;
+
+procedure TZipProgramsPage.DelClick(Sender: TObject);
+begin
+  if FCurrentIndex < 0 then Exit;
+  if MessageDlg('Delete packer program?',
+      'Delete packer program "' +
+      PrgSetup.PackerSettings[FCurrentIndex].Name + '"?',
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  PrgSetup.DeletePackerSetting(FCurrentIndex);
+  RebuildCombo(0);
+  if FCurrentIndex >= 0 then
+    LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+end;
+
+procedure TZipProgramsPage.UpClick(Sender: TObject);
+begin
+  if FCurrentIndex <= 0 then Exit;
+  SaveControlsToPacker(PrgSetup.PackerSettings[FCurrentIndex]);
+  if PrgSetup.SwapPackerSetting(FCurrentIndex, FCurrentIndex - 1) then
+  begin
+    RebuildCombo(FCurrentIndex - 1);
+    LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+  end;
+end;
+
+procedure TZipProgramsPage.DownClick(Sender: TObject);
+begin
+  if (FCurrentIndex < 0) or
+     (FCurrentIndex >= PrgSetup.PackerSettingsCount - 1) then Exit;
+  SaveControlsToPacker(PrgSetup.PackerSettings[FCurrentIndex]);
+  if PrgSetup.SwapPackerSetting(FCurrentIndex, FCurrentIndex + 1) then
+  begin
+    RebuildCombo(FCurrentIndex + 1);
+    LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+  end;
+end;
+
+procedure TZipProgramsPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose packer program';
+    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.FileName := FFileNameEdit.Text;
+    if Dlg.Execute then
+      FFileNameEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TZipProgramsPage.LoadSettings;
+begin
+  RebuildCombo(0);
+  if FCurrentIndex >= 0 then
+    LoadPackerIntoControls(PrgSetup.PackerSettings[FCurrentIndex]);
+end;
+
+procedure TZipProgramsPage.SaveSettings;
+begin
+  if (FCurrentIndex >= 0) and (FCurrentIndex < PrgSetup.PackerSettingsCount) then
+    SaveControlsToPacker(PrgSetup.PackerSettings[FCurrentIndex]);
+end;
+
+procedure TZipProgramsPage.RestoreDefaults;
+begin
+  FFileNameEdit.Text := '';
+  FExtensionsEdit.Text := '';
+  FExtractEdit.Text := '';
+  FCreateEdit.Text := '';
+  FUpdateEdit.Text := '';
+  FTrailingChk.Checked := True;
+end;
+
+{ TUserInterpretersPage }
+
+constructor TUserInterpretersPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'User interpreters';
+  FDescription := 'DOSBox based user interpreters.';
+  FCurrentIndex := -1;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TUserInterpretersPage.BuildPage;
+
+  function AddSmallBtn(AX: Integer; const ACaption, AGif: string;
+    AHandler: TNotifyEvent): TBitBtn;
+  begin
+    Result := TBitBtn.Create(Self);
+    Result.Parent := Self;
+    Result.Left := AX;
+    Result.Top := 126;
+    Result.Width := 80;
+    Result.Height := 26;
+    Result.Caption := ACaption;
+    SetBtnGlyph(Result, AGif);
+    Result.OnClick := AHandler;
+  end;
+
+begin
+  AddLabel('Interpreter program:', 16, 78, 300);
+  FSelectCombo := TComboBox.Create(Self);
+  FSelectCombo.Parent := Self;
+  FSelectCombo.Left := 16;
+  FSelectCombo.Top := 96;
+  FSelectCombo.Width := 360;
+  FSelectCombo.Height := 26;
+  FSelectCombo.Style := csDropDownList;
+  FSelectCombo.OnChange := @SelectChange;
+  FBtnAdd := AddSmallBtn(16, 'Add', 'add.gif', @AddClick);
+  FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
+  FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
+  FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
+  AddPathRow('Program:', 164, 0, FProgramEdit, @FileBrowseClick);
+  AddLabel('Parameters (%s = file):', 16, 218, 470);
+  FParamsEdit := AddEdit(16, 236, 468);
+  AddLabel('File extensions (e.g. .bas;.py):', 16, 272, 470);
+  FExtensionsEdit := AddEdit(16, 290, 468);
+end;
+
+procedure TUserInterpretersPage.SetControlsEnabled(AEnabled: Boolean);
+begin
+  FSelectCombo.Enabled := AEnabled;
+  FBtnDel.Enabled := AEnabled;
+  FBtnUp.Enabled := AEnabled;
+  FBtnDown.Enabled := AEnabled;
+  FProgramEdit.Enabled := AEnabled;
+  FParamsEdit.Enabled := AEnabled;
+  FExtensionsEdit.Enabled := AEnabled;
+end;
+
+procedure TUserInterpretersPage.RebuildCombo(ASelect: Integer);
+var
+  i: Integer;
+begin
+  FSelectCombo.Items.Clear;
+  for i := 0 to PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count - 1 do
+    FSelectCombo.Items.Add(PrgSetup.DOSBoxBasedUserInterpretersPrograms[i]);
+  if (ASelect < 0) or (ASelect >= FSelectCombo.Items.Count) then
+    ASelect := 0;
+  if FSelectCombo.Items.Count = 0 then
+  begin
+    FCurrentIndex := -1;
+    SetControlsEnabled(False);
+    FBtnAdd.Enabled := True;
+    Exit;
+  end;
+  FSelectCombo.ItemIndex := ASelect;
+  FCurrentIndex := ASelect;
+  SetControlsEnabled(True);
+  FBtnUp.Enabled := ASelect > 0;
+  FBtnDown.Enabled := ASelect < FSelectCombo.Items.Count - 1;
+end;
+
+procedure TUserInterpretersPage.LoadRowIntoEdits;
+begin
+  if (FCurrentIndex < 0) or
+     (FCurrentIndex >= PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count) then Exit;
+  FProgramEdit.Text := PrgSetup.DOSBoxBasedUserInterpretersPrograms[FCurrentIndex];
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
+    FParamsEdit.Text := PrgSetup.DOSBoxBasedUserInterpretersParameters[FCurrentIndex]
+  else
+    FParamsEdit.Text := '';
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count then
+    FExtensionsEdit.Text := PrgSetup.DOSBoxBasedUserInterpretersExtensions[FCurrentIndex]
+  else
+    FExtensionsEdit.Text := '';
+end;
+
+procedure TUserInterpretersPage.SyncEditsToLists;
+var
+  i, M: Integer;
+begin
+  if FCurrentIndex < 0 then Exit;
+  M := PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count;
+  if PrgSetup.DOSBoxBasedUserInterpretersParameters.Count > M then
+    M := PrgSetup.DOSBoxBasedUserInterpretersParameters.Count;
+  if PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count > M then
+    M := PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count;
+  for i := PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count to FCurrentIndex do
+    PrgSetup.DOSBoxBasedUserInterpretersPrograms.Add('');
+  for i := PrgSetup.DOSBoxBasedUserInterpretersParameters.Count to FCurrentIndex do
+    PrgSetup.DOSBoxBasedUserInterpretersParameters.Add('');
+  for i := PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count to FCurrentIndex do
+    PrgSetup.DOSBoxBasedUserInterpretersExtensions.Add('');
+  PrgSetup.DOSBoxBasedUserInterpretersPrograms[FCurrentIndex] := Trim(FProgramEdit.Text);
+  PrgSetup.DOSBoxBasedUserInterpretersParameters[FCurrentIndex] := Trim(FParamsEdit.Text);
+  PrgSetup.DOSBoxBasedUserInterpretersExtensions[FCurrentIndex] := Trim(FExtensionsEdit.Text);
+end;
+
+procedure TUserInterpretersPage.SelectChange(Sender: TObject);
+begin
+  SyncEditsToLists;
+  FCurrentIndex := FSelectCombo.ItemIndex;
+  LoadRowIntoEdits;
+  FBtnUp.Enabled := FCurrentIndex > 0;
+  FBtnDown.Enabled := (FCurrentIndex >= 0) and
+    (FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count - 1);
+end;
+
+procedure TUserInterpretersPage.AddClick(Sender: TObject);
+begin
+  SyncEditsToLists;
+  PrgSetup.DOSBoxBasedUserInterpretersPrograms.Add('');
+  PrgSetup.DOSBoxBasedUserInterpretersParameters.Add('');
+  PrgSetup.DOSBoxBasedUserInterpretersExtensions.Add('');
+  RebuildCombo(PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count - 1);
+  LoadRowIntoEdits;
+  FProgramEdit.SetFocus;
+end;
+
+procedure TUserInterpretersPage.DelClick(Sender: TObject);
+begin
+  if FCurrentIndex < 0 then Exit;
+  if MessageDlg('Delete interpreter?',
+      'Delete interpreter "' + FProgramEdit.Text + '"?',
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  PrgSetup.DOSBoxBasedUserInterpretersPrograms.Delete(FCurrentIndex);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersParameters.Delete(FCurrentIndex);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersExtensions.Delete(FCurrentIndex);
+  RebuildCombo(FCurrentIndex);
+  LoadRowIntoEdits;
+end;
+
+procedure TUserInterpretersPage.UpClick(Sender: TObject);
+begin
+  if FCurrentIndex <= 0 then Exit;
+  SyncEditsToLists;
+  PrgSetup.DOSBoxBasedUserInterpretersPrograms.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersParameters.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersExtensions.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  RebuildCombo(FCurrentIndex - 1);
+  LoadRowIntoEdits;
+end;
+
+procedure TUserInterpretersPage.DownClick(Sender: TObject);
+begin
+  if (FCurrentIndex < 0) or
+     (FCurrentIndex >= PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count - 1) then Exit;
+  SyncEditsToLists;
+  PrgSetup.DOSBoxBasedUserInterpretersPrograms.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersParameters.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count then
+    PrgSetup.DOSBoxBasedUserInterpretersExtensions.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  RebuildCombo(FCurrentIndex + 1);
+  LoadRowIntoEdits;
+end;
+
+procedure TUserInterpretersPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose interpreter program';
+    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.FileName := FProgramEdit.Text;
+    if Dlg.Execute then
+      FProgramEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TUserInterpretersPage.LoadSettings;
+begin
+  RebuildCombo(0);
+  LoadRowIntoEdits;
+end;
+
+procedure TUserInterpretersPage.SaveSettings;
+begin
+  SyncEditsToLists;
+end;
+
+procedure TUserInterpretersPage.RestoreDefaults;
+begin
+  FProgramEdit.Text := '';
+  FParamsEdit.Text := '';
+  FExtensionsEdit.Text := '';
+end;
+
+{ TMoreEmulatorsPage }
+
+constructor TMoreEmulatorsPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'More emulators';
+  FDescription := 'Windows based emulators and their parameters.';
+  FCurrentIndex := -1;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TMoreEmulatorsPage.BuildPage;
+
+  function AddSmallBtn(AX: Integer; const ACaption, AGif: string;
+    AHandler: TNotifyEvent): TBitBtn;
+  begin
+    Result := TBitBtn.Create(Self);
+    Result.Parent := Self;
+    Result.Left := AX;
+    Result.Top := 126;
+    Result.Width := 80;
+    Result.Height := 26;
+    Result.Caption := ACaption;
+    SetBtnGlyph(Result, AGif);
+    Result.OnClick := AHandler;
+  end;
+
+begin
+  AddLabel('Emulator:', 16, 78, 300);
+  FSelectCombo := TComboBox.Create(Self);
+  FSelectCombo.Parent := Self;
+  FSelectCombo.Left := 16;
+  FSelectCombo.Top := 96;
+  FSelectCombo.Width := 360;
+  FSelectCombo.Height := 26;
+  FSelectCombo.Style := csDropDownList;
+  FSelectCombo.OnChange := @SelectChange;
+  FBtnAdd := AddSmallBtn(16, 'Add', 'add.gif', @AddClick);
+  FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
+  FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
+  FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
+  AddLabel('Name:', 16, 164, 470);
+  FNameEdit := AddEdit(16, 182, 468);
+  AddPathRow('Program:', 218, 0, FProgramEdit, @FileBrowseClick);
+  AddLabel('Parameters (%s = file):', 16, 272, 470);
+  FParamsEdit := AddEdit(16, 290, 468);
+  AddLabel('File extensions (e.g. .exe;.zip):', 16, 326, 470);
+  FExtensionsEdit := AddEdit(16, 344, 468);
+end;
+
+procedure TMoreEmulatorsPage.SetControlsEnabled(AEnabled: Boolean);
+begin
+  FSelectCombo.Enabled := AEnabled;
+  FBtnDel.Enabled := AEnabled;
+  FBtnUp.Enabled := AEnabled;
+  FBtnDown.Enabled := AEnabled;
+  FNameEdit.Enabled := AEnabled;
+  FProgramEdit.Enabled := AEnabled;
+  FParamsEdit.Enabled := AEnabled;
+  FExtensionsEdit.Enabled := AEnabled;
+end;
+
+procedure TMoreEmulatorsPage.RebuildCombo(ASelect: Integer);
+var
+  i: Integer;
+begin
+  FSelectCombo.Items.Clear;
+  for i := 0 to PrgSetup.WindowsBasedEmulatorsNames.Count - 1 do
+    FSelectCombo.Items.Add(PrgSetup.WindowsBasedEmulatorsNames[i]);
+  if (ASelect < 0) or (ASelect >= FSelectCombo.Items.Count) then
+    ASelect := 0;
+  if FSelectCombo.Items.Count = 0 then
+  begin
+    FCurrentIndex := -1;
+    SetControlsEnabled(False);
+    FBtnAdd.Enabled := True;
+    Exit;
+  end;
+  FSelectCombo.ItemIndex := ASelect;
+  FCurrentIndex := ASelect;
+  SetControlsEnabled(True);
+  FBtnUp.Enabled := ASelect > 0;
+  FBtnDown.Enabled := ASelect < FSelectCombo.Items.Count - 1;
+end;
+
+procedure TMoreEmulatorsPage.LoadRowIntoEdits;
+begin
+  if (FCurrentIndex < 0) or
+     (FCurrentIndex >= PrgSetup.WindowsBasedEmulatorsNames.Count) then Exit;
+  FNameEdit.Text := PrgSetup.WindowsBasedEmulatorsNames[FCurrentIndex];
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsPrograms.Count then
+    FProgramEdit.Text := PrgSetup.WindowsBasedEmulatorsPrograms[FCurrentIndex]
+  else
+    FProgramEdit.Text := '';
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsParameters.Count then
+    FParamsEdit.Text := PrgSetup.WindowsBasedEmulatorsParameters[FCurrentIndex]
+  else
+    FParamsEdit.Text := '';
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsExtensions.Count then
+    FExtensionsEdit.Text := PrgSetup.WindowsBasedEmulatorsExtensions[FCurrentIndex]
+  else
+    FExtensionsEdit.Text := '';
+end;
+
+procedure TMoreEmulatorsPage.SyncEditsToLists;
+var
+  i: Integer;
+begin
+  if FCurrentIndex < 0 then Exit;
+  for i := PrgSetup.WindowsBasedEmulatorsNames.Count to FCurrentIndex do
+    PrgSetup.WindowsBasedEmulatorsNames.Add('');
+  for i := PrgSetup.WindowsBasedEmulatorsPrograms.Count to FCurrentIndex do
+    PrgSetup.WindowsBasedEmulatorsPrograms.Add('');
+  for i := PrgSetup.WindowsBasedEmulatorsParameters.Count to FCurrentIndex do
+    PrgSetup.WindowsBasedEmulatorsParameters.Add('');
+  for i := PrgSetup.WindowsBasedEmulatorsExtensions.Count to FCurrentIndex do
+    PrgSetup.WindowsBasedEmulatorsExtensions.Add('');
+  PrgSetup.WindowsBasedEmulatorsNames[FCurrentIndex] := Trim(FNameEdit.Text);
+  PrgSetup.WindowsBasedEmulatorsPrograms[FCurrentIndex] := Trim(FProgramEdit.Text);
+  PrgSetup.WindowsBasedEmulatorsParameters[FCurrentIndex] := Trim(FParamsEdit.Text);
+  PrgSetup.WindowsBasedEmulatorsExtensions[FCurrentIndex] := Trim(FExtensionsEdit.Text);
+end;
+
+procedure TMoreEmulatorsPage.SelectChange(Sender: TObject);
+begin
+  SyncEditsToLists;
+  FCurrentIndex := FSelectCombo.ItemIndex;
+  LoadRowIntoEdits;
+  FBtnUp.Enabled := FCurrentIndex > 0;
+  FBtnDown.Enabled := (FCurrentIndex >= 0) and
+    (FCurrentIndex < PrgSetup.WindowsBasedEmulatorsNames.Count - 1);
+end;
+
+procedure TMoreEmulatorsPage.AddClick(Sender: TObject);
+begin
+  SyncEditsToLists;
+  PrgSetup.WindowsBasedEmulatorsNames.Add('');
+  PrgSetup.WindowsBasedEmulatorsPrograms.Add('');
+  PrgSetup.WindowsBasedEmulatorsParameters.Add('');
+  PrgSetup.WindowsBasedEmulatorsExtensions.Add('');
+  RebuildCombo(PrgSetup.WindowsBasedEmulatorsNames.Count - 1);
+  LoadRowIntoEdits;
+  FNameEdit.SetFocus;
+end;
+
+procedure TMoreEmulatorsPage.DelClick(Sender: TObject);
+begin
+  if FCurrentIndex < 0 then Exit;
+  if MessageDlg('Delete emulator?',
+      'Delete emulator "' + FNameEdit.Text + '"?',
+      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+  PrgSetup.WindowsBasedEmulatorsNames.Delete(FCurrentIndex);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsPrograms.Count then
+    PrgSetup.WindowsBasedEmulatorsPrograms.Delete(FCurrentIndex);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsParameters.Count then
+    PrgSetup.WindowsBasedEmulatorsParameters.Delete(FCurrentIndex);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsExtensions.Count then
+    PrgSetup.WindowsBasedEmulatorsExtensions.Delete(FCurrentIndex);
+  RebuildCombo(FCurrentIndex);
+  LoadRowIntoEdits;
+end;
+
+procedure TMoreEmulatorsPage.UpClick(Sender: TObject);
+begin
+  if FCurrentIndex <= 0 then Exit;
+  SyncEditsToLists;
+  PrgSetup.WindowsBasedEmulatorsNames.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsPrograms.Count then
+    PrgSetup.WindowsBasedEmulatorsPrograms.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsParameters.Count then
+    PrgSetup.WindowsBasedEmulatorsParameters.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsExtensions.Count then
+    PrgSetup.WindowsBasedEmulatorsExtensions.Exchange(FCurrentIndex, FCurrentIndex - 1);
+  RebuildCombo(FCurrentIndex - 1);
+  LoadRowIntoEdits;
+end;
+
+procedure TMoreEmulatorsPage.DownClick(Sender: TObject);
+begin
+  if (FCurrentIndex < 0) or
+     (FCurrentIndex >= PrgSetup.WindowsBasedEmulatorsNames.Count - 1) then Exit;
+  SyncEditsToLists;
+  PrgSetup.WindowsBasedEmulatorsNames.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsPrograms.Count then
+    PrgSetup.WindowsBasedEmulatorsPrograms.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsParameters.Count then
+    PrgSetup.WindowsBasedEmulatorsParameters.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsExtensions.Count then
+    PrgSetup.WindowsBasedEmulatorsExtensions.Exchange(FCurrentIndex, FCurrentIndex + 1);
+  RebuildCombo(FCurrentIndex + 1);
+  LoadRowIntoEdits;
+end;
+
+procedure TMoreEmulatorsPage.FileBrowseClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Choose emulator program';
+    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.FileName := FProgramEdit.Text;
+    if Dlg.Execute then
+      FProgramEdit.Text := Dlg.FileName;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TMoreEmulatorsPage.LoadSettings;
+begin
+  RebuildCombo(0);
+  LoadRowIntoEdits;
+end;
+
+procedure TMoreEmulatorsPage.SaveSettings;
+begin
+  SyncEditsToLists;
+end;
+
+procedure TMoreEmulatorsPage.RestoreDefaults;
+begin
+  FNameEdit.Text := '';
+  FProgramEdit.Text := '';
+  FParamsEdit.Text := '';
+  FExtensionsEdit.Text := '';
 end;
 
 { TViewerPage }

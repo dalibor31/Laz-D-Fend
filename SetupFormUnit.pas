@@ -215,14 +215,11 @@ begin
   AddPage(N, TDOSBoxExtPage.Create(Self));
   AddPage(Root, TFreeDOSPage.Create(Self));
   AddPage(Root, TQBasicPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'User interpreters',
-    'DOSBox based user interpreters.'));
+  AddPage(Root, TUserInterpretersPage.Create(Self));
   AddPage(Root, TScummVMPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'More emulators',
-    'Windows based emulators and their parameters.'));
+  AddPage(Root, TMoreEmulatorsPage.Create(Self));
   AddPage(Root, TWaveEncoderPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'ZIP programs',
-    'ZIP/7Z programs used for packages.'));
+  AddPage(Root, TZipProgramsPage.Create(Self));
   AddPage(Root, TTextEditorPage.Create(Self));
   AddPage(Root, TViewerPage.Create(Self));
   Root.Expanded := True;

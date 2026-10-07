@@ -15,7 +15,9 @@ unit DosBoxUnit;
      (DRIVE, FLOPPY, CDROM, FLOPPYIMAGE, CDROMIMAGE, IMAGE)
    - run: najduzi preklapajuci DRIVE/CDROM/FLOPPY mount za exe folder,
      pa "<L>:", "cd\", "cd \<unutra>", exe + parametri
-   - izostavljeno za sada: user interpreter, AutoMountCDs (Windows),
+   - user interpreter/QBasic: ekstenzija exe fajla bira interpreter
+     (temp mount foldera ako vec nije pod mountom profila)
+   - izostavljeno za sada: AutoMountCDs (Windows),
      ShortName/UnmapDrive (Win32)
    - imena opcija po DOSBox Staging 0.83 (window_size, cpu_cycles,
      keyboard_layout, sbmixer...); klasicne prof vrijednosti se mapiraju }
@@ -1066,6 +1068,9 @@ var
   FreeDOSPath, FreeDOSUseDir, FreeDOSMount, FreeDOSUnmount: string;
   UsedLetters: string;
   Use4DOS, UseDOS32A, UseLoadFix: Boolean;
+  InterpNr, InterpJ, InterpK: Integer;
+  InterpHostFile, InterpDosPath, InterpParams, InterpMountLine,
+    InterpUnmountLine, RunCmd, ExtNoDot: string;
   BestLen: Integer;
   St: TStringList;
   MountLine, Inside: string;
@@ -1081,6 +1086,73 @@ var
   function IniB(const Sec, Key: string; Def: Boolean): Boolean;
   begin
     Result := AProfile.IniReadBool(Sec, Key, Def);
+  end;
+
+  { DOS putanja host fajla (interpreter/QBasic): ako je folder vec pod
+    nekim mountom profila koristi se to slovo+relativna putanja, inace
+    se folder temp-mountuje na prvo slobodno slovo od Y nadole
+    (oracle MountUserInterpreter/MountQBasic) }
+  function DosPathForHostFile(const AHostFile, AExtraUsed: string;
+    out AMountLine, AUnmountLine: string): string;
+  var
+    HDir, BestLetter2, BestRemain, LetterList, TmpL, InsideP, MountSrc: string;
+    k: Integer;
+    StL: TStringList;
+  begin
+    Result := ExtractFileName(AHostFile);
+    AMountLine := '';
+    AUnmountLine := '';
+    HDir := IncludeTrailingPathDelimiter(ExtractFilePath(AHostFile));
+    if HDir = '' then Exit;
+    BestLetter2 := '';
+    BestRemain := '';
+    LetterList := AExtraUsed;
+    for k := 0 to AProfile.Mounts.Count - 1 do
+    begin
+      StL := ValueToList(AProfile.Mounts[k]);
+      try
+        if StL.Count < 3 then Continue;
+        LetterList := LetterList + UpperCase(Trim(StL[2]));
+        if (UpperCase(Trim(StL[1])) <> 'DRIVE') and
+           (UpperCase(Trim(StL[1])) <> 'CDROM') and
+           (UpperCase(Trim(StL[1])) <> 'FLOPPY') then Continue;
+        InsideP := IncludeTrailingPathDelimiter(
+          AProfile.ResolvePath(Trim(StL[0])));
+        if SameText(Copy(HDir, 1, Length(InsideP)), InsideP) then
+        begin
+          MountSrc := Copy(HDir, Length(InsideP) + 1, MaxInt);
+          if (BestLetter2 = '') or (Length(MountSrc) < Length(BestRemain)) then
+          begin
+            BestLetter2 := Trim(StL[2]);
+            BestRemain := MountSrc;
+          end;
+        end;
+      finally
+        StL.Free;
+      end;
+    end;
+    if BestLetter2 <> '' then
+    begin
+      BestRemain := StringReplace(BestRemain, '/', '\', [rfReplaceAll]);
+      if BestRemain <> '' then
+        Result := BestLetter2 + ':' + Chr(92) + BestRemain + ExtractFileName(AHostFile)
+      else
+        Result := BestLetter2 + ':' + Chr(92) + ExtractFileName(AHostFile);
+
+    end
+    else
+    begin
+      TmpL := 'Y';
+      for k := Ord('Y') downto Ord('C') do
+        if Pos(Chr(k), LetterList) = 0 then
+        begin
+          TmpL := Chr(k);
+          Break;
+        end;
+      AMountLine := 'mount ' + TmpL + ': "' + HDir + '"';
+      AUnmountLine := 'mount -u ' + TmpL;
+      Result := TmpL + ':' + Chr(92) + ExtractFileName(AHostFile);
+    end;
   end;
 
 begin
@@ -1551,9 +1623,84 @@ begin
     if ExtractFileName(ExeAbs) <> '' then
     begin
       ExeFile83 := Short83FileName(ExeDir, ExtractFileName(ExeAbs));
+      { User interpreter / QBasic (oracle BuildRunCommands): ekstenzija
+        exe fajla bira interpreter; .BAS bez pogodjenog ide preko
+        QBasic-a. InterpNr=-2 je QBasic marker. }
+      InterpNr := -1;
+      InterpHostFile := '';
+      InterpParams := '';
+      if PrgSetup <> nil then
+      begin
+        ExtNoDot := UpperCase(ExtractFileExt(ExeAbs));
+        if (Length(ExtNoDot) > 0) and (ExtNoDot[1] = '.') then
+          ExtNoDot := Copy(ExtNoDot, 2, MaxInt);
+        for InterpJ := 0 to
+            PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count - 1 do
+        begin
+          St := ValueToList(
+            PrgSetup.DOSBoxBasedUserInterpretersExtensions[InterpJ]);
+          try
+            for InterpK := 0 to St.Count - 1 do
+              if SameText(Trim(St[InterpK]), ExtNoDot) then
+              begin
+                InterpNr := InterpJ;
+                Break;
+              end;
+          finally
+            St.Free;
+          end;
+          if InterpNr >= 0 then Break;
+        end;
+        if InterpNr >= 0 then
+        begin
+          if InterpNr < PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count then
+            InterpHostFile := MakeAbsPath(
+              Trim(PrgSetup.DOSBoxBasedUserInterpretersPrograms[InterpNr]),
+              PrgSetup.BaseDir);
+          if InterpNr < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
+            InterpParams := Trim(
+              PrgSetup.DOSBoxBasedUserInterpretersParameters[InterpNr]);
+          if InterpParams = '' then InterpParams := '%s';
+        end
+        else if SameText(ExtractFileExt(ExeAbs), '.BAS') and
+                (Trim(PrgSetup.QBasicPath) <> '') then
+        begin
+          InterpNr := -2;
+          InterpHostFile := MakeAbsPath(
+            Trim(PrgSetup.QBasicPath), PrgSetup.BaseDir);
+          InterpParams := Trim(PrgSetup.QBasicParams);
+          if InterpParams = '' then InterpParams := '/run %s';
+        end;
+      end;
       if IniB('Extra', 'SecureMode', True) then
         Lines.Add('Z:\config.com -securemode > nul');
-      if UseDOS32A and (FreeDOSUseDir <> '') then
+      if (InterpNr >= 0) or (InterpNr = -2) then
+      begin
+        InterpMountLine := '';
+        InterpUnmountLine := '';
+        if (InterpHostFile <> '') and FileExists(InterpHostFile) then
+          InterpDosPath := DosPathForHostFile(InterpHostFile,
+            Copy(FreeDOSUseDir, 1, 1), InterpMountLine, InterpUnmountLine)
+        else
+          InterpDosPath := ExtractFileName(InterpHostFile);
+        if InterpMountLine <> '' then Lines.Add(InterpMountLine);
+        try
+          InterpParams := Format(InterpParams, [ExeFile83]);
+        except
+          try
+            InterpParams := Format('%s', [ExeFile83])
+          except
+            InterpParams := ExeFile83;
+          end;
+        end;
+        RunCmd := InterpDosPath + ' ' + InterpParams;
+        if UseLoadFix then
+          RunCmd := 'loadfix -' +
+            IntToStr(IniI('Extra', 'LoadFixVal', 64)) + ' ' + RunCmd;
+        Lines.Add(RunCmd);
+        if InterpUnmountLine <> '' then Lines.Add(InterpUnmountLine);
+      end
+      else if UseDOS32A and (FreeDOSUseDir <> '') then
       begin
         TmpS := FreeDOSUseDir + 'DOS32A.EXE ' + ExeFile83;
         if AParams <> '' then TmpS := TmpS + ' ' + AParams;

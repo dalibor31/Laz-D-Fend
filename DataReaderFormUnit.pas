@@ -4,7 +4,11 @@ unit DataReaderFormUnit;
   pandan oracle DataReaderFormUnit.pas (izvor: TheGamesDB).
   Pretraga po imenu -> izbor igre -> detalji (zanr/developer/
   publisher/godina/opis) + opciono skidanje slika u capture folder.
-  Forma se gradi u kodu (bez .lfm), kao SetupPages. }
+  Forma se gradi u kodu (bez .lfm), kao SetupPages.
+  F1: DataReaderAllPlatforms -> DOS-only checkbox; aktivna polja
+  (ActiveDataReaderFields) se ucitavaju/snimaju; broj slika cap-ovan
+  sa DataReaderMaxImages kad je AllImages ukljucen. Izvor (F2) i
+  CheckForUpdates raspored (Moby config) jos nisu vezani. }
 
 {$mode objfpc}{$H+}
 
@@ -46,6 +50,9 @@ type
     procedure CancelClick(Sender: TObject);
     procedure SetStatus(const S: string);
     procedure SaveApiKey;
+    procedure SaveDataReaderSettings;
+    procedure DOSOnlyClick(Sender: TObject);
+    procedure CoverClick(Sender: TObject);
     function GetDetailsFor(AHit: TTGDBHit; out AError: string): TTGDBDetails;
   public
     CaptureDir: string;
@@ -92,6 +99,8 @@ begin
 end;
 
 procedure TDataReaderForm.BuildUI;
+var
+  B1, B2, B3, B4, B5, B6, B7, B8: Boolean;
 
   function MkLabel(const ACaption: string; ALeft, ATop: Integer): TLabel;
   begin
@@ -143,6 +152,11 @@ begin
   SetBtnGlyph(btnSearch, 'find.gif');
   chkDOSOnly := MkCheck('DOS only', 480, 78, True);
   chkDOSOnly.Width := 160;
+  { F1: DOS-only dolazi iz DataReaderAllPlatforms (oracle
+    SearchTypeCheckBox.Checked := not DataReaderAllPlatforms) }
+  if PrgSetup <> nil then
+    chkDOSOnly.Checked := not PrgSetup.DataReaderAllPlatforms;
+  chkDOSOnly.OnClick := @DOSOnlyClick;
 
   MkLabel('Results:', 8, 108);
   lstResults := TListBox.Create(Self);
@@ -193,6 +207,24 @@ begin
   chkCover.Width := 180;
   chkAllImages := MkCheck('All images (media library)', 488, 490, False);
   chkAllImages.Width := 220;
+  chkCover.OnClick := @CoverClick;
+
+  { F1: aktivna polja iz ActiveDataReaderFields (oracle redoslijed
+    Name/Genre/Developer/Publisher/Year/Cover/CoverAll/Description) }
+  if PrgSetup <> nil then
+  begin
+    DecodeDataReaderFields(PrgSetup.ActiveDataReaderFields,
+      B1, B2, B3, B4, B5, B6, B7, B8);
+    chkName.Checked := B1;
+    chkGenre.Checked := B2;
+    chkDeveloper.Checked := B3;
+    chkPublisher.Checked := B4;
+    chkYear.Checked := B5;
+    chkCover.Checked := B6;
+    chkAllImages.Checked := B7;
+    chkDescription.Checked := B8;
+    chkAllImages.Enabled := chkCover.Checked;
+  end;
 
   lblStatus := MkLabel('', 8, 522);
 
@@ -230,6 +262,31 @@ begin
     PrgSetup.TheGamesDBApiKey := Trim(edtApiKey.Text);
     PrgSetup.Save;
   end;
+end;
+
+procedure TDataReaderForm.SaveDataReaderSettings;
+begin
+  if PrgSetup = nil then Exit;
+  { F1 (oracle FormDestroy/SearchTypeCheckBoxClick): AllPlatforms i
+    aktivna polja se cuvaju pri zatvaranju dijaloga i odmah pri
+    promjeni DOS-only checkboxa }
+  PrgSetup.DataReaderAllPlatforms := not chkDOSOnly.Checked;
+  PrgSetup.ActiveDataReaderFields := EncodeDataReaderFields(
+    chkName.Checked, chkGenre.Checked, chkDeveloper.Checked,
+    chkPublisher.Checked, chkYear.Checked, chkCover.Checked,
+    chkAllImages.Checked, chkDescription.Checked);
+  PrgSetup.Save;
+end;
+
+procedure TDataReaderForm.DOSOnlyClick(Sender: TObject);
+begin
+  SaveDataReaderSettings;
+end;
+
+procedure TDataReaderForm.CoverClick(Sender: TObject);
+begin
+  { oracle DownloadCoverCheckBoxClick: samo Enabled, stanje se ne dira }
+  chkAllImages.Enabled := chkCover.Checked;
 end;
 
 procedure TDataReaderForm.SearchClick(Sender: TObject);
@@ -352,7 +409,7 @@ end;
 procedure TDataReaderForm.InsertClick(Sender: TObject);
 var
   Err, DestFolder, DestFile, U: string;
-  i, Downloaded: Integer;
+  i, Downloaded, MaxCount, Limit: Integer;
 begin
   if FSelected = nil then
   begin
@@ -365,6 +422,7 @@ begin
     Exit;
   end;
   SaveApiKey;
+  SaveDataReaderSettings;
   OutName := '';
   OutGenre := '';
   OutDeveloper := '';
@@ -384,9 +442,19 @@ begin
     ForceDirectories(CaptureDir);
     DestFolder := IncludeTrailingPathDelimiter(CaptureDir);
     Downloaded := 0;
+    { F1 (oracle thread Execute): bez AllImages samo 1 slika, sa
+      AllImages do DataReaderMaxImages. DownloadCompleteMediaLibrary
+      je Moby-specifičan (dodatni media-list fetch) i za TGDB nema
+      efekta - cap važi u oba slucaja. }
+    MaxCount := 1;
+    if chkAllImages.Checked and (PrgSetup <> nil) and
+       (PrgSetup.DataReaderMaxImages >= 1) then
+      MaxCount := PrgSetup.DataReaderMaxImages;
+    Limit := FDetails.ImageURLs.Count;
+    if Limit > MaxCount then Limit := MaxCount;
     Screen.Cursor := crHourGlass;
     try
-      for i := 0 to FDetails.ImageURLs.Count - 1 do
+      for i := 0 to Limit - 1 do
       begin
         U := FDetails.ImageURLs[i];
         DestFile := DestFolder + ExtractFileName(U);
@@ -396,7 +464,6 @@ begin
           Inc(Downloaded)
         else
           SetStatus('Download failed: ' + Err);
-        if not chkAllImages.Checked then Break;
       end;
     finally
       Screen.Cursor := crDefault;
@@ -409,6 +476,7 @@ end;
 
 procedure TDataReaderForm.CancelClick(Sender: TObject);
 begin
+  SaveDataReaderSettings;
   ModalResult := mrCancel;
 end;
 

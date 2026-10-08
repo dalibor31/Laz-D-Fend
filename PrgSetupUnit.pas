@@ -363,6 +363,15 @@ procedure EnsurePrgSetup;
 function MakeAbsPath(const APath, ABaseDir: string): string;
 function MakeRelPath(const APath, ABaseDir: string): string;
 
+{ ActiveDataReaderFields (oracle DataReaderActiveSettings, 8 znakova
+  X/-): redoslijed Name, Genre, Developer, Publisher, Year, Cover,
+  CoverAll, Description. Kraci string se dopunjava sa 'X' (oracle) }
+function EncodeDataReaderFields(AName, AGenre, ADeveloper, APublisher,
+  AYear, ACover, ACoverAll, ADescription: Boolean): string;
+procedure DecodeDataReaderFields(const S: string;
+  out AName, AGenre, ADeveloper, APublisher, AYear, ACover, ACoverAll,
+  ADescription: Boolean);
+
 implementation
 
 function NormalizeSlashes(const S: string): string;
@@ -408,6 +417,43 @@ begin
     Result := './' + Copy(S, Length(B) + 1, MaxInt);
     Result := StringReplace(Result, '/', '\', [rfReplaceAll]);
   end;
+end;
+
+function EncodeDataReaderFields(AName, AGenre, ADeveloper, APublisher,
+  AYear, ACover, ACoverAll, ADescription: Boolean): string;
+
+  function Ch(B: Boolean): string;
+  begin
+    if B then Result := 'X' else Result := '-';
+  end;
+
+begin
+  Result := Ch(AName) + Ch(AGenre) + Ch(ADeveloper) + Ch(APublisher) +
+    Ch(AYear) + Ch(ACover) + Ch(ACoverAll) + Ch(ADescription);
+end;
+
+procedure DecodeDataReaderFields(const S: string;
+  out AName, AGenre, ADeveloper, APublisher, AYear, ACover, ACoverAll,
+  ADescription: Boolean);
+var
+  P: string;
+
+  function At(I: Integer): Boolean;
+  begin
+    Result := P[I] <> '-';
+  end;
+
+begin
+  P := S;
+  while Length(P) < 8 do P := P + 'X';
+  AName := At(1);
+  AGenre := At(2);
+  ADeveloper := At(3);
+  APublisher := At(4);
+  AYear := At(5);
+  ACover := At(6);
+  ACoverAll := At(7);
+  ADescription := At(8);
 end;
 
 function FindProgramDir: string;

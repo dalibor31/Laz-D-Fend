@@ -129,6 +129,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="DataReaderMobyUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="DataReaderFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

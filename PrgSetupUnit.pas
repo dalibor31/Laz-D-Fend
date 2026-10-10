@@ -127,6 +127,7 @@ type
     NonModalViewer: Boolean;
     IconSet: string;
     TheGamesDBApiKey: string;
+    MobyGamesApiKey: string;
     ShowFilterTree: Boolean;
     ShowSearchBox: Boolean;
     ShowThumbNails: Boolean;
@@ -971,6 +972,7 @@ begin
   NonModalViewer := False;
   IconSet := 'Modern';
   TheGamesDBApiKey := '';
+  MobyGamesApiKey := '';
   ColOrder := '12345678';
   ColVisible := '11111100';
   ILVS := 'List';
@@ -1214,6 +1216,7 @@ begin
   NonModalViewer := FIni.ReadBool('ProgramSets', 'NonModalViewer', False);
   IconSet := FIni.ReadString('ProgramSets', 'IconSet', 'Modern');
   TheGamesDBApiKey := FIni.ReadString('ProgramSets', 'TheGamesDBApiKey', '');
+  MobyGamesApiKey := FIni.ReadString('ProgramSets', 'MobyGamesApiKey', '');
   ColOrder := FIni.ReadString('ProgramSets', 'ColOrder', '12345678');
   ColVisible := FIni.ReadString('ProgramSets', 'ColVisible', '11111100');
   ILVS := FIni.ReadString('ProgramSets', 'ILVS', 'List');
@@ -1430,6 +1433,7 @@ begin
   FIni.WriteBool('ProgramSets', 'NonModalViewer', NonModalViewer);
   FIni.WriteString('ProgramSets', 'IconSet', IconSet);
   FIni.WriteString('ProgramSets', 'TheGamesDBApiKey', TheGamesDBApiKey);
+  FIni.WriteString('ProgramSets', 'MobyGamesApiKey', MobyGamesApiKey);
   FIni.WriteString('ProgramSets', 'ColOrder', ColOrder);
   FIni.WriteString('ProgramSets', 'ColVisible', ColVisible);
   FIni.WriteString('ProgramSets', 'ILVS', ILVS);

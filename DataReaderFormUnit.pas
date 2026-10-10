@@ -1,14 +1,18 @@
 unit DataReaderFormUnit;
 
-{ Dijalog za preuzimanje podataka o igri sa TheGamesDB-a -
-  pandan oracle DataReaderFormUnit.pas (izvor: TheGamesDB).
-  Pretraga po imenu -> izbor igre -> detalji (zanr/developer/
-  publisher/godina/opis) + opciono skidanje slika u capture folder.
+{ Dijalog za preuzimanje podataka o igri - pandan oracle
+  DataReaderFormUnit.pas. Izvori: TheGamesDB (DataReaderTGDBUnit)
+  i MobyGames API (DataReaderMobyUnit), bira se combo-om na vrhu
+  (DataReaderSource se cuva). Pretraga po imenu -> izbor igre ->
+  detalji (zanr/developer/publisher/godina/opis) + opciono
+  skidanje slika u capture folder.
   Forma se gradi u kodu (bez .lfm), kao SetupPages.
   F1: DataReaderAllPlatforms -> DOS-only checkbox; aktivna polja
   (ActiveDataReaderFields) se ucitavaju/snimaju; broj slika cap-ovan
-  sa DataReaderMaxImages kad je AllImages ukljucen. Izvor (F2) i
-  CheckForUpdates raspored (Moby config) jos nisu vezani. }
+  sa DataReaderMaxImages kad je AllImages ukljucen.
+  CheckForUpdates raspored je kod oracle-a vezan za download
+  XML configa Moby scrapera; API izvori nemaju config fajl pa
+  polje ostaje samo storage. }
 
 {$mode objfpc}{$H+}
 
@@ -16,7 +20,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Buttons, Contnrs, DataReaderTGDBUnit, DialogIconsUnit;
+  Buttons, Contnrs, DataReaderTGDBUnit, DataReaderMobyUnit, DialogIconsUnit;
 
 type
   TDetailsHolder = class(TObject)
@@ -28,6 +32,8 @@ type
   TDataReaderForm = class(TForm)
   private
     edtApiKey: TEdit;
+    lblApiKey: TLabel;
+    cbSource: TComboBox;
     edtSearch: TEdit;
     chkDOSOnly: TCheckBox;
     lstResults: TListBox;
@@ -39,10 +45,20 @@ type
     chkDescription, chkCover, chkAllImages: TCheckBox;
     btnSearch, btnInsert, btnCancelForm: TBitBtn;
     FHits: TObjectList;
+    FMobyHits: TObjectList;
+    FMobyLoaded: TStringList;
     FCache: TStringList;
     FSelected: TTGDBHit;
+    FSelectedMoby: TMobyHit;
     FDetails: TTGDBDetails;
     FHasDetails: Boolean;
+    FSource: Integer; // 0=TheGamesDB, 1=MobyGames (DataReaderSource)
+    { Ujedinjeni detalji za Insert (iz bilo kog izvora); FImageURLs
+      je pozajmljena lista (vlasnik je cache/hit) - forma je NE
+      oslobadja }
+    FTitle, FGenre, FDeveloper, FPublisher, FYear, FOverview: string;
+    FImageURLs: TStringList;
+    FPreviewURL: string;
     procedure BuildUI;
     procedure SearchClick(Sender: TObject);
     procedure ResultsClick(Sender: TObject);
@@ -53,6 +69,9 @@ type
     procedure SaveDataReaderSettings;
     procedure DOSOnlyClick(Sender: TObject);
     procedure CoverClick(Sender: TObject);
+    procedure SourceChange(Sender: TObject);
+    procedure LoadKeyForCurrentSource;
+    function CurrentApiKey: string;
     function GetDetailsFor(AHit: TTGDBHit; out AError: string): TTGDBDetails;
   public
     CaptureDir: string;
@@ -81,13 +100,17 @@ end;
 constructor TDataReaderForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Download game data (TheGamesDB)';
+  Caption := 'Download game data';
   Width := 720;
   Height := 620;
   Position := poScreenCenter;
   BorderStyle := bsDialog;
   FHits := TObjectList.Create(True);
+  FMobyHits := TObjectList.Create(True);
+  FMobyLoaded := TStringList.Create;
   FCache := TStringList.Create;
+  FSource := 0;
+  FImageURLs := nil;
   BuildUI;
 end;
 
@@ -95,6 +118,8 @@ destructor TDataReaderForm.Destroy;
 begin
   FCache.Free;
   FHits.Free;
+  FMobyHits.Free;
+  FMobyLoaded.Free;
   inherited Destroy;
 end;
 
@@ -133,11 +158,26 @@ var
   end;
 
 begin
-  MkLabel('TheGamesDB API key (saved in LazDFend.ini):', 8, 8);
+  lblApiKey := MkLabel('TheGamesDB API key (saved in LazDFend.ini):', 8, 8);
   edtApiKey := MkEdit(8, 26, 480);
   edtApiKey.EchoMode := emPassword;
+
+  MkLabel('Source:', 500, 8);
+  cbSource := TComboBox.Create(Self);
+  cbSource.Parent := Self;
+  cbSource.Left := 500;
+  cbSource.Top := 26;
+  cbSource.Width := 208;
+  cbSource.Height := 26;
+  cbSource.Style := csDropDownList;
+  cbSource.Items.Add('TheGamesDB');
+  cbSource.Items.Add('MobyGames');
   if PrgSetup <> nil then
-    edtApiKey.Text := PrgSetup.TheGamesDBApiKey;
+    FSource := PrgSetup.DataReaderSource;
+  if (FSource < 0) or (FSource > 1) then FSource := 0;
+  cbSource.ItemIndex := FSource;
+  LoadKeyForCurrentSource;
+  cbSource.OnChange := @SourceChange;
 
   MkLabel('Game name:', 8, 56);
   edtSearch := MkEdit(8, 74, 340);
@@ -255,13 +295,66 @@ begin
   Application.ProcessMessages;
 end;
 
+function TDataReaderForm.CurrentApiKey: string;
+begin
+  if edtApiKey = nil then
+    Result := ''
+  else
+    Result := Trim(edtApiKey.Text);
+end;
+
+procedure TDataReaderForm.LoadKeyForCurrentSource;
+begin
+  if PrgSetup = nil then Exit;
+  if FSource = 1 then
+  begin
+    lblApiKey.Caption := 'MobyGames API key (saved in LazDFend.ini):';
+    edtApiKey.Text := PrgSetup.MobyGamesApiKey;
+  end
+  else
+  begin
+    lblApiKey.Caption := 'TheGamesDB API key (saved in LazDFend.ini):';
+    edtApiKey.Text := PrgSetup.TheGamesDBApiKey;
+  end;
+end;
+
 procedure TDataReaderForm.SaveApiKey;
 begin
-  if (PrgSetup <> nil) and (Trim(edtApiKey.Text) <> PrgSetup.TheGamesDBApiKey) then
+  if PrgSetup = nil then Exit;
+  if FSource = 1 then
+  begin
+    if Trim(edtApiKey.Text) <> PrgSetup.MobyGamesApiKey then
+    begin
+      PrgSetup.MobyGamesApiKey := Trim(edtApiKey.Text);
+      PrgSetup.Save;
+    end;
+  end
+  else if Trim(edtApiKey.Text) <> PrgSetup.TheGamesDBApiKey then
   begin
     PrgSetup.TheGamesDBApiKey := Trim(edtApiKey.Text);
     PrgSetup.Save;
   end;
+end;
+
+procedure TDataReaderForm.SourceChange(Sender: TObject);
+begin
+  if cbSource.ItemIndex = FSource then Exit;
+  SaveApiKey; // sacuvaj kljuc starog izvora
+  FSource := cbSource.ItemIndex;
+  LoadKeyForCurrentSource;
+  FHits.Clear;
+  FMobyHits.Clear;
+  lstResults.Items.Clear;
+  memoInfo.Text := '';
+  memoOverview.Text := '';
+  imgCover.Picture.Clear;
+  FSelected := nil;
+  FSelectedMoby := nil;
+  FHasDetails := False;
+  FImageURLs := nil;
+  FPreviewURL := '';
+  SetStatus('Source changed - press Search.');
+  SaveDataReaderSettings;
 end;
 
 procedure TDataReaderForm.SaveDataReaderSettings;
@@ -270,6 +363,7 @@ begin
   { F1 (oracle FormDestroy/SearchTypeCheckBoxClick): AllPlatforms i
     aktivna polja se cuvaju pri zatvaranju dijaloga i odmah pri
     promjeni DOS-only checkboxa }
+  PrgSetup.DataReaderSource := FSource;
   PrgSetup.DataReaderAllPlatforms := not chkDOSOnly.Checked;
   PrgSetup.ActiveDataReaderFields := EncodeDataReaderFields(
     chkName.Checked, chkGenre.Checked, chkDeveloper.Checked,
@@ -294,12 +388,19 @@ var
   Err: string;
   i: Integer;
   Hit: TTGDBHit;
+  MHit: TMobyHit;
+  SearchOk: Boolean;
+  HitCount: Integer;
 begin
   SaveApiKey;
   if Trim(edtApiKey.Text) = '' then
   begin
-    MessageDlg('TheGamesDB API key is not set.' + LineEnding +
-      'Paste your key (format: 64 hex characters) in the field above.', mtWarning, [mbOK], 0);
+    if FSource = 1 then
+      MessageDlg('MobyGames API key is not set.' + LineEnding +
+        'Paste your key in the field above.', mtWarning, [mbOK], 0)
+    else
+      MessageDlg('TheGamesDB API key is not set.' + LineEnding +
+        'Paste your key (format: 64 hex characters) in the field above.', mtWarning, [mbOK], 0);
     edtApiKey.SetFocus;
     Exit;
   end;
@@ -310,8 +411,13 @@ begin
   end;
   Screen.Cursor := crHourGlass;
   try
-    if not TGDBSearchGames(Trim(edtSearch.Text), Trim(edtApiKey.Text),
-        chkDOSOnly.Checked, FHits, Err) then
+    if FSource = 1 then
+      SearchOk := MobySearchGames(Trim(edtSearch.Text),
+        Trim(edtApiKey.Text), chkDOSOnly.Checked, FMobyHits, Err)
+    else
+      SearchOk := TGDBSearchGames(Trim(edtSearch.Text),
+        Trim(edtApiKey.Text), chkDOSOnly.Checked, FHits, Err);
+    if not SearchOk then
     begin
       MessageDlg('Search failed: ' + Err, mtError, [mbOK], 0);
       Exit;
@@ -322,16 +428,30 @@ begin
   lstResults.Items.BeginUpdate;
   try
     lstResults.Items.Clear;
-    for i := 0 to FHits.Count - 1 do
+    if FSource = 1 then
     begin
-      Hit := TTGDBHit(FHits[i]);
-      lstResults.Items.Add(Hit.Title + ' (' + Copy(Hit.ReleaseDate, 1, 4) + ')');
+      for i := 0 to FMobyHits.Count - 1 do
+      begin
+        MHit := TMobyHit(FMobyHits[i]);
+        lstResults.Items.Add(MHit.Title + ' (' +
+          Copy(MHit.ReleaseDate, 1, 4) + ')');
+      end;
+      HitCount := FMobyHits.Count;
+    end
+    else
+    begin
+      for i := 0 to FHits.Count - 1 do
+      begin
+        Hit := TTGDBHit(FHits[i]);
+        lstResults.Items.Add(Hit.Title + ' (' + Copy(Hit.ReleaseDate, 1, 4) + ')');
+      end;
+      HitCount := FHits.Count;
     end;
   finally
     lstResults.Items.EndUpdate;
   end;
-  SetStatus(IntToStr(FHits.Count) + ' result(s)');
-  if FHits.Count > 0 then
+  SetStatus(IntToStr(HitCount) + ' result(s)');
+  if HitCount > 0 then
     lstResults.ItemIndex := 0;
 end;
 
@@ -363,36 +483,99 @@ end;
 
 procedure TDataReaderForm.ResultsClick(Sender: TObject);
 var
-  Err, SmallURL, PrevFile: string;
-  Index: Integer;
+  Err, SmallURL, PrevFile, PrevTag: string;
+  Index, HitId: Integer;
+  MDetails: TMobyDetails;
+  CompleteLib: Boolean;
 begin
   Index := lstResults.ItemIndex;
-  if (Index < 0) or (Index >= FHits.Count) then Exit;
-  FSelected := TTGDBHit(FHits[Index]);
-  Screen.Cursor := crHourGlass;
-  try
-    FDetails := GetDetailsFor(FSelected, Err);
-    FHasDetails := Err = '';
-    if not FHasDetails then
-    begin
-      MessageDlg('Could not load game data: ' + Err, mtError, [mbOK], 0);
-      Exit;
+  FHasDetails := False;
+  FImageURLs := nil;
+  FPreviewURL := '';
+  if FSource = 1 then
+  begin
+    if (Index < 0) or (Index >= FMobyHits.Count) then Exit;
+    FSelectedMoby := TMobyHit(FMobyHits[Index]);
+    FSelected := nil;
+    HitId := FSelectedMoby.Id;
+    PrevTag := 'moby-';
+    Screen.Cursor := crHourGlass;
+    try
+      if FMobyLoaded.IndexOf(IntToStr(HitId)) >= 0 then
+      begin
+        MDetails := FSelectedMoby.Details;
+        Err := '';
+      end
+      else
+      begin
+        CompleteLib := (PrgSetup <> nil) and
+          PrgSetup.DataReaderDownloadCompleteMediaLibrary;
+        if MobyGetDetails(FSelectedMoby, Trim(edtApiKey.Text),
+            CompleteLib, MDetails, Err) then
+          FMobyLoaded.Add(IntToStr(HitId))
+        else
+          MDetails.ImageURLs := FSelectedMoby.Details.ImageURLs;
+      end;
+      FHasDetails := Err = '';
+      if not FHasDetails then
+      begin
+        MessageDlg('Could not load game data: ' + Err, mtError, [mbOK], 0);
+        Exit;
+      end;
+    finally
+      Screen.Cursor := crDefault;
     end;
-  finally
-    Screen.Cursor := crDefault;
+    FTitle := MDetails.Title;
+    FGenre := MDetails.Genre;
+    FDeveloper := MDetails.Developer;
+    FPublisher := MDetails.Publisher;
+    FYear := MDetails.Year;
+    FOverview := MDetails.Overview;
+    FImageURLs := MDetails.ImageURLs;
+    FPreviewURL := MDetails.PreviewURL;
+  end
+  else
+  begin
+    if (Index < 0) or (Index >= FHits.Count) then Exit;
+    FSelected := TTGDBHit(FHits[Index]);
+    FSelectedMoby := nil;
+    HitId := FSelected.Id;
+    PrevTag := 'tgdb-';
+    Screen.Cursor := crHourGlass;
+    try
+      FDetails := GetDetailsFor(FSelected, Err);
+      FHasDetails := Err = '';
+      if not FHasDetails then
+      begin
+        MessageDlg('Could not load game data: ' + Err, mtError, [mbOK], 0);
+        Exit;
+      end;
+    finally
+      Screen.Cursor := crDefault;
+    end;
+    FTitle := FDetails.Title;
+    FGenre := FDetails.Genre;
+    FDeveloper := FDetails.Developer;
+    FPublisher := FDetails.Publisher;
+    FYear := FDetails.Year;
+    FOverview := FDetails.Overview;
+    FImageURLs := FDetails.ImageURLs;
+    FPreviewURL := '';
   end;
   memoInfo.Text :=
-    'Genre: ' + FDetails.Genre + LineEnding +
-    'Developer: ' + FDetails.Developer + LineEnding +
-    'Publisher: ' + FDetails.Publisher + LineEnding +
-    'Year: ' + FDetails.Year;
-  memoOverview.Text := FDetails.Overview;
+    'Genre: ' + FGenre + LineEnding +
+    'Developer: ' + FDeveloper + LineEnding +
+    'Publisher: ' + FPublisher + LineEnding +
+    'Year: ' + FYear;
+  memoOverview.Text := FOverview;
 
   imgCover.Picture.Clear;
-  if (FDetails.ImageURLs <> nil) and (FDetails.ImageURLs.Count > 0) then
+  SmallURL := FPreviewURL;
+  if (SmallURL = '') and (FImageURLs <> nil) and (FImageURLs.Count > 0) then
+    SmallURL := StringReplace(FImageURLs[0], '/original/', '/small/', []);
+  if SmallURL <> '' then
   begin
-    SmallURL := StringReplace(FDetails.ImageURLs[0], '/original/', '/small/', []);
-    PrevFile := GetTempDir + 'lazdfend-tgdb-' + IntToStr(FSelected.Id) + '.jpg';
+    PrevFile := GetTempDir + 'lazdfend-' + PrevTag + IntToStr(HitId) + '.jpg';
     if not FileExists(PrevFile) then
       TGDBDownloadFile(SmallURL, PrevFile, Err);
     if FileExists(PrevFile) then
@@ -411,7 +594,7 @@ var
   Err, DestFolder, DestFile, U: string;
   i, Downloaded, MaxCount, Limit: Integer;
 begin
-  if FSelected = nil then
+  if (FSelected = nil) and (FSelectedMoby = nil) then
   begin
     MessageDlg('Select a game from the results list first.', mtWarning, [mbOK], 0);
     Exit;
@@ -429,34 +612,35 @@ begin
   OutPublisher := '';
   OutYear := '';
   OutNotes := '';
-  if chkName.Checked then OutName := FDetails.Title;
-  if chkGenre.Checked then OutGenre := FDetails.Genre;
-  if chkDeveloper.Checked then OutDeveloper := FDetails.Developer;
-  if chkPublisher.Checked then OutPublisher := FDetails.Publisher;
-  if chkYear.Checked then OutYear := FDetails.Year;
-  if chkDescription.Checked then OutNotes := FDetails.Overview;
+  if chkName.Checked then OutName := FTitle;
+  if chkGenre.Checked then OutGenre := FGenre;
+  if chkDeveloper.Checked then OutDeveloper := FDeveloper;
+  if chkPublisher.Checked then OutPublisher := FPublisher;
+  if chkYear.Checked then OutYear := FYear;
+  if chkDescription.Checked then OutNotes := FOverview;
 
-  if chkCover.Checked and (CaptureDir <> '') and
-     (FDetails.ImageURLs.Count > 0) then
+  if chkCover.Checked and (CaptureDir <> '') and (FImageURLs <> nil) and
+     (FImageURLs.Count > 0) then
   begin
     ForceDirectories(CaptureDir);
     DestFolder := IncludeTrailingPathDelimiter(CaptureDir);
     Downloaded := 0;
     { F1 (oracle thread Execute): bez AllImages samo 1 slika, sa
       AllImages do DataReaderMaxImages. DownloadCompleteMediaLibrary
-      je Moby-specifičan (dodatni media-list fetch) i za TGDB nema
-      efekta - cap važi u oba slucaja. }
+      je Moby-specifičan (dodatni covers fetch u MobyGetDetails);
+      cap važi u oba slucaja. TGDBDownloadFile je genericki HTTP
+      download i koristi se za oba izvora. }
     MaxCount := 1;
     if chkAllImages.Checked and (PrgSetup <> nil) and
        (PrgSetup.DataReaderMaxImages >= 1) then
       MaxCount := PrgSetup.DataReaderMaxImages;
-    Limit := FDetails.ImageURLs.Count;
+    Limit := FImageURLs.Count;
     if Limit > MaxCount then Limit := MaxCount;
     Screen.Cursor := crHourGlass;
     try
       for i := 0 to Limit - 1 do
       begin
-        U := FDetails.ImageURLs[i];
+        U := FImageURLs[i];
         DestFile := DestFolder + ExtractFileName(U);
         SetStatus('Downloading image ' + IntToStr(i + 1) + ': ' +
           ExtractFileName(U));
@@ -486,7 +670,7 @@ begin
   if Trim(edtSearch.Text) <> '' then
   begin
     SearchClick(Self);
-    if FHits.Count > 0 then
+    if lstResults.Items.Count > 0 then
     begin
       lstResults.ItemIndex := 0;
       ResultsClick(Self);

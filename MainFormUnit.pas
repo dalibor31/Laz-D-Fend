@@ -1821,12 +1821,21 @@ var
 begin
   F := TSetupForm.Create(Self);
   try
+    F.ProfilesDir := FProfilesDir;
     if FSetupInitialPage <> '' then
       F.InitialPage := FSetupInitialPage
     else if FSetupInitialCategory >= 0 then
       F.InitialCategory := FSetupInitialCategory;
     if F.ShowModal = mrOk then
     begin
+      // Service akcije su direktno mijenjale .prof fajlove na disku;
+      // reloadaj listu da UI vidi nove vrijednosti
+      if F.ServiceChangedProfiles then
+      begin
+        FreeProfiles(FProfiles);
+        FProfiles := TList.Create;
+        LoadProfilesFromFolder(FProfilesDir, FProfiles);
+      end;
       // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
       ApplySettingsVisibility;
       ApplyToolbarIcons;

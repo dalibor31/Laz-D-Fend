@@ -31,6 +31,9 @@ type
     function AddPathRow(const ACaption: string; ATop, ATag: Integer;
       out AEdit: TEdit; AOnBrowse: TNotifyEvent): TBitBtn;
   public
+    { Postavlja SetupForm prije prikaza; koristi ih Service stranica }
+    ProfilesDir: string;
+    ServiceChangedProfiles: Boolean;
     constructor Create(AOwner: TComponent); override;
     procedure LoadSettings; virtual;
     procedure SaveSettings; virtual;
@@ -483,6 +486,17 @@ type
     procedure BuildPage; override;
   end;
 
+  TServicePage = class(TSetupPage)
+  private
+    FStatus: TLabel;
+    procedure BtnClick(Sender: TObject);
+    function RequireProfilesDir: Boolean;
+  public
+    constructor Create(AOwner: TComponent); override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -523,7 +537,7 @@ type
 implementation
 
 uses
-  DosBoxUnit, DialogIconsUnit, GameProfileUnit;
+  DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit;
 
 { TSetupPage }
 
@@ -3303,6 +3317,119 @@ begin
   FProgramEdit.Text := '';
   FParamsEdit.Text := '';
   FExtensionsEdit.Text := '';
+end;
+
+{ TServicePage }
+
+constructor TServicePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Service';
+  FDescription := 'Maintenance actions for all profiles and caches.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TServicePage.BuildPage;
+
+  procedure AddBtn(const ACaption: string; ATop, ATag: Integer);
+  var
+    B: TBitBtn;
+  begin
+    B := TBitBtn.Create(Self);
+    B.Parent := Self;
+    B.Left := 16;
+    B.Top := ATop;
+    B.Width := 340;
+    B.Height := 28;
+    B.Caption := ACaption;
+    B.Tag := ATag;
+    B.OnClick := @BtnClick;
+  end;
+
+begin
+  AddLabel('Actions run on the profile folder and program folder:', 16, 78, 470, True, 36);
+  AddBtn('Delete old files (temp, logs, unused .conf)', 120, 0);
+  AddBtn('Replace absolute paths with relative paths', 156, 1);
+  AddBtn('Create checksums for all games', 192, 2);
+  AddBtn('Create capture folders for all games', 228, 3);
+  AddBtn('Create data folders for all games', 264, 4);
+  AddBtn('Clear thumbnail cache', 300, 5);
+  AddLabel('Not yet available: reset DOSBox default profile, rebuild default profile/templates, rename media files, reset profiles dialog.',
+    16, 344, 470, True, 52);
+  FStatus := AddLabel('', 16, 404, 470, True, 36);
+end;
+
+function TServicePage.RequireProfilesDir: Boolean;
+begin
+  Result := (Trim(ProfilesDir) <> '') and DirectoryExists(ProfilesDir);
+  if not Result then
+    MessageDlg('Profiles folder is not known in this context.',
+      mtWarning, [mbOK], 0);
+end;
+
+procedure TServicePage.BtnClick(Sender: TObject);
+var
+  N: Integer;
+begin
+  case TBitBtn(Sender).Tag of
+    0:
+      begin
+        if MessageDlg('Delete old files?',
+            'Delete temp/log/unused files in the profiles folder and program folder?',
+            mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+        N := ServiceDeleteOldFiles(ProfilesDir);
+        FStatus.Caption := 'Deleted ' + IntToStr(N) + ' old file(s).';
+      end;
+    1:
+      begin
+        if not RequireProfilesDir then Exit;
+        if MessageDlg('Replace absolute paths?',
+            'Rewrite absolute paths in all profiles to paths relative to the program folder?',
+            mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+        if ServiceReplaceAbsoluteDirs(ProfilesDir, N) then
+        begin
+          if N > 0 then ServiceChangedProfiles := True;
+          FStatus.Caption := 'Updated ' + IntToStr(N) + ' profile(s).';
+        end
+        else
+          FStatus.Caption := 'Replace absolute paths failed.';
+      end;
+    2:
+      begin
+        if not RequireProfilesDir then Exit;
+        if MessageDlg('Create checksums?',
+            'Create/update exe checksums for all profiles?',
+            mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+        if ServiceCreateChecksums(ProfilesDir, N) then
+        begin
+          if N > 0 then ServiceChangedProfiles := True;
+          FStatus.Caption := 'Checksums updated for ' + IntToStr(N) + ' profile(s).';
+        end
+        else
+          FStatus.Caption := 'Creating checksums failed.';
+      end;
+    3:
+      begin
+        if not RequireProfilesDir then Exit;
+        if ServiceCreateFolders(ProfilesDir, True, N) then
+          FStatus.Caption := 'Created ' + IntToStr(N) + ' capture folder(s).'
+        else
+          FStatus.Caption := 'Creating capture folders failed.';
+      end;
+    4:
+      begin
+        if not RequireProfilesDir then Exit;
+        if ServiceCreateFolders(ProfilesDir, False, N) then
+          FStatus.Caption := 'Created ' + IntToStr(N) + ' data folder(s).'
+        else
+          FStatus.Caption := 'Creating data folders failed.';
+      end;
+    5:
+      begin
+        N := ServiceClearThumbnailCache;
+        FStatus.Caption := 'Deleted ' + IntToStr(N) + ' cached thumbnail(s).';
+      end;
+  end;
 end;
 
 { TViewerPage }

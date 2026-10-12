@@ -31,6 +31,7 @@ type
   private
     FInitialCategory: Integer;
     FInitialPage: string;
+    FProfilesDir: string;
     FPages: TList;
     FCurrentPage: TSetupPage;
     FTreeImages: TImageList;
@@ -44,11 +45,15 @@ type
     procedure SetInitialCategory(AValue: Integer);
     procedure SetInitialPage(const AValue: string);
     procedure SelectFirstPage;
+    function GetServiceChangedProfiles: Boolean;
+    procedure SetProfilesDir(AValue: string);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     property InitialCategory: Integer read FInitialCategory write SetInitialCategory;
     property InitialPage: string read FInitialPage write SetInitialPage;
+    property ProfilesDir: string read FProfilesDir write SetProfilesDir;
+    property ServiceChangedProfiles: Boolean read GetServiceChangedProfiles;
   end;
 
 var
@@ -157,10 +162,33 @@ begin
   end;
 end;
 
+procedure TSetupForm.SetProfilesDir(AValue: string);
+var
+  i: Integer;
+begin
+  FProfilesDir := AValue;
+  for i := 0 to FPages.Count - 1 do
+    TSetupPage(FPages[i]).ProfilesDir := AValue;
+end;
+
+function TSetupForm.GetServiceChangedProfiles: Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to FPages.Count - 1 do
+    if TSetupPage(FPages[i]).ServiceChangedProfiles then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
 function TSetupForm.AddPage(AParent: TTreeNode; APage: TSetupPage): TTreeNode;
 var
   Idx: Integer;
 begin
+  APage.ProfilesDir := FProfilesDir;
   Result := Tree.Items.AddChildObject(AParent, APage.Title, APage);
   Idx := SetupTreeImageIndex(APage.Title);
   if Idx >= 0 then
@@ -226,8 +254,7 @@ begin
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Update / Service',
     'Update checks, statistics, logs and service functions.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Service',
-    'Service functions for profiles and data folders.'));
+  AddPage(Root, TServicePage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Update',
     'Update checks and download options.'));
   Root.Expanded := True;

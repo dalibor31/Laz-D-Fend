@@ -255,8 +255,7 @@ begin
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Update / Service',
     'Update checks, statistics, logs and service functions.'));
   AddPage(Root, TServicePage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Update',
-    'Update checks and download options.'));
+  AddPage(Root, TUpdatePage.Create(Self));
   Root.Expanded := True;
 end;
 

@@ -524,6 +524,10 @@ object MainForm: TMainForm
         Caption = '&Help contents'
         OnClick = StubClick
       end
+      object MenuHelpUpdates: TMenuItem
+        Caption = 'Check for &updates'
+        OnClick = MenuHelpUpdatesClick
+      end
       object MenuHelpAbout: TMenuItem
         Caption = '&About D-Fend Reloaded'
         OnClick = AboutClick

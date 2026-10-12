@@ -497,6 +497,24 @@ type
     procedure BuildPage; override;
   end;
 
+  TUpdatePage = class(TSetupPage)
+  private
+    FVersionSpecificChk: TCheckBox;
+    FProgramCombo: TComboBox;
+    FDataReaderCombo: TComboBox;
+    FPackagesCombo: TComboBox;
+    FCheatsCombo: TComboBox;
+    FStatus: TLabel;
+    procedure UpdateClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -537,7 +555,8 @@ type
 implementation
 
 uses
-  DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit;
+  DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit,
+  ProgramUpdateCheckUnit;
 
 { TSetupPage }
 
@@ -3429,6 +3448,127 @@ begin
         N := ServiceClearThumbnailCache;
         FStatus.Caption := 'Deleted ' + IntToStr(N) + ' cached thumbnail(s).';
       end;
+  end;
+end;
+
+{ TUpdatePage }
+
+constructor TUpdatePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Update';
+  FDescription := 'Update check intervals and manual update search.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TUpdatePage.BuildPage;
+
+  function AddCombo(const ACaption: string; ATop: Integer): TComboBox;
+  begin
+    AddLabel(ACaption, 16, ATop, 470);
+    Result := TComboBox.Create(Self);
+    Result.Parent := Self;
+    Result.Left := 16;
+    Result.Top := ATop + 18;
+    Result.Width := 468;
+    Result.Height := 26;
+    Result.Style := csDropDownList;
+  end;
+
+var
+  B: TBitBtn;
+begin
+  FVersionSpecificChk := AddCheckBox(
+    'Add current version number to request URL', 16, 78, 460);
+  FProgramCombo := AddCombo('Program update:', 116);
+  FProgramCombo.Items.Add('Only manual update checks (Menu: Help|Check for updates)');
+  FProgramCombo.Items.Add('Check once a week');
+  FProgramCombo.Items.Add('Check once every day');
+  FProgramCombo.Items.Add('Check on every program start');
+  FDataReaderCombo := AddCombo('Mobygames reader configuration update:', 178);
+  FDataReaderCombo.Items.Add('On first use only to get an initial configuration file');
+  FDataReaderCombo.Items.Add('On the first use each week');
+  FDataReaderCombo.Items.Add('On the first use each day');
+  FDataReaderCombo.Items.Add('Every time I use the data reader');
+  FPackagesCombo := AddCombo('Package lists update:', 240);
+  FPackagesCombo.Items.Add('Only manual ("Update lists" in packages manager)');
+  FPackagesCombo.Items.Add('Weekly');
+  FPackagesCombo.Items.Add('Daily');
+  FPackagesCombo.Items.Add('Every time the package manager is opened');
+  FCheatsCombo := AddCombo('Cheats data base:', 302);
+  FCheatsCombo.Items.Add('Only manual ("Search for updates" in help menu)');
+  FCheatsCombo.Items.Add('Weekly');
+  FCheatsCombo.Items.Add('Daily');
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 16;
+  B.Top := 364;
+  B.Width := 220;
+  B.Height := 28;
+  B.Caption := 'Search for updates now';
+  SetBtnGlyph(B, 'arrow_refresh.gif');
+  B.OnClick := @UpdateClick;
+  FStatus := AddLabel('', 16, 402, 470, True, 44);
+end;
+
+function ClampComboIndex(AValue, AMax: Integer): Integer;
+begin
+  Result := AValue;
+  if Result < 0 then Result := 0;
+  if Result > AMax then Result := AMax;
+end;
+
+procedure TUpdatePage.LoadSettings;
+begin
+  FVersionSpecificChk.Checked := PrgSetup.VersionSpecificUpdateCheck;
+  FProgramCombo.ItemIndex := ClampComboIndex(PrgSetup.CheckForUpdates, 3);
+  FDataReaderCombo.ItemIndex := ClampComboIndex(PrgSetup.DataReaderCheckForUpdates, 3);
+  FPackagesCombo.ItemIndex := ClampComboIndex(PrgSetup.PackageListsCheckForUpdates, 3);
+  FCheatsCombo.ItemIndex := ClampComboIndex(PrgSetup.CheatsDBCheckForUpdates, 2);
+end;
+
+procedure TUpdatePage.SaveSettings;
+begin
+  PrgSetup.VersionSpecificUpdateCheck := FVersionSpecificChk.Checked;
+  PrgSetup.CheckForUpdates := FProgramCombo.ItemIndex;
+  PrgSetup.DataReaderCheckForUpdates := FDataReaderCombo.ItemIndex;
+  PrgSetup.PackageListsCheckForUpdates := FPackagesCombo.ItemIndex;
+  PrgSetup.CheatsDBCheckForUpdates := FCheatsCombo.ItemIndex;
+end;
+
+procedure TUpdatePage.RestoreDefaults;
+begin
+  FVersionSpecificChk.Checked := True;
+  FProgramCombo.ItemIndex := 0;
+  FDataReaderCombo.ItemIndex := 2;
+  FPackagesCombo.ItemIndex := 0;
+  FCheatsCombo.ItemIndex := 0;
+end;
+
+procedure TUpdatePage.UpdateClick(Sender: TObject);
+var
+  FoundVer, Err: string;
+  R: TUpdateResult;
+begin
+  { SaveSettings ce zvati setup OK; check sam cuva LastUpdateCheck }
+  R := CheckForProgramUpdate(FoundVer, Err);
+  case R of
+    urUpdateAvailable:
+      begin
+        FStatus.Caption := 'New version available: ' + FoundVer;
+        MessageDlg('A new version is available: ' + FoundVer + LineEnding +
+          'Current version: ' + LazDFendVersion + LineEnding +
+          '(Automatic installation is not available in this build.)',
+          mtInformation, [mbOK], 0);
+      end;
+    urNoUpdatesAvailable:
+      begin
+        FStatus.Caption := 'No updates available.';
+        MessageDlg('No updates available.', mtInformation, [mbOK], 0);
+      end;
+  else
+    FStatus.Caption := Err;
+    MessageDlg(Err, mtError, [mbOK], 0);
   end;
 end;
 

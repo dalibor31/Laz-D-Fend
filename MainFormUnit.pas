@@ -57,6 +57,7 @@ type
     MenuExtrasScan: TMenuItem;
     MenuHelp: TMenuItem;
     MenuHelpContents: TMenuItem;
+    MenuHelpUpdates: TMenuItem;
     MenuHelpAbout: TMenuItem;
     PanelTop: TPanel;
     btnRun: TBitBtn;
@@ -116,6 +117,7 @@ type
     procedure SetupClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
+    procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
     procedure AddWizardClick(Sender: TObject);
     procedure EditClick(Sender: TObject);
@@ -182,6 +184,7 @@ type
     FProfilesDir: string;
     FScummProc: TProcess;
     FMinimizedForDOSBox: Boolean;
+    FStartupUpdateDone: Boolean;
     FBtnClose: TBitBtn;
     FToolbarBgPic: TPicture;
     FTrayIcon: TTrayIcon;
@@ -242,7 +245,8 @@ uses
 {$ENDIF}
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
-  ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
+  ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
+  ProgramUpdateCheckUnit;
 
 {$R *.lfm}
 
@@ -699,6 +703,7 @@ begin
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
   SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
   SetMenuIcon(MenuHelpContents, 'folder_page.gif');
+  SetMenuIcon(MenuHelpUpdates, 'arrow_refresh.gif');
   SetMenuIcon(PopupRun, 'action_go.gif');
   SetMenuIcon(PopupRunSetup, 'cog.gif');
   SetMenuIcon(PopupEdit, 'pencil.gif');
@@ -1864,6 +1869,24 @@ begin
   end;
 end;
 
+procedure TMainForm.MenuHelpUpdatesClick(Sender: TObject);
+var
+  FoundVer, Err: string;
+  R: TUpdateResult;
+begin
+  R := CheckForProgramUpdate(FoundVer, Err);
+  case R of
+    urUpdateAvailable:
+      ShowMessage('A new version is available: ' + FoundVer + LineEnding +
+        'Current version: ' + LazDFendVersion + LineEnding +
+        '(Automatic installation is not available in this build.)');
+    urNoUpdatesAvailable:
+      ShowMessage('No updates available.');
+  else
+    ShowMessage(Err);
+  end;
+end;
+
 procedure TMainForm.AboutClick(Sender: TObject);
 begin
   ShowMessage('D-Fend Reloaded - Lazarus edition (in development)' + LineEnding +
@@ -2473,8 +2496,22 @@ begin
 end;
 
 procedure TMainForm.AppIdleScumm(Sender: TObject; var Done: Boolean);
+var
+  FoundVer, Err: string;
 begin
   Done := True;
+  { Silent update check na prvom idle-u, po podešavanju
+    (oracle RunUpdateCheckIfSetup); default je mode 0 = nikad }
+  if not FStartupUpdateDone then
+  begin
+    FStartupUpdateDone := True;
+    if ProgramUpdateDue then
+    begin
+      if CheckForProgramUpdate(FoundVer, Err) = urUpdateAvailable then
+        SetStatus('New version available: ' + FoundVer +
+          ' (Help | Check for updates)');
+    end;
+  end;
   if FMinimizedForDOSBox and (not DOSBoxProcessActive) then
   begin
     if (PrgSetup <> nil) and PrgSetup.RestoreWindowWhenDOSBoxCloses and

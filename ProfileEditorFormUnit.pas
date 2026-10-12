@@ -188,7 +188,7 @@ implementation
 uses
   DialogIconsUnit, DosBoxUnit,
   PrgSetupUnit, DataReaderFormUnit,
-  ProfileMountEditorFormUnit;
+  ProfileMountEditorFormUnit, ConfOptUnit;
 
 {$R *.lfm}
 
@@ -378,7 +378,8 @@ begin
     FKeyboardCombo.Top := 332;
     FKeyboardCombo.Width := 300;
     FKeyboardCombo.Style := csDropDown;
-    SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
+    EnsureConfOpt;
+    SplitCommaList(ConfOpt.GetList('keyboardlayout'), FKeyboardCombo.Items);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblCodepageEdit';
     Lbl.Parent := TabDOSBox;
@@ -392,7 +393,7 @@ begin
     FCodepageCombo.Top := 364;
     FCodepageCombo.Width := 300;
     FCodepageCombo.Style := csDropDown;
-    SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
+    SplitCommaList(ConfOpt.GetList('codepage'), FCodepageCombo.Items);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblMapperEdit';
     Lbl.Parent := TabDOSBox;
@@ -494,10 +495,11 @@ begin
   if B <> nil then SetBtnGlyph(B, 'folder_page.gif');
   if cbSvmFilter.Items.Count = 0 then
   begin
-    SplitCommaList(DefaultValuesScummVMFilter, cbSvmFilter.Items);
-    SplitCommaList(DefaultValuesScummVMRenderMode, cbSvmRenderMode.Items);
-    SplitCommaList(DefaultValuesScummVMMusicDriver, cbSvmMusicDriver.Items);
-    SplitCommaList(DefaultValuesScummVMPlatform, cbSvmPlatform.Items);
+    EnsureConfOpt;
+    SplitCommaList(ConfOpt.GetList('ScummVMFilter'), cbSvmFilter.Items);
+    SplitCommaList(ConfOpt.GetList('ScummVMRenderMode'), cbSvmRenderMode.Items);
+    SplitCommaList(ConfOpt.GetList('ScummVMMusicDriver'), cbSvmMusicDriver.Items);
+    SplitCommaList(ConfOpt.GetList('ScummVMPlatform'), cbSvmPlatform.Items);
     SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
   end;
   { DOSBox extended tab kontrole (D3c) }
@@ -512,10 +514,10 @@ begin
     Lbl.Font.Style := [fsBold];
     AddExtLabel('lblExtChipset', 'VGA chipset:', 16, 40);
     cbExtChipset := AddExtCombo('cbExtChipset', 170, 36, 180);
-    SplitCommaList('s3,et4000,et4000new,et3000,pvga1a,none', cbExtChipset.Items);
+    SplitCommaList(ConfOpt.GetList('VGAChipsets'), cbExtChipset.Items);
     AddExtLabel('lblExtVideoRam', 'Video RAM:', 16, 72);
     cbExtVideoRam := AddExtCombo('cbExtVideoRam', 170, 68, 120);
-    SplitCommaList('512,1024,2048,4096,8192', cbExtVideoRam.Items);
+    SplitCommaList(ConfOpt.GetList('VGAVideoRAM'), cbExtVideoRam.Items);
     AddExtLabel('lblExtPixelShader', 'Pixel shader:', 16, 104);
     edtExtPixelShader := AddExtEdit('edtExtPixelShader', 170, 100, 180);
     AddExtLabel('lblExtTextMode', 'Text mode lines:', 16, 136);

@@ -537,6 +537,21 @@ type
     procedure BuildPage; override;
   end;
 
+  TAutomaticConfigurationPage = class(TSetupPage)
+  private
+    FRadioAuto: array[0..2] of TRadioButton;
+    FInstallerMemo: TMemo;
+    FArchiveMemo: TMemo;
+    FZipImportChk: TCheckBox;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -3814,6 +3829,133 @@ end;
 procedure TDefaultValuesPage.RestoreDefaults;
 begin
   ResetAllClick(Self);
+end;
+
+{ TAutomaticConfigurationPage }
+
+procedure MemoSetSemicolonList(Memo: TMemo; const AValue: string);
+var
+  S, Item: string;
+  i: Integer;
+begin
+  Memo.Lines.Clear;
+  S := Trim(AValue);
+  while S <> '' do
+  begin
+    i := Pos(';', S);
+    if i > 0 then
+    begin
+      Item := Trim(Copy(S, 1, i - 1));
+      S := Trim(Copy(S, i + 1, MaxInt));
+    end
+    else
+    begin
+      Item := Trim(S);
+      S := '';
+    end;
+    if Item <> '' then
+      Memo.Lines.Add(Item);
+  end;
+end;
+
+function MemoGetSemicolonList(Memo: TMemo): string;
+var
+  i: Integer;
+  S: string;
+begin
+  Result := '';
+  for i := 0 to Memo.Lines.Count - 1 do
+  begin
+    S := Trim(Memo.Lines[i]);
+    if S = '' then Continue;
+    if Result <> '' then Result := Result + ';';
+    Result := Result + S;
+  end;
+end;
+
+constructor TAutomaticConfigurationPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Automatic configuration';
+  FDescription := 'Automatic game configuration (AutoSetup templates, wizard mode).';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TAutomaticConfigurationPage.BuildPage;
+var
+  i: Integer;
+  Captions: array[0..2] of string = (
+    'Always setup game automatically',
+    'Only setup game automatically if matching auto setup template exists',
+    'Always show all setup pages of this wizard');
+begin
+  AddLabel('Wizard mode:', 16, 78, 470);
+  for i := 0 to 2 do
+  begin
+    FRadioAuto[i] := TRadioButton.Create(Self);
+    FRadioAuto[i].Parent := Self;
+    FRadioAuto[i].Left := 16;
+    FRadioAuto[i].Top := 96 + i * 24;
+    FRadioAuto[i].Width := 468;
+    FRadioAuto[i].Height := 22;
+    FRadioAuto[i].Caption := Captions[i];
+  end;
+  AddLabel('Program file names to identify games that need to be installed:', 16, 176, 470, True, 36);
+  FInstallerMemo := TMemo.Create(Self);
+  FInstallerMemo.Parent := Self;
+  FInstallerMemo.Left := 16;
+  FInstallerMemo.Top := 214;
+  FInstallerMemo.Width := 468;
+  FInstallerMemo.Height := 96;
+  FInstallerMemo.ScrollBars := ssVertical;
+  AddLabel('Description files for the content of archive files:', 16, 322, 470);
+  FArchiveMemo := TMemo.Create(Self);
+  FArchiveMemo.Parent := Self;
+  FArchiveMemo.Left := 16;
+  FArchiveMemo.Top := 340;
+  FArchiveMemo.Width := 468;
+  FArchiveMemo.Height := 96;
+  FArchiveMemo.ScrollBars := ssVertical;
+  FZipImportChk := AddCheckBox(
+    'Do not show dialog if the game can be identified by an auto setup template',
+    16, 448, 468);
+  AddLabel('Archive file import (zip import dialog).', 16, 474, 470);
+end;
+
+procedure TAutomaticConfigurationPage.LoadSettings;
+var
+  i, Mode: Integer;
+begin
+  Mode := PrgSetup.LastWizardMode;
+  if (Mode < 0) or (Mode > 2) then Mode := 1;
+  for i := 0 to 2 do
+    FRadioAuto[i].Checked := i = Mode;
+  MemoSetSemicolonList(FInstallerMemo, PrgSetup.InstallerNames);
+  MemoSetSemicolonList(FArchiveMemo, PrgSetup.ArchiveIDFiles);
+  FZipImportChk.Checked := PrgSetup.ImportZipWithoutDialogIfPossible;
+end;
+
+procedure TAutomaticConfigurationPage.SaveSettings;
+var
+  i: Integer;
+begin
+  PrgSetup.ImportZipWithoutDialogIfPossible := FZipImportChk.Checked;
+  for i := 0 to 2 do
+    if FRadioAuto[i].Checked then
+      PrgSetup.LastWizardMode := i;
+  PrgSetup.InstallerNames := MemoGetSemicolonList(FInstallerMemo);
+  PrgSetup.ArchiveIDFiles := MemoGetSemicolonList(FArchiveMemo);
+end;
+
+procedure TAutomaticConfigurationPage.RestoreDefaults;
+var
+  i: Integer;
+begin
+  FZipImportChk.Checked := True;
+  for i := 0 to 2 do
+    FRadioAuto[i].Checked := i = 1;
+  MemoSetSemicolonList(FInstallerMemo, 'INSTALL;SETUP;INSTHD;INST;INSTALAR;INSTALLE');
+  MemoSetSemicolonList(FArchiveMemo, 'FILE_ID.DIZ');
 end;
 
 { TViewerPage }

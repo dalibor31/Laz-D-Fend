@@ -231,8 +231,7 @@ begin
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Profile editor',
     'Which profile editor is used and its default tabs.'));
   AddPage(Root, TDefaultValuesPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Automatic configuration',
-    'Automatic configuration of new profiles (mounts, screenshot folder).'));
+  AddPage(Root, TAutomaticConfigurationPage.Create(Self));
   Root.Expanded := True;
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Programs',

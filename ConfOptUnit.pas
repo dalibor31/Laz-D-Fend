@@ -23,8 +23,8 @@ type
   private
     FIni: TMemIniFile;
     FFileName: string;
-    function IndexOfSection(const ASection: string): Integer;
   public
+    function IndexOfSection(const ASection: string): Integer;
     constructor Create(const AFileName: string);
     destructor Destroy; override;
     procedure Load;

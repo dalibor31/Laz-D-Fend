@@ -515,6 +515,28 @@ type
     procedure BuildPage; override;
   end;
 
+  TDefaultValuesPage = class(TSetupPage)
+  private
+    FCombo: TComboBox;
+    FMemo: TMemo;
+    FLists: TList; // TStringList po sekciji (oracle redoslijed stranice)
+    FSections: TStringList;
+    FCurrent: Integer;
+    procedure ComboChange(Sender: TObject);
+    procedure ResetThisClick(Sender: TObject);
+    procedure ResetAllClick(Sender: TObject);
+    procedure FlushMemoToCurrent;
+    procedure ShowCurrentInMemo;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -556,7 +578,7 @@ implementation
 
 uses
   DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit,
-  ProgramUpdateCheckUnit;
+  ProgramUpdateCheckUnit, ConfOptUnit;
 
 { TSetupPage }
 
@@ -3570,6 +3592,228 @@ begin
     FStatus.Caption := Err;
     MessageDlg(Err, mtError, [mbOK], 0);
   end;
+end;
+
+{ TDefaultValuesPage }
+
+constructor TDefaultValuesPage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Default values';
+  FDescription := 'Suggested values for profile settings (combo lists).';
+  FLists := TList.Create;
+  FSections := TStringList.Create;
+  FCurrent := -1;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+destructor TDefaultValuesPage.Destroy;
+var
+  i: Integer;
+begin
+  for i := 0 to FLists.Count - 1 do
+    TStringList(FLists[i]).Free;
+  FLists.Free;
+  FSections.Free;
+  inherited Destroy;
+end;
+
+procedure TDefaultValuesPage.BuildPage;
+var
+  B: TBitBtn;
+begin
+  AddLabel('Value list:', 16, 78, 300);
+  FCombo := TComboBox.Create(Self);
+  FCombo.Parent := Self;
+  FCombo.Left := 16;
+  FCombo.Top := 96;
+  FCombo.Width := 380;
+  FCombo.Height := 26;
+  FCombo.Style := csDropDownList;
+  FCombo.OnChange := @ComboChange;
+  AddLabel('Values (one per line):', 16, 132, 470);
+  FMemo := TMemo.Create(Self);
+  FMemo.Parent := Self;
+  FMemo.Left := 16;
+  FMemo.Top := 150;
+  FMemo.Width := 468;
+  FMemo.Height := 260;
+  FMemo.ScrollBars := ssVertical;
+  FMemo.WordWrap := False;
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 16;
+  B.Top := 420;
+  B.Width := 180;
+  B.Height := 28;
+  B.Caption := 'Reset this value';
+  SetBtnGlyph(B, 'arrow_undo.gif');
+  B.OnClick := @ResetThisClick;
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 204;
+  B.Top := 420;
+  B.Width := 180;
+  B.Height := 28;
+  B.Caption := 'Reset all values';
+  SetBtnGlyph(B, 'arrow_undo.gif');
+  B.OnClick := @ResetAllClick;
+  AddLabel('Lists are used as suggestions in the profile editor combos.',
+    16, 456, 470, True, 36);
+end;
+
+procedure TDefaultValuesPage.FlushMemoToCurrent;
+begin
+  if (FCurrent < 0) or (FCurrent >= FLists.Count) then Exit;
+  TStringList(FLists[FCurrent]).Assign(FMemo.Lines);
+end;
+
+procedure TDefaultValuesPage.ShowCurrentInMemo;
+begin
+  FMemo.Lines.Clear;
+  if (FCurrent >= 0) and (FCurrent < FLists.Count) then
+    FMemo.Lines.Assign(TStringList(FLists[FCurrent]));
+end;
+
+procedure TDefaultValuesPage.ComboChange(Sender: TObject);
+begin
+  FlushMemoToCurrent;
+  FCurrent := FCombo.ItemIndex;
+  ShowCurrentInMemo;
+end;
+
+procedure TDefaultValuesPage.ResetThisClick(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  if FCurrent < 0 then Exit;
+  Idx := ConfOpt.IndexOfSection(FSections[FCurrent]);
+  if Idx < 0 then Exit;
+  TStringList(FLists[FCurrent]).Clear;
+  SplitCommaList(ConfOptDefaultList(Idx), TStringList(FLists[FCurrent]));
+  ShowCurrentInMemo;
+end;
+
+procedure TDefaultValuesPage.ResetAllClick(Sender: TObject);
+var
+  i, Idx: Integer;
+begin
+  for i := 0 to FSections.Count - 1 do
+  begin
+    Idx := ConfOpt.IndexOfSection(FSections[i]);
+    if Idx < 0 then Continue;
+    TStringList(FLists[i]).Clear;
+    SplitCommaList(ConfOptDefaultList(Idx), TStringList(FLists[i]));
+  end;
+  ShowCurrentInMemo;
+end;
+
+procedure TDefaultValuesPage.LoadSettings;
+var
+  i: Integer;
+  L: TStringList;
+
+  procedure AddEntry(const ACaption, ASection: string);
+  begin
+    FCombo.Items.Add(ACaption);
+    FSections.Add(ASection);
+    L := TStringList.Create;
+    SplitCommaList(ConfOpt.GetList(ASection), L);
+    FLists.Add(L);
+  end;
+
+begin
+  EnsureConfOpt;
+  FCombo.Items.Clear;
+  FSections.Clear;
+  for i := 0 to FLists.Count - 1 do
+    TStringList(FLists[i]).Free;
+  FLists.Clear;
+  FCurrent := -1;
+
+  AddEntry('(DOSBox) Core', 'core');
+  AddEntry('(DOSBox) CPU type', 'CPUType');
+  AddEntry('(DOSBox) Cycles', 'cycles');
+  AddEntry('(DOSBox) Cycles down', 'CyclesDown');
+  AddEntry('(DOSBox) Cycles up', 'CyclesUp');
+  AddEntry('(DOSBox) Video', 'video');
+  AddEntry('(DOSBox) Memory', 'memory');
+  AddEntry('(DOSBox) Frameskip', 'frameskip');
+  AddEntry('(DOSBox) Window resolution', 'resolutionWindow');
+  AddEntry('(DOSBox) Fullscreen resolution', 'resolution');
+  AddEntry('(DOSBox) Scaling', 'scale');
+  AddEntry('(DOSBox) Render', 'render');
+  AddEntry('(DOSBox) VGA chipset', 'VGAChipsets');
+  AddEntry('(DOSBox) Video RAM', 'VGAVideoRAM');
+  AddEntry('(DOSBox) Glide emulation', 'GlideEmulation');
+  AddEntry('(DOSBox) Glide emulation port', 'GlideEmulationPort');
+  AddEntry('(DOSBox) Glide emulation LFB', 'GlideEmulationLFB');
+  AddEntry('(DOSBox) Keyboard layout', 'keyboardlayout');
+  AddEntry('(DOSBox) Codepage', 'codepage');
+  AddEntry('(DOSBox) Mouse sensitivity', 'MouseSensitivity');
+  AddEntry('(DOSBox) Reported DOS version', 'ReportedDOSVersion');
+  AddEntry('(DOSBox) Sound sample rate', 'Rate');
+  AddEntry('(DOSBox) Sound block size', 'Blocksize');
+  AddEntry('(DOSBox) SoundBlaster', 'sblaster');
+  AddEntry('(DOSBox) SoundBlaster base', 'SBBase');
+  AddEntry('(DOSBox) SoundBlaster IRQ', 'IRQ');
+  AddEntry('(DOSBox) SoundBlaster DMA', 'DMA');
+  AddEntry('(DOSBox) SoundBlaster HDMA', 'HDMA');
+  AddEntry('(DOSBox) OPL mode', 'oplmode');
+  AddEntry('(DOSBox) OPL emulation', 'SBOplEmu');
+  AddEntry('(DOSBox) OPL rate', 'OPLRate');
+  AddEntry('(DOSBox) GUS base', 'GUSBase');
+  AddEntry('(DOSBox) GUS rate', 'GUSRate');
+  AddEntry('(DOSBox) GUS IRQ', 'IRQ1');
+  AddEntry('(DOSBox) GUS DMA', 'DMA1');
+  AddEntry('(DOSBox) MIDI device', 'MIDIDevice');
+  AddEntry('(DOSBox) MIDI type', 'MPU401');
+  AddEntry('(DOSBox) MT-32 reverb mode', 'MT32ReverbMode');
+  AddEntry('(DOSBox) MT-32 reverb time', 'MT32ReverbTime');
+  AddEntry('(DOSBox) MT-32 reverb level', 'MT32ReverbLevel');
+  AddEntry('(DOSBox) Innova sample rate', 'InnovaEmulationSampleRate');
+  AddEntry('(DOSBox) Innova base address', 'InnovaEmulationBaseAddress');
+  AddEntry('(DOSBox) Innova quality', 'InnovaEmulationQuality');
+  AddEntry('(DOSBox) PC speaker rate', 'PCRate');
+  AddEntry('(DOSBox) Tandy rate', 'TandyRate');
+  AddEntry('(DOSBox) Joysticks', 'joysticks');
+  AddEntry('(DOSBox) NE2000 base address', 'NE2000EmulationBaseAddress');
+  AddEntry('(DOSBox) NE2000 interrupt', 'NE2000EmulationInterrupt');
+  AddEntry('(ScummVM) Platform', 'ScummVMPlatform');
+  AddEntry('(ScummVM) Language', 'ScummVMLanguages');
+  AddEntry('(ScummVM) Render mode', 'ScummVMRenderMode');
+  AddEntry('(ScummVM) Filter', 'ScummVMFilter');
+  AddEntry('(ScummVM) Music driver', 'ScummVMMusicDriver');
+
+  FCombo.ItemIndex := 0;
+  FCurrent := 0;
+  ShowCurrentInMemo;
+end;
+
+procedure TDefaultValuesPage.SaveSettings;
+var
+  i, j: Integer;
+  S: string;
+  L: TStringList;
+begin
+  FlushMemoToCurrent;
+  for i := 0 to FSections.Count - 1 do
+  begin
+    L := TStringList(FLists[i]);
+    S := '';
+    for j := 0 to L.Count - 1 do
+    begin
+      if j > 0 then S := S + ',';
+      S := S + L[j];
+    end;
+    ConfOpt.SetList(FSections[i], S);
+  end;
+  ConfOpt.Save;
+end;
+
+procedure TDefaultValuesPage.RestoreDefaults;
+begin
+  ResetAllClick(Self);
 end;
 
 { TViewerPage }

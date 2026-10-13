@@ -230,8 +230,7 @@ begin
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Profile editor',
     'Which profile editor is used and its default tabs.'));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Default values',
-    'Default values used when creating a new profile.'));
+  AddPage(Root, TDefaultValuesPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Automatic configuration',
     'Automatic configuration of new profiles (mounts, screenshot folder).'));
   Root.Expanded := True;

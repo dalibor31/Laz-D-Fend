@@ -507,7 +507,7 @@ object MainForm: TMainForm
       end
       object MenuExtrasTemplates: TMenuItem
         Caption = '&Templates'
-        OnClick = StubClick
+        OnClick = TemplatesClick
       end
       object MenuExtrasIcons: TMenuItem
         Caption = '&Icon manager'

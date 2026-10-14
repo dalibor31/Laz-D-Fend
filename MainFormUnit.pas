@@ -116,6 +116,7 @@ type
     procedure StubClick(Sender: TObject);
     procedure SetupClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
+    procedure TemplatesClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
@@ -246,7 +247,7 @@ uses
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
-  ProgramUpdateCheckUnit;
+  ProgramUpdateCheckUnit, TemplateManagerFormUnit;
 
 {$R *.lfm}
 
@@ -1447,6 +1448,7 @@ begin
       end;
     end
     else if Arg = '--test-form=scan' then ScanClick(Self)
+    else if Arg = '--test-form=templates' then TemplatesClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -1866,6 +1868,69 @@ begin
     FillTree;
     RefreshList;
     SetStatus(Format('%d game(s) added from folder scan', [Added]));
+  end;
+end;
+
+procedure TMainForm.TemplatesClick(Sender: TObject);
+var
+  F: TTemplateManagerForm;
+  EF: TProfileEditorForm;
+  Src, NP: TGameProfile;
+  Sel: TGameProfile;
+begin
+  F := TTemplateManagerForm.Create(Self);
+  try
+    F.ProfilesDir := FProfilesDir;
+    Sel := SelectedProfile;
+    F.SourceProfile := Sel;
+    if Sel <> nil then
+      F.SourceFile := Sel.ProfileFile;
+    if not F.Execute then Exit;
+    if F.SelectedTemplateFile = '' then Exit;
+
+    { Profil iz templatea: clone sa imenom templatea, sacuvaj kao novi
+      pa otvori u editoru (kao AddClick tok) }
+    Src := TGameProfile.Create;
+    try
+      if not Src.LoadFromFile(F.SelectedTemplateFile) then
+      begin
+        ShowMessage('Could not load template: ' + F.SelectedTemplateFile);
+        Exit;
+      end;
+      NP := Src.Clone;
+    finally
+      Src.Free;
+    end;
+    NP.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    NP.ProfileFile := '';
+    if NP.Name = '' then NP.Name := 'New game';
+    EF := TProfileEditorForm.Create(Self);
+    try
+      EF.Profile := NP;
+      EF.Caption := 'Add profile from template: ' + NP.Name;
+      if EF.ShowModal = mrOk then
+      begin
+        if NP.Name = '' then NP.Name := 'New game';
+        if SaveProfileAsNew(NP) then
+        begin
+          FProfiles.Add(NP);
+          FillTree;
+          RefreshList;
+          SetStatus('Profile saved: ' + NP.ProfileFile);
+        end
+        else
+        begin
+          ShowMessage('Could not save profile file in ' + FProfilesDir);
+          NP.Free;
+        end;
+      end
+      else
+        NP.Free;
+    finally
+      EF.Free;
+    end;
+  finally
+    F.Free;
   end;
 end;
 

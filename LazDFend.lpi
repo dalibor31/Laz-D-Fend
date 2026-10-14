@@ -149,6 +149,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="TemplateManagerFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="DataReaderFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

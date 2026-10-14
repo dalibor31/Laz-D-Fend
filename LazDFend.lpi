@@ -145,6 +145,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="AutoSetupUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="DataReaderFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

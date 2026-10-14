@@ -81,7 +81,7 @@ var
 implementation
 
 uses
-  DialogIconsUnit;
+  DialogIconsUnit, AutoSetupUnit;
 
 {$R *.lfm}
 
@@ -385,7 +385,7 @@ end;
 
 function TScanGamesFolderForm.SaveNewGame(NG: TNewGame): Boolean;
 var
-  P: TGameProfile;
+  P, NP, Tpl: TGameProfile;
   FolderAbs, FolderStored, CapDir, FileName: string;
   Rec: TSearchRec;
   N: Integer;
@@ -420,6 +420,24 @@ begin
     begin
       P.Icon := StoredPath(FolderAbs + Rec.Name);
       FindClose(Rec);
+    end;
+    { AutoSetup template po imenu+MD5 exe fajla (G2c2): clone
+      templatea sa identitetom skeniranog foldera; detektovani
+      setup/ikona skena imaju prednost }
+    Tpl := FindAutoSetupTemplate(LoadedAutoSetupTemplates, NG.ExeFile);
+    if Tpl <> nil then
+    begin
+      NP := ApplyAutoSetupTemplate(Tpl, P.Name, P.GameExe, NG.ExeFile,
+        P.DataDir, P.CaptureDir, FBaseDir);
+      if P.SetupExe <> '' then
+        NP.SetupExe := P.SetupExe
+      else if (NP.SetupExe <> '') and
+              (not FileExists(FolderAbs + NP.SetupExe)) then
+        NP.SetupExe := '';
+      if P.Icon <> '' then
+        NP.Icon := P.Icon;
+      P.Free;
+      P := NP;
     end;
     if not DirectoryExists(FProfilesDir) then
       ForceDirectories(FProfilesDir);

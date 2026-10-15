@@ -188,7 +188,7 @@ implementation
 uses
   DialogIconsUnit, DosBoxUnit,
   PrgSetupUnit, DataReaderFormUnit,
-  ProfileMountEditorFormUnit, ConfOptUnit;
+  ProfileMountEditorFormUnit, ConfOptUnit, IconManagerFormUnit;
 
 {$R *.lfm}
 
@@ -1137,9 +1137,15 @@ begin
 end;
 
 procedure TProfileEditorForm.BrowseIconClick(Sender: TObject);
+var
+  S: string;
 begin
-  OpenDialogIcon.FileName := edtIcon.Text;
-  if OpenDialogIcon.Execute then edtIcon.Text := OpenDialogIcon.FileName;
+  { G4: Icon Manager (oracle editor browse put) umjesto sirovog
+    file dijaloga }
+  S := edtIcon.Text;
+  if ShowIconManager(Self, S,
+      ExtractFilePath(FProfile.ResolvePath(FProfile.DataDir))) then
+    edtIcon.Text := S;
 end;
 
 procedure TProfileEditorForm.BrowseGameExeClick(Sender: TObject);

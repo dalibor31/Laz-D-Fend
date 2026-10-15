@@ -117,6 +117,7 @@ type
     procedure SetupClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
     procedure TemplatesClick(Sender: TObject);
+    procedure IconsClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
@@ -247,7 +248,7 @@ uses
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
-  ProgramUpdateCheckUnit, TemplateManagerFormUnit;
+  ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit;
 
 {$R *.lfm}
 
@@ -1449,6 +1450,7 @@ begin
     end
     else if Arg = '--test-form=scan' then ScanClick(Self)
     else if Arg = '--test-form=templates' then TemplatesClick(Self)
+    else if Arg = '--test-form=icons' then IconsClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -1869,6 +1871,15 @@ begin
     RefreshList;
     SetStatus(Format('%d game(s) added from folder scan', [Added]));
   end;
+end;
+
+procedure TMainForm.IconsClick(Sender: TObject);
+var
+  S: string;
+begin
+  S := '';
+  if ShowIconManager(Self, S, '') then
+    SetStatus('Icon manager: selected ' + S);
 end;
 
 procedure TMainForm.TemplatesClick(Sender: TObject);

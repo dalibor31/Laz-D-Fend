@@ -511,7 +511,7 @@ object MainForm: TMainForm
       end
       object MenuExtrasIcons: TMenuItem
         Caption = '&Icon manager'
-        OnClick = StubClick
+        OnClick = IconsClick
       end
       object MenuExtrasScan: TMenuItem
         Caption = '&Scan games folder'

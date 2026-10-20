@@ -500,7 +500,7 @@ object MainForm: TMainForm
       end
       object MenuProfileShortcut: TMenuItem
         Caption = 'Create &shortcut...'
-        OnClick = StubClick
+        OnClick = ShortcutClick
       end
     end
     object MenuExtras: TMenuItem
@@ -516,6 +516,10 @@ object MainForm: TMainForm
       object MenuExtrasIcons: TMenuItem
         Caption = '&Icon manager'
         OnClick = IconsClick
+      end
+      object MenuExtrasShortcuts: TMenuItem
+        Caption = 'Create &shortcuts...'
+        OnClick = ShortcutsClick
       end
       object MenuExtrasScan: TMenuItem
         Caption = '&Scan games folder'

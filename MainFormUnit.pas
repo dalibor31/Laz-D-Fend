@@ -54,6 +54,7 @@ type
     MenuExtrasSetup: TMenuItem;
     MenuExtrasTemplates: TMenuItem;
     MenuExtrasIcons: TMenuItem;
+    MenuExtrasShortcuts: TMenuItem;
     MenuExtrasScan: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -119,6 +120,8 @@ type
     procedure ScanClick(Sender: TObject);
     procedure TemplatesClick(Sender: TObject);
     procedure IconsClick(Sender: TObject);
+    procedure ShortcutClick(Sender: TObject);
+    procedure ShortcutsClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
@@ -251,7 +254,7 @@ uses
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
-  MultipleProfilesEditorFormUnit;
+  MultipleProfilesEditorFormUnit, CreateShortcutFormUnit;
 
 {$R *.lfm}
 
@@ -706,6 +709,7 @@ begin
   SetMenuIcon(MenuProfileDelete, 'delete.gif');
   SetMenuIcon(MenuProfileFavorite, 'folder_star.gif');
   SetMenuIcon(MenuProfileShortcut, 'link.gif');
+  SetMenuIcon(MenuExtrasShortcuts, 'link.gif');
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
   SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
   SetMenuIcon(MenuHelpContents, 'folder_page.gif');
@@ -1456,6 +1460,8 @@ begin
     else if Arg = '--test-form=templates' then TemplatesClick(Self)
     else if Arg = '--test-form=icons' then IconsClick(Self)
     else if Arg = '--test-form=multiple' then EditMultipleClick(Self)
+    else if Arg = '--test-form=shortcut' then ShortcutClick(Self)
+    else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -1920,6 +1926,27 @@ begin
   finally
     F.Free;
   end;
+end;
+
+procedure TMainForm.ShortcutClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then
+  begin
+    SetStatus('No game selected');
+    ShowMessage('Select a profile in the games list first.');
+    Exit;
+  end;
+  if ShowCreateShortcutDialog(Self, P) then
+    SetStatus('Shortcut created for: ' + P.Name);
+end;
+
+procedure TMainForm.ShortcutsClick(Sender: TObject);
+begin
+  if ShowCreateShortcutsDialog(Self, FProfiles) then
+    SetStatus('Shortcuts created.');
 end;
 
 procedure TMainForm.TemplatesClick(Sender: TObject);

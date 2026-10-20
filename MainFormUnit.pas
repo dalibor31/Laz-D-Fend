@@ -56,6 +56,7 @@ type
     MenuExtrasIcons: TMenuItem;
     MenuExtrasScan: TMenuItem;
     MenuHelp: TMenuItem;
+    MenuProfileEditMultiple: TMenuItem;
     MenuHelpContents: TMenuItem;
     MenuHelpUpdates: TMenuItem;
     MenuHelpAbout: TMenuItem;
@@ -123,6 +124,7 @@ type
     procedure AddClick(Sender: TObject);
     procedure AddWizardClick(Sender: TObject);
     procedure EditClick(Sender: TObject);
+    procedure EditMultipleClick(Sender: TObject);
     procedure DeleteClick(Sender: TObject);
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
@@ -248,7 +250,8 @@ uses
   ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
-  ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit;
+  ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
+  MultipleProfilesEditorFormUnit;
 
 {$R *.lfm}
 
@@ -698,6 +701,7 @@ begin
   SetMenuIcon(MenuProfileAdd, 'dosbox.gif');
   SetMenuIcon(MenuProfileAddWizard, 'wand.gif');
   SetMenuIcon(MenuProfileEdit, 'pencil.gif');
+  SetMenuIcon(MenuProfileEditMultiple, 'pencil.gif');
   SetMenuIcon(MenuProfileCopy, 'page_copy.gif');
   SetMenuIcon(MenuProfileDelete, 'delete.gif');
   SetMenuIcon(MenuProfileFavorite, 'folder_star.gif');
@@ -1451,6 +1455,7 @@ begin
     else if Arg = '--test-form=scan' then ScanClick(Self)
     else if Arg = '--test-form=templates' then TemplatesClick(Self)
     else if Arg = '--test-form=icons' then IconsClick(Self)
+    else if Arg = '--test-form=multiple' then EditMultipleClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -1880,6 +1885,41 @@ begin
   S := '';
   if ShowIconManager(Self, S, '') then
     SetStatus('Icon manager: selected ' + S);
+end;
+
+procedure TMainForm.EditMultipleClick(Sender: TObject);
+var
+  F: TMultipleProfilesEditorForm;
+  i: Integer;
+  P: TGameProfile;
+begin
+  if (FProfiles = nil) or (FProfiles.Count = 0) then
+  begin
+    ShowMessage('No profiles loaded.');
+    Exit;
+  end;
+  P := SelectedProfile;
+  F := TMultipleProfilesEditorForm.Create(Self);
+  try
+    if F.Execute(FProfiles) then
+    begin
+      for i := 0 to F.ChangedProfiles.Count - 1 do
+        SaveProfileQuiet(TGameProfile(F.ChangedProfiles[i]));
+      FillTree;
+      RefreshList;
+      if P <> nil then
+        for i := 0 to GamesListView.Items.Count - 1 do
+          if GamesListView.Items[i].Data = Pointer(P) then
+          begin
+            GamesListView.Selected := GamesListView.Items[i];
+            Break;
+          end;
+      SetStatus(IntToStr(F.ChangedProfiles.Count) +
+        ' profile(s) updated.');
+    end;
+  finally
+    F.Free;
+  end;
 end;
 
 procedure TMainForm.TemplatesClick(Sender: TObject);

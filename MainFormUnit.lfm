@@ -479,6 +479,10 @@ object MainForm: TMainForm
         Caption = '&Edit...'
         OnClick = EditClick
       end
+      object MenuProfileEditMultiple: TMenuItem
+        Caption = 'Edit &multiple profiles...'
+        OnClick = EditMultipleClick
+      end
       object MenuProfileCopy: TMenuItem
         Caption = '&Copy...'
         OnClick = CopyClick

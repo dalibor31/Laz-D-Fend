@@ -160,6 +160,7 @@ type
     procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
+    procedure FirstRunAsync(Data: PtrInt);
     procedure TestRunAsync(Data: PtrInt);
     procedure TestPlayVideoAsync(Data: PtrInt);
     procedure TestDataReaderAsync(Data: PtrInt);
@@ -254,7 +255,8 @@ uses
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
-  MultipleProfilesEditorFormUnit, CreateShortcutFormUnit;
+  MultipleProfilesEditorFormUnit, CreateShortcutFormUnit,
+  FirstRunWizardFormUnit;
 
 {$R *.lfm}
 
@@ -555,6 +557,8 @@ begin
   FSetupInitialPage := '';
   EnsurePrgSetup;
   LoadInitialProfiles;
+  if PrgSetup.FirstRun then
+    Application.QueueAsyncCall(@FirstRunAsync, 0);
 
   Col := GamesListView.Columns.Add; Col.Caption := 'Name'; Col.Width := 280;
   Col := GamesListView.Columns.Add; Col.Caption := 'Genre'; Col.Width := 120;
@@ -1376,6 +1380,15 @@ begin
     FThumbFiles := nil;
   end;
   FreeProfiles(FProfiles);
+end;
+
+procedure TMainForm.FirstRunAsync(Data: PtrInt);
+begin
+  if (PrgSetup = nil) or (not PrgSetup.FirstRun) then Exit;
+  if ShowFirstRunWizardDialog(Self) then
+    SetStatus('First run settings saved.');
+  PrgSetup.FirstRun := False;
+  PrgSetup.Save;
 end;
 
 procedure TMainForm.TestCapturesAsync(Data: PtrInt);

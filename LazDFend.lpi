@@ -173,6 +173,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="FirstRunWizardFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="DataReaderFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

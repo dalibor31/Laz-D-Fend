@@ -251,6 +251,7 @@ type
     AllowPhysFSUsage: Boolean;
     AllowTextModeLineChange: Boolean;
     VersionSpecificUpdateCheck: Boolean;
+    FirstRun: Boolean;
     UseShortFolderNames: Boolean;
     AlwaysSetScreenshotFolderAutomatically: Boolean;
     ShowXMLExportMenuItem: Boolean;
@@ -1026,6 +1027,7 @@ begin
   AllowPhysFSUsage := False;
   AllowTextModeLineChange := False;
   VersionSpecificUpdateCheck := True;
+  FirstRun := True;
   UseShortFolderNames := True;
   AlwaysSetScreenshotFolderAutomatically := True;
   ShowXMLExportMenuItem := False;
@@ -1278,6 +1280,7 @@ begin
   AllowPhysFSUsage := FIni.ReadBool('ProgramSets', 'AllowPhysFSUsage', False);
   AllowTextModeLineChange := FIni.ReadBool('ProgramSets', 'AllowTextModeLineChange', False);
   VersionSpecificUpdateCheck := FIni.ReadBool('ProgramSets', 'VersionSpecificUpdateCheck', True);
+  FirstRun := FIni.ReadBool('ProgramSets', 'FirstRun', True);
   UseShortFolderNames := FIni.ReadBool('ProgramSets', 'UseShortFolderNames', True);
   AlwaysSetScreenshotFolderAutomatically := FIni.ReadBool('ProgramSets', 'AlwaysSetScreenshotFolderAutomatically', True);
   ShowXMLExportMenuItem := FIni.ReadBool('ProgramSets', 'ShowXMLExportMenuItem', False);
@@ -1489,6 +1492,7 @@ begin
   FIni.WriteBool('ProgramSets', 'AllowPhysFSUsage', AllowPhysFSUsage);
   FIni.WriteBool('ProgramSets', 'AllowTextModeLineChange', AllowTextModeLineChange);
   FIni.WriteBool('ProgramSets', 'VersionSpecificUpdateCheck', VersionSpecificUpdateCheck);
+  FIni.WriteBool('ProgramSets', 'FirstRun', FirstRun);
   FIni.WriteBool('ProgramSets', 'UseShortFolderNames', UseShortFolderNames);
   FIni.WriteBool('ProgramSets', 'AlwaysSetScreenshotFolderAutomatically', AlwaysSetScreenshotFolderAutomatically);
   FIni.WriteBool('ProgramSets', 'ShowXMLExportMenuItem', ShowXMLExportMenuItem);

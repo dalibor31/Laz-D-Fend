@@ -14,10 +14,10 @@ interface
 
 uses
   Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, Dialogs, CheckLst,
-  Buttons, Spin, IniFiles, PrgSetupUnit;
+  Buttons, Spin, IniFiles, Forms, PrgSetupUnit;
 
 type
-  TSetupPage = class(TPanel)
+  TSetupPage = class(TScrollBox)
   private
     FTitle: string;
     FDescription: string;
@@ -600,7 +600,11 @@ uses
 constructor TSetupPage.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  BevelOuter := bvNone;
+  BorderStyle := bsNone;
+  { Sadrzaj koji ne staje u panel (veci fontovi teme) skrola umjesto
+    da se odseca; vertikalni scrollbar se pojavljuje po potrebi }
+  AutoScroll := True;
+  HorzScrollBar.Visible := False;
   Align := alClient;
   Visible := False;
   // FTitle/FDescription postavlja konkretna stranica prije inherited Create
@@ -985,13 +989,13 @@ begin
   FInstallCombo.Parent := Self;
   FInstallCombo.Left := 16;
   FInstallCombo.Top := 94;
-  FInstallCombo.Width := 220;
+  FInstallCombo.Width := 200;
   FInstallCombo.Height := 26;
   FInstallCombo.Style := csDropDownList;
   FInstallCombo.OnChange := @InstallComboChange;
   FBtnAddInst := TBitBtn.Create(Self);
   FBtnAddInst.Parent := Self;
-  FBtnAddInst.Left := 244;
+  FBtnAddInst.Left := 208;
   FBtnAddInst.Top := 93;
   FBtnAddInst.Width := 64;
   FBtnAddInst.Height := 26;
@@ -1000,18 +1004,18 @@ begin
   FBtnAddInst.OnClick := @AddInstallClick;
   FBtnDelInst := TBitBtn.Create(Self);
   FBtnDelInst.Parent := Self;
-  FBtnDelInst.Left := 312;
+  FBtnDelInst.Left := 276;
   FBtnDelInst.Top := 93;
-  FBtnDelInst.Width := 64;
+  FBtnDelInst.Width := 76;
   FBtnDelInst.Height := 26;
   FBtnDelInst.Caption := 'Delete';
   SetBtnGlyph(FBtnDelInst, 'delete.gif');
   FBtnDelInst.OnClick := @DelInstallClick;
   FBtnRenameInst := TBitBtn.Create(Self);
   FBtnRenameInst.Parent := Self;
-  FBtnRenameInst.Left := 380;
+  FBtnRenameInst.Left := 356;
   FBtnRenameInst.Top := 93;
-  FBtnRenameInst.Width := 80;
+  FBtnRenameInst.Width := 92;
   FBtnRenameInst.Height := 26;
   FBtnRenameInst.Caption := 'Rename';
   SetBtnGlyph(FBtnRenameInst, 'pencil.gif');
@@ -1253,7 +1257,11 @@ begin
   FWaitOnError.Checked := ASetting.WaitOnError;
 
   SelectComboValue(FKeyboardCombo, ASetting.KeyboardLayout, 0);
+  if (FKeyboardCombo.Text = '') and (FKeyboardCombo.Items.Count > 0) then
+    FKeyboardCombo.ItemIndex := 0;
   SelectComboValue(FCodepageCombo, ASetting.Codepage, 1);
+  if (FCodepageCombo.Text = '') and (FCodepageCombo.Items.Count > 0) then
+    FCodepageCombo.ItemIndex := 0;
   FMapperEdit.Text := ASetting.MapperFile;
 
   FillLanguageList;
@@ -1919,7 +1927,7 @@ begin
   FList.Left := 16;
   FList.Top := 96;
   FList.Width := 300;
-  FList.Height := 180;
+  FList.Height := 200;
   FUpBtn := TBitBtn.Create(Self);
   FUpBtn.Parent := Self;
   FUpBtn.Left := 324;
@@ -1938,14 +1946,14 @@ begin
   FDownBtn.Caption := 'Down';
   SetBtnGlyph(FDownBtn, 'arrow_down.gif');
   FDownBtn.OnClick := @DownClick;
-  FStoreWidths := AddCheckBox('Store column widths', 16, 290, 460);
-  FGridLines := AddCheckBox('Grid lines in games list', 16, 314, 460);
-  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 342, 460);
-  AddLabel('Note lines in tooltip:', 16, 374, 180);
+  FStoreWidths := AddCheckBox('Store column widths', 16, 308, 460);
+  FGridLines := AddCheckBox('Grid lines in games list', 16, 332, 460);
+  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 360, 460);
+  AddLabel('Note lines in tooltip:', 16, 388, 180);
   FNoteLinesSpin := TSpinEdit.Create(Self);
   FNoteLinesSpin.Parent := Self;
   FNoteLinesSpin.Left := 200;
-  FNoteLinesSpin.Top := 370;
+  FNoteLinesSpin.Top := 384;
   FNoteLinesSpin.Width := 80;
   FNoteLinesSpin.Height := 24;
   FNoteLinesSpin.MinValue := 1;
@@ -2222,7 +2230,7 @@ begin
   AddLabel('Screenshot number (if first is not used):', 16, 190, 300);
   FUseNrEdit := TSpinEdit.Create(Self);
   FUseNrEdit.Parent := Self;
-  FUseNrEdit.Left := 220;
+  FUseNrEdit.Left := 336;
   FUseNrEdit.Top := 186;
   FUseNrEdit.Width := 80;
   FUseNrEdit.Height := 24;
@@ -2466,16 +2474,16 @@ begin
   FChkShortWarnings := AddCheckBox('Show warnings for short folder names', 16, 150, 460);
   FChkCreateConf := AddCheckBox('Create conf files for profiles on save', 16, 174, 460);
   AddLabel('Show dialog to fix problems if DOSBox closes in less than this number of seconds:',
-    16, 214, 470, True, 30);
+    16, 214, 470, True, 38);
   FTimeoutSpin := TSpinEdit.Create(Self);
   FTimeoutSpin.Parent := Self;
   FTimeoutSpin.Left := 16;
-  FTimeoutSpin.Top := 248;
+  FTimeoutSpin.Top := 256;
   FTimeoutSpin.Width := 80;
   FTimeoutSpin.Height := 24;
   FTimeoutSpin.MinValue := 0;
   FTimeoutSpin.MaxValue := 120;
-  AddLabel('seconds', 104, 252, 80);
+  AddLabel('seconds', 104, 260, 80);
 end;
 
 procedure TGlobalDOSBoxPage.LoadSettings;
@@ -3906,20 +3914,20 @@ begin
   FInstallerMemo.Left := 16;
   FInstallerMemo.Top := 214;
   FInstallerMemo.Width := 468;
-  FInstallerMemo.Height := 96;
+  FInstallerMemo.Height := 88;
   FInstallerMemo.ScrollBars := ssVertical;
-  AddLabel('Description files for the content of archive files:', 16, 322, 470);
+  AddLabel('Description files for the content of archive files:', 16, 312, 470);
   FArchiveMemo := TMemo.Create(Self);
   FArchiveMemo.Parent := Self;
   FArchiveMemo.Left := 16;
-  FArchiveMemo.Top := 340;
+  FArchiveMemo.Top := 330;
   FArchiveMemo.Width := 468;
-  FArchiveMemo.Height := 96;
+  FArchiveMemo.Height := 88;
   FArchiveMemo.ScrollBars := ssVertical;
   FZipImportChk := AddCheckBox(
-    'Do not show dialog if the game can be identified by an auto setup template',
-    16, 448, 468);
-  AddLabel('Archive file import (zip import dialog).', 16, 474, 470);
+    'Do not show dialog if identified by an auto setup template',
+    16, 426, 468);
+  AddLabel('Archive file import (zip import dialog).', 16, 452, 470);
 end;
 
 procedure TAutomaticConfigurationPage.LoadSettings;
@@ -3968,7 +3976,7 @@ begin
   InitializePage;
 end;
 
-function AddViewerRadio(AParent: TPanel; const ACaption: string;
+function AddViewerRadio(AParent: TWinControl; const ACaption: string;
   ALeft, ATop, ATag: Integer; AHandler: TNotifyEvent): TRadioButton;
 begin
   Result := TRadioButton.Create(AParent);

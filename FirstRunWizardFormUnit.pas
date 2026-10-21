@@ -196,7 +196,7 @@ begin
   FDOSBoxLangFiles.Clear;
   FDOSBoxLangCombo.Items.Add('(default)');
   FDOSBoxLangFiles.Add('');
-  Dir := FindProgramDir + 'DOSBoxLang' + PathDelim;
+  Dir := IncludeTrailingPathDelimiter(FindProgramDir) + 'DOSBoxLang' + PathDelim;
   if FindFirst(Dir + '*.lng', faAnyFile, Rec) = 0 then
   try
     repeat
@@ -296,7 +296,8 @@ begin
         FDOSBoxEdit.Text := ExtractFilePath(Found);
       end
       else if Bundled <> '' then
-        FDOSBoxEdit.Text := ExtractFilePath(Bundled);
+        FDOSBoxEdit.Text := IncludeTrailingPathDelimiter(
+          ExpandFileName(ExtractFilePath(Bundled)));
     end;
   end;
   DOSBoxComboChange(Self);

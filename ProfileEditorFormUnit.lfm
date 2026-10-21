@@ -871,14 +871,14 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object lblSvmGFXDetails: TLabel
         Left = 400
-        Top = 392
+        Top = 384
         Width = 104
         Height = 15
         Caption = 'GFX details:'
       end
       object spinSvmGFXDetails: TSpinEdit
         Left = 508
-        Top = 388
+        Top = 380
         Width = 80
         Height = 24
         MaxValue = 3
@@ -888,14 +888,14 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object lblSvmCDROM: TLabel
         Left = 400
-        Top = 420
+        Top = 412
         Width = 104
         Height = 15
         Caption = 'CD drive (-1 saves off):'
       end
       object spinSvmCDROM: TSpinEdit
         Left = 508
-        Top = 416
+        Top = 408
         Width = 80
         Height = 24
         MaxValue = 3
@@ -905,14 +905,14 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object lblSvmJoystick: TLabel
         Left = 400
-        Top = 448
+        Top = 440
         Width = 104
         Height = 15
         Caption = 'Joystick (-1 saves off):'
       end
       object spinSvmJoystick: TSpinEdit
         Left = 508
-        Top = 444
+        Top = 436
         Width = 80
         Height = 24
         MaxValue = 3
@@ -922,7 +922,7 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object chkSvmNativeMT32: TCheckBox
         Left = 400
-        Top = 476
+        Top = 464
         Width = 180
         Height = 20
         Caption = 'Native MT-32'
@@ -930,7 +930,7 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object chkSvmEnableGS: TCheckBox
         Left = 400
-        Top = 500
+        Top = 484
         Width = 180
         Height = 20
         Caption = 'Enable GS'
@@ -938,7 +938,7 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object chkSvmMultiMIDI: TCheckBox
         Left = 400
-        Top = 524
+        Top = 504
         Width = 180
         Height = 20
         Caption = 'Multi MIDI'
@@ -946,7 +946,7 @@ object ProfileEditorForm: TProfileEditorForm
       end
       object chkSvmSpeechMute: TCheckBox
         Left = 400
-        Top = 548
+        Top = 524
         Width = 180
         Height = 20
         Caption = 'Speech mute'

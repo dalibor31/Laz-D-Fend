@@ -391,7 +391,7 @@ begin
   Fullscreen := True;
   WindowResolution := '640x480';
   FullscreenResolution := '640x480';
-  Output := 'surface';
+  Output := 'opengl';
   Core := 'auto';
   Cycles := 'auto';
   Memory := '16';

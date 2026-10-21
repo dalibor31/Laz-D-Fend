@@ -2,7 +2,7 @@ object SetupForm: TSetupForm
   Left = 0
   Top = 0
   ClientHeight = 534
-  ClientWidth = 709
+  ClientWidth = 737
   Caption = 'Program options'
   Position = poScreenCenter
   OnCreate = FormCreate
@@ -10,7 +10,7 @@ object SetupForm: TSetupForm
   object PanelLeft: TPanel
     Left = 0
     Top = 0
-    Width = 220
+    Width = 248
     Height = 486
     Anchors = [akTop, akBottom]
     Align = alLeft
@@ -19,7 +19,7 @@ object SetupForm: TSetupForm
     object Tree: TTreeView
       Left = 8
       Top = 8
-      Width = 204
+      Width = 232
       Height = 470
       Anchors = [akTop, akBottom]
       Indent = 19
@@ -28,7 +28,7 @@ object SetupForm: TSetupForm
     end
   end
   object PanelRight: TPanel
-    Left = 220
+    Left = 248
     Top = 0
     Width = 489
     Height = 486
@@ -39,7 +39,7 @@ object SetupForm: TSetupForm
   object PanelButtons: TPanel
     Left = 0
     Top = 486
-    Width = 709
+    Width = 737
     Height = 48
     Align = alBottom
     BevelOuter = bvNone

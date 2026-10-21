@@ -140,6 +140,7 @@ type
     OpenDialogExe: TOpenDialog;
     OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
+    procedure WrapTabInScrollBox(ATab: TTabSheet; const AName: string);
     procedure FormShow(Sender: TObject);
     procedure btnOkClick(Sender: TObject);
     procedure BrowseIconClick(Sender: TObject);
@@ -236,6 +237,28 @@ begin
     Combo.ItemIndex := Idx
   else
     Combo.Text := Trim(Value);
+end;
+
+{ Visoki tabovi (DOSBox, ScummVM) dobijaju verticalni scrollbox
+  umjesto da se odsecaju na visini taba; zove se jednom na kraju
+  FormShow (poslije kreiranja svih kontrola), guard po imenu }
+procedure TProfileEditorForm.WrapTabInScrollBox(ATab: TTabSheet;
+  const AName: string);
+var
+  SB: TScrollBox;
+  i: Integer;
+begin
+  if (ATab = nil) or (FindComponent(AName) <> nil) then Exit;
+  SB := TScrollBox.Create(Self);
+  SB.Name := AName;
+  SB.Parent := ATab;
+  SB.Align := alClient;
+  SB.BorderStyle := bsNone;
+  SB.AutoScroll := True;
+  SB.HorzScrollBar.Visible := False;
+  for i := ATab.ControlCount - 1 downto 0 do
+    if ATab.Controls[i] <> SB then
+      ATab.Controls[i].Parent := SB;
 end;
 
 procedure TProfileEditorForm.FormShow(Sender: TObject);
@@ -618,6 +641,9 @@ begin
         2: begin FPendingGameMD5 := 'Off'; FPendingSetupMD5 := 'Off'; end;
       end;
   end;
+
+  WrapTabInScrollBox(TabDOSBox, 'sbTabDOSBox');
+  WrapTabInScrollBox(TabScummVM, 'sbTabScummVM');
 end;
 
 procedure TProfileEditorForm.EditorDestroy(Sender: TObject);

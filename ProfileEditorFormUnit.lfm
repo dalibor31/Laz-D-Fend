@@ -313,12 +313,11 @@ object ProfileEditorForm: TProfileEditorForm
         Width = 200
         Height = 24
         TabOrder = 3
-        Text = 'surface'
+        Text = 'opengl'
         Items.Strings = (
-          'surface'
-          'overlay'
           'opengl'
-          'directdraw'
+          'texture'
+          'texturenb'
         )
       end
       object lblCore: TLabel

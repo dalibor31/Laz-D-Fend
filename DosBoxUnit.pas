@@ -1054,6 +1054,29 @@ begin
 {$ENDIF}
 end;
 
+{ Staging [sdl] output normalizacija (Linux+Windows isti skup):
+  DOSBox Staging 0.83 prihvata samo opengl/texture/texturenb;
+  legacy oracle vrijednosti (surface/overlay/openglnb/ddraw)
+  bi inace pale na opengl uz log gresku. Profili se ne diraju -
+  mapiranje je samo pri emisiji confa.
+    opengl/openglnb/overlay/ddraw (i nepoznato) -> opengl
+    surface -> texturenb (bez OpenGL zahtjeva, nearest pikseli)
+    texture/texturenb -> bez izmjene }
+function MapStagingOutput(const AValue: string): string;
+var
+  V: string;
+begin
+  V := LowerCase(Trim(AValue));
+  if V = 'texture' then
+    Result := 'texture'
+  else if V = 'texturenb' then
+    Result := 'texturenb'
+  else if V = 'surface' then
+    Result := 'texturenb'
+  else
+    Result := 'opengl';
+end;
+
 function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
   const AExe, AParams: string; AAddExit: Boolean): Boolean;
 var
@@ -1167,7 +1190,7 @@ begin
     if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
       Lines.Add('window_size=' + AProfile.WindowResolution);
     if Trim(AProfile.Output) <> '' then
-      Lines.Add('output=' + Trim(AProfile.Output));
+      Lines.Add('output=' + MapStagingOutput(AProfile.Output));
     Lines.Add('autolock=' + BoolStr(IniB('sdl', 'autolock', True)));
     Lines.Add('sensitivity=' + IntToStr(IniI('sdl', 'sensitivity', 100)));
     Lines.Add('usescancodes=' +

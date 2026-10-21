@@ -68,7 +68,7 @@ const
     'Simulates the phopsphors on a dot trio CRT with factor 3 (rgb3x),'+
     'Nearest neighbor with black lines with factor 2 (scan2x),Nearest neighbor with black lines with factor 3 (scan'+
     '3x)';
-  DefaultValueRender = 'surface,overlay,opengl,openglnb,ddraw';
+  DefaultValueRender = 'opengl,texture,texturenb';
   DefaultValueCycles = 'auto,max,500,1000,1500,2000,2500,3000,3500,4000,4500,5000,6000,7000,8000,9000,10000,11000,12000,12000,13000,'+
     '14000,15000,16000,17000,18000,19000,20000';
   DefaultValuesVideo = 'hercules (Hercules Graphics Card),cga (Color Graphics Adapter),tandy (Tandy),pcjr (IBM PCjr),'+

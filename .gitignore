@@ -28,3 +28,6 @@ cross-win64/
 
 # Disk kes thumbnailova (runtime, pravi MakeThumbnail)
 Cache/
+
+# ConfOpt liste (runtime, generated with oracle defaults if missing)
+Settings/

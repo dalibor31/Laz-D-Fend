@@ -161,8 +161,8 @@ begin
   FScroll.Height := 462;
   FScroll.BorderStyle := bsNone;
 
-  MkBtn('OK', 'accept.gif', 438, Self, 490).OnClick := @OkClick;
-  MkBtn('Cancel', 'door_in.gif', 554, Self, 490).OnClick := @CancelClick;
+  MkBtn('OK', 'accept.gif', 428, Self, 490).OnClick := @OkClick;
+  MkBtn('Cancel', 'door_in.gif', 544, Self, 490).OnClick := @CancelClick;
 
   BuildRows;
 end;

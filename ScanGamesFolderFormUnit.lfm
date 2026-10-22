@@ -86,7 +86,7 @@ object ScanGamesFolderForm: TScanGamesFolderForm
   object edtProfileName: TEdit
     Left = 170
     Top = 388
-    Width = 420
+    Width = 372
     Height = 24
     TabOrder = 6
   end
@@ -106,18 +106,18 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     TabOrder = 7
   end
   object btnSelectAll: TBitBtn
-    Left = 598
+    Left = 556
     Top = 388
-    Width = 70
+    Width = 88
     Height = 26
     Caption = 'Select all'
     OnClick = btnSelectAllClick
     TabOrder = 8
   end
   object btnSelectNone: TBitBtn
-    Left = 676
+    Left = 648
     Top = 388
-    Width = 70
+    Width = 104
     Height = 26
     Caption = 'Unselect all'
     OnClick = btnSelectNoneClick
@@ -132,9 +132,9 @@ object ScanGamesFolderForm: TScanGamesFolderForm
     BevelOuter = bvNone
     TabOrder = 10
     object btnAddSelected: TBitBtn
-      Left = 542
+      Left = 488
       Top = 10
-      Width = 130
+      Width = 176
       Height = 28
       Anchors = [akTop, akRight]
       Caption = 'Add selected games'
@@ -142,9 +142,9 @@ object ScanGamesFolderForm: TScanGamesFolderForm
       TabOrder = 0
     end
     object btnClose: TBitBtn
-      Left = 680
+      Left = 672
       Top = 10
-      Width = 70
+      Width = 80
       Height = 28
       Anchors = [akTop, akRight]
       Caption = 'Close'

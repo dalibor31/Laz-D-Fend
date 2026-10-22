@@ -133,7 +133,7 @@ begin
 
   MkBtn('Use', 'accept.gif', 8, @UseClick);
   MkBtn('Edit', 'pencil.gif', 132, @EditClick);
-  MkBtn('Add from profile', 'page_copy.gif', 256, @AddClick);
+  MkBtn('From profile', 'page_copy.gif', 256, @AddClick);
   MkBtn('Delete', 'delete.gif', 380, @DeleteClick);
   MkBtn('Close', 'door_in.gif', 504, @CloseClick);
 end;

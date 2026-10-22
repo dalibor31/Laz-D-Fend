@@ -204,7 +204,7 @@ begin
   lstResults.Left := 8;
   lstResults.Top := 126;
   lstResults.Width := 300;
-  lstResults.Height := 330;
+  lstResults.Height := 324;
   lstResults.OnClick := @ResultsClick;
 
   imgCover := TImage.Create(Self);
@@ -232,7 +232,7 @@ begin
   memoOverview.Left := 320;
   memoOverview.Top := 324;
   memoOverview.Width := 388;
-  memoOverview.Height := 132;
+  memoOverview.Height := 140;
   memoOverview.ReadOnly := True;
   memoOverview.WordWrap := True;
 

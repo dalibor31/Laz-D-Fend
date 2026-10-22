@@ -1656,7 +1656,14 @@ begin
     end;
   if N = nil then N := TreeView.Items[0];
   TreeView.Selected := N;
-  TreeView.FullExpand;
+  { Oracle pocinje sa zatvorenim grupama; prosiriti samo putanju
+    do selektovanog cvora (FullExpand bi otvorio sve grupe) }
+  N := N.Parent;
+  while N <> nil do
+  begin
+    N.Expand(False);
+    N := N.Parent;
+  end;
 end;
 
 { Vrijednost [ExtraInfo] polja profila po imenu (za tree filtere i

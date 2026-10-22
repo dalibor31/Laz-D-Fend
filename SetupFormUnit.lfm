@@ -23,6 +23,7 @@ object SetupForm: TSetupForm
       Height = 470
       Anchors = [akTop, akBottom]
       Indent = 19
+      ReadOnly = True
       OnChange = TreeChange
       TabOrder = 0
     end

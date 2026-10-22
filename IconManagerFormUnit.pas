@@ -106,6 +106,7 @@ begin
   FLibraryRadio.Top := 8;
   FLibraryRadio.Width := 200;
   FLibraryRadio.Height := 22;
+  FLibraryRadio.AutoSize := True;
   FLibraryRadio.Caption := 'Icon from library';
   FLibraryRadio.Checked := True;
   FLibraryRadio.OnClick := @LibraryClick;
@@ -136,6 +137,7 @@ begin
   FCustomRadio.Top := 342;
   FCustomRadio.Width := 200;
   FCustomRadio.Height := 22;
+  FCustomRadio.AutoSize := True;
   FCustomRadio.Caption := 'Custom icon file:';
   FCustomRadio.OnClick := @LibraryClick;
 

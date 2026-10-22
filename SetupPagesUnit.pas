@@ -604,7 +604,6 @@ begin
   { Sadrzaj koji ne staje u panel (veci fontovi teme) skrola umjesto
     da se odseca; vertikalni scrollbar se pojavljuje po potrebi }
   AutoScroll := True;
-  HorzScrollBar.Visible := False;
   Align := alClient;
   Visible := False;
   // FTitle/FDescription postavlja konkretna stranica prije inherited Create
@@ -3907,6 +3906,7 @@ begin
     FRadioAuto[i].Width := 468;
     FRadioAuto[i].Height := 22;
     FRadioAuto[i].Caption := Captions[i];
+    FRadioAuto[i].AutoSize := True;
   end;
   AddLabel('Program file names to identify games that need to be installed:', 16, 176, 470, True, 36);
   FInstallerMemo := TMemo.Create(Self);
@@ -3914,7 +3914,7 @@ begin
   FInstallerMemo.Left := 16;
   FInstallerMemo.Top := 214;
   FInstallerMemo.Width := 468;
-  FInstallerMemo.Height := 88;
+  FInstallerMemo.Height := 94;
   FInstallerMemo.ScrollBars := ssVertical;
   AddLabel('Description files for the content of archive files:', 16, 312, 470);
   FArchiveMemo := TMemo.Create(Self);
@@ -3922,7 +3922,7 @@ begin
   FArchiveMemo.Left := 16;
   FArchiveMemo.Top := 330;
   FArchiveMemo.Width := 468;
-  FArchiveMemo.Height := 88;
+  FArchiveMemo.Height := 94;
   FArchiveMemo.ScrollBars := ssVertical;
   FZipImportChk := AddCheckBox(
     'Do not show dialog if identified by an auto setup template',
@@ -3984,6 +3984,7 @@ begin
   Result.Left := ALeft;
   Result.Top := ATop;
   Result.Width := 150;
+  Result.AutoSize := True;
   Result.Caption := ACaption;
   Result.Tag := ATag;
   Result.OnClick := AHandler;

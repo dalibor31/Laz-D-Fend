@@ -255,7 +255,6 @@ begin
   SB.Align := alClient;
   SB.BorderStyle := bsNone;
   SB.AutoScroll := True;
-  SB.HorzScrollBar.Visible := False;
   for i := ATab.ControlCount - 1 downto 0 do
     if ATab.Controls[i] <> SB then
       ATab.Controls[i].Parent := SB;

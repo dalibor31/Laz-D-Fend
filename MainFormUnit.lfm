@@ -114,6 +114,7 @@ object MainForm: TMainForm
       Width = 190
       Height = 638
       Align = alClient
+      ReadOnly = True
       OnChange = TreeChange
       TabOrder = 0
     end

@@ -135,6 +135,7 @@ begin
   FRadDesktop.Top := 112;
   FRadDesktop.Width := 200;
   FRadDesktop.Height := 22;
+  FRadDesktop.AutoSize := True;
   FRadDesktop.Caption := 'Desktop';
   FRadDesktop.Checked := True;
   FRadDesktop.OnClick := @RadioClick;
@@ -145,6 +146,7 @@ begin
   FRadStartmenu.Top := 136;
   FRadStartmenu.Width := 200;
   FRadStartmenu.Height := 22;
+  FRadStartmenu.AutoSize := True;
   FRadStartmenu.Caption := 'Start menu (applications)';
   FRadStartmenu.OnClick := @RadioClick;
 

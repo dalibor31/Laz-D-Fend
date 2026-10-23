@@ -155,7 +155,8 @@ type
     FAddFuncCombo: TComboBox;
     FToolbarImageChk: TCheckBox;
     FToolbarImageEdit: TEdit;
-    FButtons: TCheckListBox;
+    FButtons: array[0..7] of TCheckBox;
+    FButtonsPanel: TPanel;
     procedure ToolbarImageBrowseClick(Sender: TObject);
     procedure ToolbarImageChkClick(Sender: TObject);
   public
@@ -213,13 +214,19 @@ type
 
   TColumnsPage = class(TSetupPage)
   private
-    FList: TCheckListBox;
+    FColChecks: array[0..7] of TCheckBox;
+    FColNrs: array[0..7] of Integer;
+    FColPanel: TPanel;
+    FRowCount: Integer;
+    FSelectedRow: Integer;
     FUpBtn: TBitBtn;
     FDownBtn: TBitBtn;
     FStoreWidths: TCheckBox;
     FGridLines: TCheckBox;
     FTooltipsChk: TCheckBox;
     FNoteLinesSpin: TSpinEdit;
+    procedure RowClick(Sender: TObject);
+    procedure RefreshRowHighlight;
     procedure UpClick(Sender: TObject);
     procedure DownClick(Sender: TObject);
     procedure MoveSelected(ADelta: Integer);
@@ -1394,53 +1401,68 @@ end;
 procedure TSetupToolbarPage.BuildPage;
 var
   B: TBitBtn;
+
+  procedure AddBtnCheck(AIndex: Integer; const ACaption: string);
+  begin
+    FButtons[AIndex] := TCheckBox.Create(Self);
+    FButtons[AIndex].Parent := FButtonsPanel;
+    FButtons[AIndex].Left := 8;
+    FButtons[AIndex].Top := 6 + AIndex * 26;
+    FButtons[AIndex].Width := 420;
+    FButtons[AIndex].Height := 24;
+    FButtons[AIndex].Caption := ACaption;
+  end;
+
 begin
   FShowToolbar := AddCheckBox('Show toolbar', 16, 78, 460);
   AddLabel('Visible buttons:', 16, 108, 470);
-  FButtons := TCheckListBox.Create(Self);
-  FButtons.Parent := Self;
-  FButtons.Left := 32;
-  FButtons.Top := 126;
-  FButtons.Width := 440;
-  FButtons.Height := 196; { 8 stavki x 24px + okvir; prije odsecao poslednji red }
-  FButtons.ItemHeight := 24;
+  { Prave TCheckBox kontrole umjesto TCheckListBox-a: glif se
+    uvijek crta cijeli (listbox glif tema moze da odsece) }
+  FButtonsPanel := TPanel.Create(Self);
+  FButtonsPanel.Parent := Self;
+  FButtonsPanel.Left := 32;
+  FButtonsPanel.Top := 126;
+  FButtonsPanel.Width := 440;
+  FButtonsPanel.Height := 220;
+  FButtonsPanel.BevelOuter := bvLowered;
+  FButtonsPanel.BevelInner := bvNone;
   { redoslijed kao oracle ButtonsListBox (SetupFrameToolbarUnit) }
-  FButtons.Items.Add('Close');
-  FButtons.Items.Add('Run');
-  FButtons.Items.Add('Run setup');
-  FButtons.Items.Add('Add');
-  FButtons.Items.Add('Edit');
-  FButtons.Items.Add('Delete');
-  FButtons.Items.Add('Search box');
-  FButtons.Items.Add('Help');
-  FShowCaptions := AddCheckBox('Show captions', 16, 332, 460);
-  AddLabel('Font size:', 16, 358, 120);
+  AddBtnCheck(0, 'Close');
+  AddBtnCheck(1, 'Run');
+  AddBtnCheck(2, 'Run setup');
+  AddBtnCheck(3, 'Add');
+  AddBtnCheck(4, 'Edit');
+  AddBtnCheck(5, 'Delete');
+  AddBtnCheck(6, 'Search box');
+  AddBtnCheck(7, 'Help');
+  FShowCaptions := AddCheckBox('Show captions', 16, 356, 460);
+  AddLabel('Font size:', 16, 382, 120);
   FFontSize := TSpinEdit.Create(Self);
   FFontSize.Parent := Self;
   FFontSize.Left := 100;
-  FFontSize.Top := 354;
+  FFontSize.Top := 378;
   FFontSize.Width := 70;
   FFontSize.Height := 24;
   FFontSize.MinValue := 0;
   FFontSize.MaxValue := 72;
-  AddLabel('Add button function:', 16, 386, 180);
+  AddLabel('Add button function:', 16, 410, 180);
   FAddFuncCombo := TComboBox.Create(Self);
   FAddFuncCombo.Parent := Self;
   FAddFuncCombo.Left := 200;
-  FAddFuncCombo.Top := 382;
+  FAddFuncCombo.Top := 406;
   FAddFuncCombo.Width := 240;
   FAddFuncCombo.Height := 26;
   FAddFuncCombo.Style := csDropDownList;
   FAddFuncCombo.Items.Add('Add dialog');
   FAddFuncCombo.Items.Add('Wizard');
   FAddFuncCombo.Items.Add('Selection menu');
-  FToolbarImageChk := AddCheckBox('Background image file:', 16, 418, 460);
+  FToolbarImageChk := AddCheckBox('Background image file:', 16, 442, 460);
   FToolbarImageChk.OnClick := @ToolbarImageChkClick;
-  FToolbarImageEdit := AddEdit(16, 442, 360);
+  FToolbarImageEdit := AddEdit(16, 466, 360);
   B := TBitBtn.Create(Self);
   B.Parent := Self;
   B.Left := 384;
-  B.Top := 441;
+  B.Top := 465;
   B.Width := 80;
   B.Height := 26;
   B.Caption := 'Browse...';
@@ -1472,14 +1494,14 @@ end;
 procedure TSetupToolbarPage.LoadSettings;
 begin
   FShowToolbar.Checked := PrgSetup.ShowToolbar;
-  FButtons.Checked[0] := PrgSetup.ShowToolbarButtonClose;
-  FButtons.Checked[1] := PrgSetup.ShowToolbarButtonRun;
-  FButtons.Checked[2] := PrgSetup.ShowToolbarButtonRunSetup;
-  FButtons.Checked[3] := PrgSetup.ShowToolbarButtonAdd;
-  FButtons.Checked[4] := PrgSetup.ShowToolbarButtonEdit;
-  FButtons.Checked[5] := PrgSetup.ShowToolbarButtonDelete;
-  FButtons.Checked[6] := PrgSetup.ShowSearchBox;
-  FButtons.Checked[7] := PrgSetup.ShowToolbarButtonHelp;
+  FButtons[0].Checked := PrgSetup.ShowToolbarButtonClose;
+  FButtons[1].Checked := PrgSetup.ShowToolbarButtonRun;
+  FButtons[2].Checked := PrgSetup.ShowToolbarButtonRunSetup;
+  FButtons[3].Checked := PrgSetup.ShowToolbarButtonAdd;
+  FButtons[4].Checked := PrgSetup.ShowToolbarButtonEdit;
+  FButtons[5].Checked := PrgSetup.ShowToolbarButtonDelete;
+  FButtons[6].Checked := PrgSetup.ShowSearchBox;
+  FButtons[7].Checked := PrgSetup.ShowToolbarButtonHelp;
   FShowCaptions.Checked := PrgSetup.ShowToolbarCaptions;
   FFontSize.Value := PrgSetup.ToolbarFontSize;
   FAddFuncCombo.ItemIndex := PrgSetup.AddButtonFunction;
@@ -1493,14 +1515,14 @@ end;
 procedure TSetupToolbarPage.SaveSettings;
 begin
   PrgSetup.ShowToolbar := FShowToolbar.Checked;
-  PrgSetup.ShowToolbarButtonClose := FButtons.Checked[0];
-  PrgSetup.ShowToolbarButtonRun := FButtons.Checked[1];
-  PrgSetup.ShowToolbarButtonRunSetup := FButtons.Checked[2];
-  PrgSetup.ShowToolbarButtonAdd := FButtons.Checked[3];
-  PrgSetup.ShowToolbarButtonEdit := FButtons.Checked[4];
-  PrgSetup.ShowToolbarButtonDelete := FButtons.Checked[5];
-  PrgSetup.ShowSearchBox := FButtons.Checked[6];
-  PrgSetup.ShowToolbarButtonHelp := FButtons.Checked[7];
+  PrgSetup.ShowToolbarButtonClose := FButtons[0].Checked;
+  PrgSetup.ShowToolbarButtonRun := FButtons[1].Checked;
+  PrgSetup.ShowToolbarButtonRunSetup := FButtons[2].Checked;
+  PrgSetup.ShowToolbarButtonAdd := FButtons[3].Checked;
+  PrgSetup.ShowToolbarButtonEdit := FButtons[4].Checked;
+  PrgSetup.ShowToolbarButtonDelete := FButtons[5].Checked;
+  PrgSetup.ShowSearchBox := FButtons[6].Checked;
+  PrgSetup.ShowToolbarButtonHelp := FButtons[7].Checked;
   PrgSetup.ShowToolbarCaptions := FShowCaptions.Checked;
   PrgSetup.ToolbarFontSize := FFontSize.Value;
   if FAddFuncCombo.ItemIndex >= 0 then
@@ -1514,14 +1536,14 @@ end;
 procedure TSetupToolbarPage.RestoreDefaults;
 begin
   FShowToolbar.Checked := True;
-  FButtons.Checked[0] := False;
-  FButtons.Checked[1] := True;
-  FButtons.Checked[2] := False;
-  FButtons.Checked[3] := True;
-  FButtons.Checked[4] := True;
-  FButtons.Checked[5] := True;
-  FButtons.Checked[6] := True;
-  FButtons.Checked[7] := True;
+  FButtons[0].Checked := False;
+  FButtons[1].Checked := True;
+  FButtons[2].Checked := False;
+  FButtons[3].Checked := True;
+  FButtons[4].Checked := True;
+  FButtons[5].Checked := True;
+  FButtons[6].Checked := True;
+  FButtons[7].Checked := True;
   FShowCaptions.Checked := True;
   FFontSize.Value := 9;
   FAddFuncCombo.ItemIndex := 2;
@@ -1920,15 +1942,33 @@ begin
 end;
 
 procedure TColumnsPage.BuildPage;
+var
+  i: Integer;
 begin
   AddLabel('Columns (check = visible):', 16, 78, 470);
-  FList := TCheckListBox.Create(Self);
-  FList.Parent := Self;
-  FList.Left := 16;
-  FList.Top := 96;
-  FList.Width := 300;
-  FList.Height := 200;
-  FList.ItemHeight := 24;
+  { Prave TCheckBox kontrole u panelu (listbox glif tema moze da odsece) }
+  FColPanel := TPanel.Create(Self);
+  FColPanel.Parent := Self;
+  FColPanel.Left := 16;
+  FColPanel.Top := 96;
+  FColPanel.Width := 300;
+  FColPanel.Height := 220;
+  FColPanel.BevelOuter := bvLowered;
+  FColPanel.BevelInner := bvNone;
+  for i := 0 to 7 do
+  begin
+    FColChecks[i] := TCheckBox.Create(Self);
+    FColChecks[i].Parent := FColPanel;
+    FColChecks[i].Left := 8;
+    FColChecks[i].Top := 6 + i * 26;
+    FColChecks[i].Width := 284;
+    FColChecks[i].Height := 24;
+    FColChecks[i].Tag := i;
+    FColChecks[i].OnClick := @RowClick;
+    FColChecks[i].Visible := False;
+  end;
+  FRowCount := 0;
+  FSelectedRow := -1;
   FUpBtn := TBitBtn.Create(Self);
   FUpBtn.Parent := Self;
   FUpBtn.Left := 324;
@@ -1947,34 +1987,61 @@ begin
   FDownBtn.Caption := 'Down';
   SetBtnGlyph(FDownBtn, 'arrow_down.gif');
   FDownBtn.OnClick := @DownClick;
-  FStoreWidths := AddCheckBox('Store column widths', 16, 308, 460);
-  FGridLines := AddCheckBox('Grid lines in games list', 16, 332, 460);
-  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 360, 460);
-  AddLabel('Note lines in tooltip:', 16, 388, 180);
+  FStoreWidths := AddCheckBox('Store column widths', 16, 324, 460);
+  FGridLines := AddCheckBox('Grid lines in games list', 16, 348, 460);
+  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 376, 460);
+  AddLabel('Note lines in tooltip:', 16, 404, 180);
   FNoteLinesSpin := TSpinEdit.Create(Self);
   FNoteLinesSpin.Parent := Self;
   FNoteLinesSpin.Left := 200;
-  FNoteLinesSpin.Top := 384;
+  FNoteLinesSpin.Top := 400;
   FNoteLinesSpin.Width := 80;
   FNoteLinesSpin.Height := 24;
   FNoteLinesSpin.MinValue := 1;
   FNoteLinesSpin.MaxValue := 100;
 end;
 
+procedure TColumnsPage.RowClick(Sender: TObject);
+begin
+  FSelectedRow := TCheckBox(Sender).Tag;
+  RefreshRowHighlight;
+end;
+
+procedure TColumnsPage.RefreshRowHighlight;
+var
+  r: Integer;
+begin
+  for r := 0 to 7 do
+    if FColChecks[r] <> nil then
+    begin
+      if r = FSelectedRow then
+        FColChecks[r].Font.Style := [fsBold]
+      else
+        FColChecks[r].Font.Style := [];
+    end;
+end;
+
 procedure TColumnsPage.MoveSelected(ADelta: Integer);
 var
-  i, j: Integer;
+  i, j, TmpNr: Integer;
+  TmpCaption: string;
   WasChecked: Boolean;
 begin
-  i := FList.ItemIndex;
-  if i < 0 then Exit;
+  i := FSelectedRow;
+  if (i < 0) or (i >= FRowCount) then Exit;
   j := i + ADelta;
-  if (j < 0) or (j >= FList.Items.Count) then Exit;
-  WasChecked := FList.Checked[i];
-  FList.Items.Exchange(i, j);
-  FList.Checked[i] := FList.Checked[j];
-  FList.Checked[j] := WasChecked;
-  FList.ItemIndex := j;
+  if (j < 0) or (j >= FRowCount) then Exit;
+  TmpNr := FColNrs[i];
+  FColNrs[i] := FColNrs[j];
+  FColNrs[j] := TmpNr;
+  TmpCaption := FColChecks[i].Caption;
+  FColChecks[i].Caption := FColChecks[j].Caption;
+  FColChecks[j].Caption := TmpCaption;
+  WasChecked := FColChecks[i].Checked;
+  FColChecks[i].Checked := FColChecks[j].Checked;
+  FColChecks[j].Checked := WasChecked;
+  FSelectedRow := j;
+  RefreshRowHighlight;
 end;
 
 procedure TColumnsPage.UpClick(Sender: TObject);
@@ -1994,12 +2061,19 @@ var
   Seen: array[1..8] of Boolean;
 
   procedure AddCol(ANr: Integer);
+  var
+    R: Integer;
   begin
-    FList.Items.AddObject(ColumnNames[ANr], TObject(Pointer(ANr)));
+    R := FRowCount;
+    if R > 7 then Exit;
+    FColNrs[R] := ANr;
+    FColChecks[R].Caption := ColumnNames[ANr];
     if (ANr >= 1) and (ANr <= Length(V)) then
-      FList.Checked[FList.Items.Count - 1] := V[ANr] <> '0'
+      FColChecks[R].Checked := V[ANr] <> '0'
     else
-      FList.Checked[FList.Items.Count - 1] := True;
+      FColChecks[R].Checked := True;
+    FColChecks[R].Visible := True;
+    Inc(FRowCount);
     Seen[ANr] := True;
   end;
 
@@ -2007,7 +2081,8 @@ begin
   O := PrgSetup.ColOrder;
   V := PrgSetup.ColVisible;
   for i := 1 to 8 do Seen[i] := False;
-  FList.Items.Clear;
+  FRowCount := 0;
+  for i := 0 to 7 do FColChecks[i].Visible := False;
   for i := 1 to Length(O) do
   begin
     Nr := -1;
@@ -2021,6 +2096,8 @@ begin
   end;
   for i := 1 to 8 do
     if not Seen[i] then AddCol(i);
+  FSelectedRow := 0;
+  RefreshRowHighlight;
   FStoreWidths.Checked := PrgSetup.StoreColWidths;
   FGridLines.Checked := PrgSetup.GridLinesInGamesList;
   FTooltipsChk.Checked := PrgSetup.TooltipsInGamesList;
@@ -2034,13 +2111,13 @@ var
 begin
   PrgSetup.ColOrder := '';
   NewVisible := '11111111';
-  for i := 0 to FList.Items.Count - 1 do
+  for i := 0 to FRowCount - 1 do
   begin
-    Nr := Integer(PtrInt(Pointer(FList.Items.Objects[i])));
+    Nr := FColNrs[i];
     if (Nr >= 1) and (Nr <= 8) then
     begin
       PrgSetup.ColOrder := PrgSetup.ColOrder + Chr(Ord('0') + Nr);
-      if not FList.Checked[i] then
+      if not FColChecks[i].Checked then
         NewVisible[Nr] := '0';
     end;
   end;
@@ -2055,13 +2132,18 @@ procedure TColumnsPage.RestoreDefaults;
 var
   i: Integer;
 begin
-  FList.Items.Clear;
+  FRowCount := 0;
   for i := 1 to 8 do
   begin
-    FList.Items.AddObject(ColumnNames[i], TObject(Pointer(i)));
+    FColNrs[FRowCount] := i;
+    FColChecks[FRowCount].Caption := ColumnNames[i];
     { oracle default ColVisible 11111100: Notes/Starts sakriveni }
-    FList.Checked[FList.Items.Count - 1] := i <= 6;
+    FColChecks[FRowCount].Checked := i <= 6;
+    FColChecks[FRowCount].Visible := True;
+    Inc(FRowCount);
   end;
+  FSelectedRow := 0;
+  RefreshRowHighlight;
   FStoreWidths.Checked := False;
   FGridLines.Checked := False;
   FTooltipsChk.Checked := True;

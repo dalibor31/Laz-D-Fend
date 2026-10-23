@@ -135,7 +135,7 @@ begin
   FRadDesktop.Top := 112;
   FRadDesktop.Width := 200;
   FRadDesktop.Height := 22;
-  FRadDesktop.AutoSize := True;
+  FRadDesktop.Height := 26;
   FRadDesktop.Caption := 'Desktop';
   FRadDesktop.Checked := True;
   FRadDesktop.OnClick := @RadioClick;
@@ -146,7 +146,7 @@ begin
   FRadStartmenu.Top := 136;
   FRadStartmenu.Width := 200;
   FRadStartmenu.Height := 22;
-  FRadStartmenu.AutoSize := True;
+  FRadStartmenu.Height := 26;
   FRadStartmenu.Caption := 'Start menu (applications)';
   FRadStartmenu.OnClick := @RadioClick;
 
@@ -270,6 +270,7 @@ begin
   FCheckList.Top := 26;
   FCheckList.Width := 596;
   FCheckList.Height := 300;
+  FCheckList.ItemHeight := 24;
 
   Lbl := TLabel.Create(Self);
   Lbl.Parent := Self;

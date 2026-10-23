@@ -143,6 +143,7 @@ begin
   FCheckList.Top := 8;
   FCheckList.Width := 620;
   FCheckList.Height := 400;
+  FCheckList.ItemHeight := 24;
 
   B := MkBtn('Select all', 'accept.gif', 8, FTabProfiles, 416);
   B.OnClick := @SelectAllClick;

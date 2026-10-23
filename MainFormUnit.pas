@@ -1474,6 +1474,12 @@ begin
     else if Arg = '--test-form=icons' then IconsClick(Self)
     else if Arg = '--test-form=multiple' then EditMultipleClick(Self)
     else if Arg = '--test-form=shortcut' then ShortcutClick(Self)
+    else if Arg = '--test-form=shortcut1' then
+    begin
+      if GamesListView.Items.Count > 0 then
+        GamesListView.Selected := GamesListView.Items[0];
+      ShortcutClick(Self);
+    end
     else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
     else if Arg = '--test-form=mount' then
     begin

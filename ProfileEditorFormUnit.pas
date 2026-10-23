@@ -492,7 +492,7 @@ begin
     FCustomMemo.Parent := TabDOSBox;
     FCustomMemo.Left := 16;
     FCustomMemo.Top := 488;
-    FCustomMemo.Width := 722;
+    FCustomMemo.Width := 700;
     FCustomMemo.Height := 64;
     FCustomMemo.Font.Name := 'Courier New';
     FCustomMemo.ScrollBars := ssVertical;

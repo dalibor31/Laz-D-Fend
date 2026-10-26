@@ -127,7 +127,13 @@ begin
       Exit;
     end;
   end;
-  AObj := Data as TJSONObject;
+  if not (Data is TJSONObject) then
+  begin
+    AError := 'Invalid JSON response (not an object).';
+    Data.Free;
+    Exit;
+  end;
+  AObj := TJSONObject(Data);
   if (AObj.FindPath('code') = nil) or (AObj.FindPath('code').AsInteger <> 200) then
   begin
     if AObj.FindPath('message') <> nil then
@@ -142,12 +148,14 @@ begin
   Result := True;
 end;
 
-function JsonIdsToCsv(const AArr: TJSONArray): string;
+function JsonIdsToCsv(AArrData: TJSONData): string;
 var
   i: Integer;
+  AArr: TJSONArray;
 begin
   Result := '';
-  if AArr = nil then Exit;
+  if not (AArrData is TJSONArray) then Exit;
+  AArr := TJSONArray(AArrData);
   for i := 0 to AArr.Count - 1 do
   begin
     if Result <> '' then Result := Result + ',';
@@ -194,6 +202,7 @@ function TGDBSearchGames(const AName, AApiKey: string; ADOSOnly: Boolean;
 var
   Obj: TJSONObject;
   Games: TJSONArray;
+  Node: TJSONData;
   i: Integer;
   Hit: TTGDBHit;
   URL: string;
@@ -212,7 +221,8 @@ begin
     URL := URL + '&filter[platform]=1';
   if not HttpGetJSON(URL, Obj, AError) then Exit;
   try
-    Games := Obj.FindPath('data.games') as TJSONArray;
+    Node := Obj.FindPath('data.games');
+    if Node is TJSONArray then Games := TJSONArray(Node) else Games := nil;
     if Games = nil then
     begin
       AError := 'No games found.';
@@ -283,11 +293,11 @@ begin
     if Game.FindPath('overview') <> nil then
       ADetails.Overview := Game.FindPath('overview').AsString;
 
-    IdsCsv := JsonIdsToCsv(Game.FindPath('genres') as TJSONArray);
+    IdsCsv := JsonIdsToCsv(Game.FindPath('genres'));
     ADetails.Genre := ResolveNames(AApiKey, 'v1/Genres/ByGenreID', 'genres', IdsCsv, Err);
-    IdsCsv := JsonIdsToCsv(Game.FindPath('developers') as TJSONArray);
+    IdsCsv := JsonIdsToCsv(Game.FindPath('developers'));
     ADetails.Developer := ResolveNames(AApiKey, 'v1/Developers/ByDeveloperID', 'developers', IdsCsv, Err);
-    IdsCsv := JsonIdsToCsv(Game.FindPath('publishers') as TJSONArray);
+    IdsCsv := JsonIdsToCsv(Game.FindPath('publishers'));
     ADetails.Publisher := ResolveNames(AApiKey, 'v1/Publishers/ByPublisherID', 'publishers', IdsCsv, Err);
   finally
     Obj.Free;
@@ -301,7 +311,7 @@ begin
     BaseURL := ImgObj.FindPath('data.base_url.original');
     if BaseURL <> nil then Base := BaseURL.AsString;
     Arr := ImgObj.FindPath('data.images.' + IntToStr(AId));
-    if Arr <> nil then
+    if Arr is TJSONArray then
     begin
       PrioList := TStringList.Create;
       try

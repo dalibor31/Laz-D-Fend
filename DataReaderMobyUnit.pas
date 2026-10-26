@@ -103,6 +103,16 @@ begin
   GLastCallTick := GetTickCount64;
 end;
 
+function AsJSONObjectSafe(const N: TJSONData): TJSONObject;
+begin
+  if N is TJSONObject then Result := TJSONObject(N) else Result := nil;
+end;
+
+function AsJSONArray(const N: TJSONData): TJSONArray;
+begin
+  if N is TJSONArray then Result := TJSONArray(N) else Result := nil;
+end;
+
 function URLEncode(const S: string): string;
 var
   i: Integer;
@@ -157,7 +167,13 @@ begin
       Exit;
     end;
   end;
-  AObj := Data as TJSONObject;
+  if not (Data is TJSONObject) then
+  begin
+    AError := 'Invalid JSON response (not an object).';
+    Data.Free;
+    Exit;
+  end;
+  AObj := TJSONObject(Data);
   Result := True;
 end;
 
@@ -214,9 +230,15 @@ begin
       Exit;
     end;
   end;
-  Obj := Data as TJSONObject;
+  if not (Data is TJSONObject) then
+  begin
+    AError := 'Invalid JSON response (not an object).';
+    Data.Free;
+    Exit;
+  end;
+  Obj := TJSONObject(Data);
   try
-    Games := Obj.FindPath('games') as TJSONArray;
+    Games := AsJSONArray(Obj.FindPath('games'));
     if Games = nil then
     begin
       AError := 'No games found.';
@@ -237,7 +259,7 @@ begin
           perspective/setting/... kao kod TGDB-a ne zelimo sve) }
         BasicGenres := '';
         AllGenres := '';
-        Genres := Item.FindPath('genres') as TJSONArray;
+        Genres := AsJSONArray(Item.FindPath('genres'));
         if Genres <> nil then
           for gi := 0 to Genres.Count - 1 do
           begin
@@ -259,7 +281,7 @@ begin
 
         { Platforma: DOS (2) ako postoji, inace prva; godina iz nje }
         Hit.PlatformId := 0;
-        Platforms := Item.FindPath('platforms') as TJSONArray;
+        Platforms := AsJSONArray(Item.FindPath('platforms'));
         if Platforms <> nil then
           for gi := 0 to Platforms.Count - 1 do
           begin
@@ -284,7 +306,7 @@ begin
           if S <> '' then Hit.Details.ImageURLs.Add(S);
           Hit.Details.PreviewURL := JsonStr(Node, 'thumbnail_image');
         end;
-        Shots := Item.FindPath('sample_screenshots') as TJSONArray;
+        Shots := AsJSONArray(Item.FindPath('sample_screenshots'));
         if Shots <> nil then
           for gi := 0 to Shots.Count - 1 do
           begin
@@ -327,12 +349,13 @@ begin
   ADeveloper := '';
   APublisher := '';
   try
-    Obj := GetJSON(AJson) as TJSONObject;
+    Obj := AsJSONObjectSafe(GetJSON(AJson));
   except
     Exit;
   end;
+  if Obj = nil then Exit;
   try
-    Releases := Obj.FindPath('releases') as TJSONArray;
+    Releases := AsJSONArray(Obj.FindPath('releases'));
     if Releases = nil then Exit;
     Devs := TStringList.Create;
     Pubs := TStringList.Create;
@@ -340,7 +363,7 @@ begin
       for i := 0 to Releases.Count - 1 do
       begin
         Rel := Releases.Items[i];
-        Companies := Rel.FindPath('companies') as TJSONArray;
+        Companies := AsJSONArray(Rel.FindPath('companies'));
         if Companies = nil then Continue;
         for j := 0 to Companies.Count - 1 do
         begin
@@ -449,12 +472,12 @@ begin
         '/covers?api_key=' + URLEncode(AApiKey), Obj, Err) then
     begin
       try
-        CoverGroups := Obj.FindPath('cover_groups') as TJSONArray;
+        CoverGroups := AsJSONArray(Obj.FindPath('cover_groups'));
         if CoverGroups <> nil then
           for gi := 0 to CoverGroups.Count - 1 do
           begin
             Group := CoverGroups.Items[gi];
-            Covers := Group.FindPath('covers') as TJSONArray;
+            Covers := AsJSONArray(Group.FindPath('covers'));
             if Covers = nil then Continue;
             for ci := 0 to Covers.Count - 1 do
             begin

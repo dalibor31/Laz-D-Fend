@@ -1250,8 +1250,22 @@ begin
       Lines.Add('cpu_cycles=max')
     else if not SameText(Trim(AProfile.Cycles), 'auto') then
       Lines.Add('cpu_cycles=' + Trim(AProfile.Cycles));
-    Lines.Add('cycleup=' + IntToStr(IniI('cpu', 'cyclesup', 10)));
-    Lines.Add('cycledown=' + IntToStr(IniI('cpu', 'cyclesdown', 20)));
+    { Regulacija CPU hotkey-a (Ctrl+F11/F12 u Stagingu): ukljucuju se
+      samo kad je CycleHotkeys podesavanje instalacije ukljuceno
+      (DOSBox setup stranica), inace cycleup/cycledown = 0 pa hotkey-i
+      ne mogu da se sudare sa sistemskim precicama (Linux F10/F11/F12)
+      niti da slucajno mijenjaju brzinu iz profila. }
+    if (EffectiveDOSBoxSetting(AProfile) <> nil) and
+       EffectiveDOSBoxSetting(AProfile).CycleHotkeys then
+    begin
+      Lines.Add('cycleup=' + IntToStr(IniI('cpu', 'cyclesup', 10)));
+      Lines.Add('cycledown=' + IntToStr(IniI('cpu', 'cyclesdown', 20)));
+    end
+    else
+    begin
+      Lines.Add('cycleup=0');
+      Lines.Add('cycledown=0');
+    end;
     Lines.Add('');
 
     Lines.Add('[mixer]');

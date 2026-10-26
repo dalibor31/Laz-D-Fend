@@ -53,6 +53,9 @@ type
     CenterWindow: Boolean;
     DisableScreensaver: Boolean;
     WaitOnError: Boolean;
+    { LazDFend-specific: dozvoli DOSBox CPU hotkeys (Ctrl+F11/F12);
+      default iskljuceno da se ne sudaraju sa sistemskim precicama }
+    CycleHotkeys: Boolean;
     constructor Create;
     procedure LoadFromIni(AIni: TMemIniFile; ANr: Integer);
     procedure SaveToIni(AIni: TMemIniFile; ANr: Integer);
@@ -516,6 +519,7 @@ begin
   CenterWindow := False;
   DisableScreensaver := False;
   WaitOnError := True;
+  CycleHotkeys := False;
 end;
 
 procedure TDOSBoxSetting.LoadFromIni(AIni: TMemIniFile; ANr: Integer);
@@ -539,6 +543,7 @@ begin
   CenterWindow := AIni.ReadBool(Section, 'CenterDOSBoxWindow', False);
   DisableScreensaver := AIni.ReadBool(Section, 'DisableScreensaver', False);
   WaitOnError := AIni.ReadBool(Section, 'WaitOnError', True);
+  CycleHotkeys := AIni.ReadBool(Section, 'CycleHotkeys', False);
 end;
 
 procedure TDOSBoxSetting.SaveToIni(AIni: TMemIniFile; ANr: Integer);
@@ -560,6 +565,7 @@ begin
   AIni.WriteBool(Section, 'CenterDOSBoxWindow', CenterWindow);
   AIni.WriteBool(Section, 'DisableScreensaver', DisableScreensaver);
   AIni.WriteBool(Section, 'WaitOnError', WaitOnError);
+  AIni.WriteBool(Section, 'CycleHotkeys', CycleHotkeys);
 end;
 
 function TPrgSetup.DB0: TDOSBoxSetting;
@@ -1408,6 +1414,8 @@ begin
   CenterDOSBoxWindow := FIni.ReadBool('ProgramSets', 'CenterDOSBoxWindow', False);
   DisableScreensaver := FIni.ReadBool('ProgramSets', 'DisableScreensaver', False);
   WaitOnError := FIni.ReadBool('ProgramSets', 'WaitOnError', True);
+  if DB0 <> nil then
+    DB0.CycleHotkeys := FIni.ReadBool('ProgramSets', 'CycleHotkeys', False);
 
   ScummVMAdditionalCommandLine := FIni.ReadString('ProgramSets', 'ScummVMAdditionalCommandLine', '');
   MinimizeOnScummVMStart := FIni.ReadBool('ProgramSets', 'MinimizeOnScummVMStart', False);

@@ -108,6 +108,7 @@ type
     FCenterWindow: TCheckBox;
     FDisableScreensaver: TCheckBox;
     FWaitOnError: TCheckBox;
+    FCycleHotkeys: TCheckBox;
     FKeyboardCombo: TComboBox;
     FCodepageCombo: TComboBox;
     FMapperEdit: TEdit;
@@ -1042,22 +1043,25 @@ begin
   FWaitOnError := AddCheckBox('Wait before closing on error', 252, 246, 235);
   FWaitOnError.Hint := 'Wait before closing the console if DOSBox encounters an error';
   FWaitOnError.ShowHint := True;
+  FCycleHotkeys := AddCheckBox('CPU speed hotkeys (Ctrl+F11/F12)', 16, 270, 460);
+  FCycleHotkeys.Hint := 'Allow changing CPU speed with Ctrl+F11/F12 in DOSBox. Off by default so the keys do not clash with system shortcuts; speed is set by the profile Cycles value.';
+  FCycleHotkeys.ShowHint := True;
 
-  AddLabel('Keyboard layout:', 16, 272, 228);
-  FKeyboardCombo := AddCombo(16, 290, 228);
+  AddLabel('Keyboard layout:', 16, 296, 228);
+  FKeyboardCombo := AddCombo(16, 314, 228);
   SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
-  AddLabel('Codepage:', 256, 272, 228);
-  FCodepageCombo := AddCombo(256, 290, 228);
+  AddLabel('Codepage:', 256, 296, 228);
+  FCodepageCombo := AddCombo(256, 314, 228);
   SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
 
-  AddLabel('Keymapper config file:', 16, 318, 470);
-  FMapperEdit := AddEdit(16, 336, 380);
-  AddBrowseBtn(335, @MapperBrowseClick);
+  AddLabel('Keymapper config file:', 16, 342, 470);
+  FMapperEdit := AddEdit(16, 360, 380);
+  AddBrowseBtn(359, @MapperBrowseClick);
 
-  AddLabel('DOSBox language file:', 16, 364, 228);
-  FLangCombo := AddCombo(16, 382, 228);
-  AddLabel('SDL videodriver:', 256, 364, 228);
-  FSDLCombo := AddCombo(256, 382, 228);
+  AddLabel('DOSBox language file:', 16, 388, 228);
+  FLangCombo := AddCombo(16, 406, 228);
+  AddLabel('SDL videodriver:', 256, 388, 228);
+  FSDLCombo := AddCombo(256, 406, 228);
   FSDLCombo.Items.Add('DirectX');
   FSDLCombo.Items.Add('WinDIB');
   FSDLCombo.Items.Add('x11');
@@ -1066,11 +1070,11 @@ begin
   FSDLCombo.Hint := 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.';
   FSDLCombo.ShowHint := True;
 
-  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 414, 470);
+  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 438, 470);
   FCustomMemo := TMemo.Create(Self);
   FCustomMemo.Parent := Self;
   FCustomMemo.Left := 16;
-  FCustomMemo.Top := 432;
+  FCustomMemo.Top := 456;
   FCustomMemo.Width := 468;
   FCustomMemo.Height := 50;
   FCustomMemo.Font.Name := 'Courier New';
@@ -1261,6 +1265,7 @@ begin
   FCenterWindow.Checked := ASetting.CenterWindow;
   FDisableScreensaver.Checked := ASetting.DisableScreensaver;
   FWaitOnError.Checked := ASetting.WaitOnError;
+  FCycleHotkeys.Checked := ASetting.CycleHotkeys;
 
   SelectComboValue(FKeyboardCombo, ASetting.KeyboardLayout, 0);
   if (FKeyboardCombo.Text = '') and (FKeyboardCombo.Items.Count > 0) then
@@ -1325,6 +1330,7 @@ begin
   ASetting.CenterWindow := FCenterWindow.Checked;
   ASetting.DisableScreensaver := FDisableScreensaver.Checked;
   ASetting.WaitOnError := FWaitOnError.Checked;
+  ASetting.CycleHotkeys := FCycleHotkeys.Checked;
 
   ASetting.KeyboardLayout := Trim(FKeyboardCombo.Text);
   ASetting.Codepage := Trim(FCodepageCombo.Text);
@@ -1347,6 +1353,7 @@ begin
   FCenterWindow.Checked := False;
   FDisableScreensaver.Checked := False;
   FWaitOnError.Checked := True;
+  FCycleHotkeys.Checked := False;
   if FKeyboardCombo.Items.Count > 0 then FKeyboardCombo.ItemIndex := 0;
   if FCodepageCombo.Items.Count > 0 then FCodepageCombo.ItemIndex := 0;
   FMapperEdit.Text := '.\mapper.map';

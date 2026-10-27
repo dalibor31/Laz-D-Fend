@@ -1277,8 +1277,12 @@ begin
 
     Lines.Add('[midi]');
     Lines.Add('mpu401=' + IniS('midi', 'mpu401', 'intelligent'));
-    MidiDevice := IniS('midi', 'device', 'port');
-    if (MidiDevice = '') or SameText(MidiDevice, 'default') then MidiDevice := 'port';
+    { 'default' kod oraclea = bez posebnog MIDI syntha; mapiranje u
+      'port' na Linuxu otvara ALSA FluidSynth pa muzika ide duplo
+      (MIDI synth + GUS/OPL) i ton se mesa - zato je default 'none'.
+      Eksplicitne vrijednosti (alsa/fluidsynth/port/...) prolaze. }
+    MidiDevice := IniS('midi', 'device', 'none');
+    if (MidiDevice = '') or SameText(MidiDevice, 'default') then MidiDevice := 'none';
     Lines.Add('mididevice=' + MidiDevice);
     TmpS := Trim(IniS('midi', 'config', ''));
     if TmpS <> '' then

@@ -1187,8 +1187,17 @@ begin
     Lines.Add('fulldouble=' + BoolStr(IniB('sdl', 'fulldouble', False)));
     if (AProfile.FullscreenResolution <> 'original') and (AProfile.FullscreenResolution <> '0x0') then
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
-    if (AProfile.WindowResolution <> '') and (AProfile.WindowResolution <> 'original') then
-      Lines.Add('window_size=' + AProfile.WindowResolution);
+    { Bez window_size Staging auto-velicina racuna se iz inicijalnog
+      tekstualnog moda (720x400), pa CGA/EGA sadrzaj 320x200 u
+      windowed modu pređe ivice prozora i 'presavije' se (Ace of
+      Aces: razlomljena slika). Zato za 'original'/prazno upisujemo
+      fiksnih 1024x768 - sadrzaj se letterboxa u prozor svih modova. }
+    if (Trim(AProfile.WindowResolution) = '') or
+       SameText(Trim(AProfile.WindowResolution), 'original') or
+       SameText(Trim(AProfile.WindowResolution), '0x0') then
+      Lines.Add('window_size=1024x768')
+    else
+      Lines.Add('window_size=' + Trim(AProfile.WindowResolution));
     if Trim(AProfile.Output) <> '' then
       Lines.Add('output=' + MapStagingOutput(AProfile.Output));
     Lines.Add('autolock=' + BoolStr(IniB('sdl', 'autolock', True)));

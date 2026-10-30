@@ -55,6 +55,9 @@ type
     MenuExtrasTemplates: TMenuItem;
     MenuExtrasIcons: TMenuItem;
     MenuExtrasShortcuts: TMenuItem;
+    MenuFileInstallPackage: TMenuItem;
+    MenuProfileCreatePackage: TMenuItem;
+    MenuExtrasPackages: TMenuItem;
     MenuExtrasScan: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -122,6 +125,9 @@ type
     procedure IconsClick(Sender: TObject);
     procedure ShortcutClick(Sender: TObject);
     procedure ShortcutsClick(Sender: TObject);
+    procedure InstallPackageClick(Sender: TObject);
+    procedure CreatePackageClick(Sender: TObject);
+    procedure PackagesClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
@@ -255,7 +261,8 @@ uses
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
-  MultipleProfilesEditorFormUnit, CreateShortcutFormUnit,
+  MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
+  PackageManagerFormUnit, ShortcutUnit,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -714,6 +721,9 @@ begin
   SetMenuIcon(MenuProfileFavorite, 'folder_star.gif');
   SetMenuIcon(MenuProfileShortcut, 'link.gif');
   SetMenuIcon(MenuExtrasShortcuts, 'link.gif');
+  SetMenuIcon(MenuFileInstallPackage, 'page_down.gif');
+  SetMenuIcon(MenuProfileCreatePackage, 'page_save.gif');
+  SetMenuIcon(MenuExtrasPackages, 'folder.gif');
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
   SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
   SetMenuIcon(MenuHelpContents, 'folder_page.gif');
@@ -1481,6 +1491,7 @@ begin
       ShortcutClick(Self);
     end
     else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
+    else if Arg = '--test-form=packages' then PackagesClick(Self)
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -1973,6 +1984,100 @@ procedure TMainForm.ShortcutsClick(Sender: TObject);
 begin
   if ShowCreateShortcutsDialog(Self, FProfiles) then
     SetStatus('Shortcuts created.');
+end;
+
+
+procedure TMainForm.InstallPackageClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+  P: TGameProfile;
+  Err: string;
+  i: Integer;
+  BaseDir: string;
+begin
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Title := 'Install package';
+    Dlg.Filter := 'ZIP packages (*.zip)|*.zip|All files (*.*)|*.*';
+    if not Dlg.Execute then Exit;
+    BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    P := InstallGamePackage(Dlg.FileName, FProfilesDir, BaseDir, Err);
+    if P = nil then
+    begin
+      ShowMessage('Install failed: ' + Err);
+      Exit;
+    end;
+    FProfiles.Add(P);
+    FillTree;
+    RefreshList;
+    for i := 0 to GamesListView.Items.Count - 1 do
+      if GamesListView.Items[i].Data = Pointer(P) then
+      begin
+        GamesListView.Selected := GamesListView.Items[i];
+        Break;
+      end;
+    SetStatus('Installed package: ' + P.Name);
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TMainForm.CreatePackageClick(Sender: TObject);
+var
+  Dlg: TSaveDialog;
+  P: TGameProfile;
+  Err, BaseDir, PkgDir: string;
+begin
+  P := SelectedProfile;
+  if P = nil then
+  begin
+    SetStatus('No game selected');
+    ShowMessage('Select a profile in the games list first.');
+    Exit;
+  end;
+  BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  PkgDir := IncludeTrailingPathDelimiter(BaseDir) + 'Packages' + PathDelim;
+  ForceDirectories(PkgDir);
+  Dlg := TSaveDialog.Create(Self);
+  try
+    Dlg.Title := 'Create package';
+    Dlg.Filter := 'ZIP packages (*.zip)|*.zip';
+    Dlg.DefaultExt := 'zip';
+    Dlg.InitialDir := PkgDir;
+    Dlg.FileName := MakeFileSysOKName(P.Name) + '.zip';
+    if not Dlg.Execute then Exit;
+    if CreateGamePackage(P, Dlg.FileName, Err) then
+      SetStatus('Package created: ' + Dlg.FileName)
+    else
+      ShowMessage('Creating package failed: ' + Err);
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TMainForm.PackagesClick(Sender: TObject);
+var
+  Installed: TList;
+  BaseDir: string;
+  i: Integer;
+begin
+  Installed := TList.Create;
+  try
+    BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    if ShowPackageManager(Self, FProfilesDir, BaseDir, SelectedProfile, Installed) then
+    begin
+      for i := 0 to Installed.Count - 1 do
+        FProfiles.Add(Installed[i]);
+      if Installed.Count > 0 then
+      begin
+        FillTree;
+        RefreshList;
+        SetStatus(IntToStr(Installed.Count) + ' package(s) installed.');
+      end;
+    end;
+  finally
+    Installed.Free;
+  end;
 end;
 
 procedure TMainForm.TemplatesClick(Sender: TObject);

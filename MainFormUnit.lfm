@@ -387,6 +387,10 @@ object MainForm: TMainForm
         Caption = 'Import profiles from folder...'
         OnClick = ImportProfilesClick
       end
+      object MenuFileInstallPackage: TMenuItem
+        Caption = 'Install &package...'
+        OnClick = InstallPackageClick
+      end
       object MenuFileSetup: TMenuItem
         Caption = '&Program options...'
         OnClick = SetupClick
@@ -496,6 +500,10 @@ object MainForm: TMainForm
         Caption = 'Mark as &favorite'
         OnClick = FavoriteClick
       end
+      object MenuProfileCreatePackage: TMenuItem
+        Caption = 'Create &package...'
+        OnClick = CreatePackageClick
+      end
       object SepProfile2: TMenuItem
         Caption = '-'
       end
@@ -525,6 +533,10 @@ object MainForm: TMainForm
       object MenuExtrasScan: TMenuItem
         Caption = '&Scan games folder'
         OnClick = ScanClick
+      end
+      object MenuExtrasPackages: TMenuItem
+        Caption = 'Pac&kage manager...'
+        OnClick = PackagesClick
       end
     end
     object MenuHelp: TMenuItem

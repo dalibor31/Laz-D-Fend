@@ -924,6 +924,8 @@ end;
   globalni DOSBoxMapperFile/LocationMap), absolutizovan. Za razliku od
   originala liniju pisemo samo ako fajl postoji (Staging inace pri svakom
   pokretanju upozorava "Failed loading mapperfile" i koristi default). }
+function LazDFendMapperName(AProfile: TGameProfile): string; forward;
+
 function ResolveMapperPath(AProfile: TGameProfile;
   ADBS: TDOSBoxSetting): string;
 var
@@ -935,7 +937,11 @@ begin
   begin
     if ADBS <> nil then Raw := Trim(ADBS.MapperFile) else Raw := '';
   end;
-  if Raw = '' then Exit;
+  if Raw = '' then
+  begin
+    Result := LazDFendMapperName(AProfile);
+    Exit;
+  end;
   Res := AProfile.ResolvePath(Raw);
   if FileExists(Res) then
   begin
@@ -943,7 +949,32 @@ begin
     Exit;
   end;
   Res := MakeAbsPath(Raw, FindProgramDir);
-  if FileExists(Res) then Result := Res;
+  if FileExists(Res) then
+    Result := Res
+  else
+    Result := LazDFendMapperName(AProfile);
+end;
+
+{ LazDFend mapper (resources/mapperfiles/lazdfend.map): Ctrl+F10
+  capture prelazi na Ctrl+Alt+F10 da ne dira Linux sistemsku
+  precicu; ostalo je Staging default (xenon2 baza). Vazi samo
+  kad je efektivni emulator bundlovani Staging - za eksterne
+  DOSBox-X i sl. ne upisujemo nista (format/ime se razlikuju). }
+function LazDFendMapperName(AProfile: TGameProfile): string;
+var
+  Bundled, Effective: string;
+begin
+  Result := '';
+  Bundled := BundledDOSBoxPath;
+  if Bundled = '' then Exit;
+  Effective := FindDOSBoxForProfile(AProfile);
+  if SameText(ExpandFileName(Effective), ExpandFileName(Bundled)) then
+  begin
+    if FileExists(FindProgramDir + 'DOSBoxStaging' + PathDelim +
+        'resources' + PathDelim + 'mapperfiles' + PathDelim +
+        'lazdfend.map') then
+      Result := 'lazdfend.map';
+  end;
 end;
 
 { Oracle [dosbox] language=: profilni CustomDOSBoxLanguage ('ENGLISH' =

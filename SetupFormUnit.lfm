@@ -48,7 +48,7 @@ object SetupForm: TSetupForm
     object btnRestoreDefaults: TBitBtn
       Left = 12
       Top = 10
-      Width = 150
+      Width = 205
       Height = 28
       Caption = 'Restore defaults'
       OnClick = btnRestoreDefaultsClick

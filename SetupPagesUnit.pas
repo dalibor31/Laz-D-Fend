@@ -560,6 +560,20 @@ type
     procedure BuildPage; override;
   end;
 
+  TLanguagePage = class(TSetupPage)
+  private
+    FProgLangCombo: TComboBox;
+    FFiles: TStringList;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TViewerPage = class(TSetupPage)
   private
     FImgInternal, FImgDefault, FImgCustom: TRadioButton;
@@ -601,7 +615,7 @@ implementation
 
 uses
   DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit,
-  ProgramUpdateCheckUnit, ConfOptUnit;
+  ProgramUpdateCheckUnit, ConfOptUnit, LanguageSetupUnit;
 
 { TSetupPage }
 
@@ -4055,6 +4069,91 @@ begin
     FRadioAuto[i].Checked := i = 1;
   MemoSetSemicolonList(FInstallerMemo, 'INSTALL;SETUP;INSTHD;INST;INSTALAR;INSTALLE');
   MemoSetSemicolonList(FArchiveMemo, 'FILE_ID.DIZ');
+end;
+
+{ TLanguagePage }
+
+constructor TLanguagePage.Create(AOwner: TComponent);
+begin
+  FTitle := 'Language';
+  FDescription := 'Language of the user interface and DOSBox language files.';
+  FFiles := TStringList.Create;
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+destructor TLanguagePage.Destroy;
+begin
+  FFiles.Free;
+  inherited Destroy;
+end;
+
+procedure TLanguagePage.BuildPage;
+var
+  B: TBitBtn;
+begin
+  AddLabel(LangStr('SetupForm', 'ProgramLanguage', 'Program language:'), 16, 78, 470);
+  FProgLangCombo := TComboBox.Create(Self);
+  FProgLangCombo.Parent := Self;
+  FProgLangCombo.Left := 16;
+  FProgLangCombo.Top := 96;
+  FProgLangCombo.Width := 380;
+  FProgLangCombo.Height := 26;
+  FProgLangCombo.Style := csDropDownList;
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 16;
+  B.Top := 134;
+  B.Width := 220;
+  B.Height := 28;
+  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditor', 'Open language editor');
+  B.Enabled := False;
+  B.Hint := 'Language editor arrives in a later phase';
+  B.ShowHint := True;
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 244;
+  B.Top := 134;
+  B.Width := 220;
+  B.Height := 28;
+  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditorNew', 'Add new language');
+  B.Enabled := False;
+  B.Hint := 'Language editor arrives in a later phase';
+  B.ShowHint := True;
+  AddLabel('The selected language is applied to menus and buttons when you click OK.',
+    16, 176, 470, True, 36);
+end;
+
+procedure TLanguagePage.LoadSettings;
+var
+  i: Integer;
+  Cur: string;
+begin
+  FFiles.Free;
+  FFiles := LangListFiles;
+  FProgLangCombo.Items.Clear;
+  for i := 0 to FFiles.Count - 1 do
+    FProgLangCombo.Items.Add(LangDisplayName(FFiles[i]));
+  Cur := LangCurrentFile;
+  FProgLangCombo.ItemIndex := FFiles.IndexOf(Cur);
+  if FProgLangCombo.ItemIndex < 0 then
+    FProgLangCombo.ItemIndex := FFiles.IndexOf('English.ini');
+  if FProgLangCombo.ItemIndex < 0 then
+    FProgLangCombo.ItemIndex := 0;
+end;
+
+procedure TLanguagePage.SaveSettings;
+begin
+  if (FProgLangCombo.ItemIndex >= 0) and
+     (FProgLangCombo.ItemIndex < FFiles.Count) then
+    PrgSetup.LanguageFile := FFiles[FProgLangCombo.ItemIndex];
+end;
+
+procedure TLanguagePage.RestoreDefaults;
+begin
+  FProgLangCombo.ItemIndex := FFiles.IndexOf('English.ini');
+  if FProgLangCombo.ItemIndex < 0 then
+    FProgLangCombo.ItemIndex := 0;
 end;
 
 { TViewerPage }

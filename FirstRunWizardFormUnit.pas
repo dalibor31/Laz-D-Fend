@@ -24,12 +24,14 @@ type
     FDOSBoxBrowse: TBitBtn;
     FDOSBoxLangCombo: TComboBox;
     FUpdatesChk: TCheckBox;
-    FDOSBoxLangFiles: TStringList; // paralelno sa combo stavkama ('' = default)
+    FDOSBoxLangFiles: TStringList;
+    FProgLangFiles: TStringList; // paralelno sa combo stavkama ('' = default)
     procedure BuildUI;
     procedure DOSBoxComboChange(Sender: TObject);
     procedure DOSBoxBrowseClick(Sender: TObject);
     procedure OkClick(Sender: TObject);
     procedure CancelClick(Sender: TObject);
+    procedure FillProgramLanguages;
     procedure FillDOSBoxLanguages;
     procedure ApplySettings;
   public
@@ -43,7 +45,7 @@ function ShowFirstRunWizardDialog(AOwner: TComponent): Boolean;
 implementation
 
 uses
-  PrgSetupUnit, DosBoxUnit, DialogIconsUnit;
+  PrgSetupUnit, DosBoxUnit, DialogIconsUnit, LanguageSetupUnit;
 
 constructor TFirstRunWizardForm.Create(AOwner: TComponent);
 begin
@@ -54,12 +56,14 @@ begin
   Position := poScreenCenter;
   BorderStyle := bsDialog;
   FDOSBoxLangFiles := TStringList.Create;
+  FProgLangFiles := TStringList.Create;
   BuildUI;
 end;
 
 destructor TFirstRunWizardForm.Destroy;
 begin
   FDOSBoxLangFiles.Free;
+  FProgLangFiles.Free;
   inherited Destroy;
 end;
 
@@ -106,11 +110,7 @@ begin
   FProgLangCombo.Width := 380;
   FProgLangCombo.Height := 26;
   FProgLangCombo.Style := csDropDownList;
-  FProgLangCombo.Items.Add('English');
-  FProgLangCombo.ItemIndex := 0;
-  FProgLangCombo.Enabled := False;
-  MkLabel('(Program language selection arrives with the language phase.)',
-    94);
+  FillProgramLanguages;
 
   MkLabel('DOSBox:', 118, True);
   FDOSBoxCombo := TComboBox.Create(Self);
@@ -234,6 +234,9 @@ var
 begin
   if PrgSetup = nil then Exit;
   { oracle FormClose semantika }
+  if (FProgLangCombo.ItemIndex >= 0) and
+     (FProgLangCombo.ItemIndex < FProgLangFiles.Count) then
+    PrgSetup.LanguageFile := FProgLangFiles[FProgLangCombo.ItemIndex];
   if FDOSBoxCombo.ItemIndex = 1 then
     PrgSetup.DOSBoxLocation := Trim(FDOSBoxEdit.Text)
   else
@@ -268,6 +271,22 @@ end;
 procedure TFirstRunWizardForm.CancelClick(Sender: TObject);
 begin
   ModalResult := mrCancel;
+end;
+
+procedure TFirstRunWizardForm.FillProgramLanguages;
+var
+  i, Idx: Integer;
+begin
+  FProgLangFiles.Free;
+  FProgLangFiles := LangListFiles;
+  FProgLangCombo.Items.Clear;
+  for i := 0 to FProgLangFiles.Count - 1 do
+    FProgLangCombo.Items.Add(LangDisplayName(FProgLangFiles[i]));
+  Idx := FProgLangFiles.IndexOf(LangCurrentFile);
+  if Idx < 0 then Idx := FProgLangFiles.IndexOf('English.ini');
+  if Idx < 0 then Idx := 0;
+  if FProgLangFiles.Count > 0 then
+    FProgLangCombo.ItemIndex := Idx;
 end;
 
 function TFirstRunWizardForm.Execute: Boolean;

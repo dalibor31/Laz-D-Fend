@@ -63,7 +63,7 @@ implementation
 
 uses
   DialogIconsUnit,
-  PrgSetupUnit;
+  PrgSetupUnit, LanguageSetupUnit;
 
 {$R *.lfm}
 
@@ -215,8 +215,7 @@ begin
   Root.Expanded := True;
 
   Root := AddPage(nil, TUserInterfacePage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Language',
-    'Language of the user interface and DOSBox language files.'));
+  AddPage(Root, TLanguagePage.Create(Self));
   AddPage(Root, TMenuBarPage.Create(Self));
   AddPage(Root, TSetupToolbarPage.Create(Self));
   N := AddPage(Root, TSetupGamesListPage.Create(Self));
@@ -327,6 +326,9 @@ end;
 procedure TSetupForm.FormCreate(Sender: TObject);
 begin
   EnsurePrgSetup;
+  btnOk.Caption := LangStr('Global', 'OK', 'OK');
+  btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  btnRestoreDefaults.Caption := LangStr('SetupForm', 'DefaultValueReset', 'Restore default values');
   SetBtnGlyph(btnOk, 'accept.gif');
   SetBtnGlyph(btnCancel, 'door_in.gif');
   SetBtnGlyph(btnRestoreDefaults, 'arrow_refresh.gif');

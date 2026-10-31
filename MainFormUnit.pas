@@ -240,6 +240,8 @@ type
     procedure SetStatus(const S: string);
     function FindProjectRoot: string;
     procedure LoadInitialProfiles;
+    procedure LoadMenuLanguage;
+    procedure RelayoutToolbarButtons;
     function SaveProfileAsNew(P: TGameProfile): Boolean;
     procedure SaveProfileQuiet(P: TGameProfile);
     procedure MaybeCreateConfFile(P: TGameProfile);
@@ -262,6 +264,7 @@ uses
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
+  LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit,
   FirstRunWizardFormUnit;
 
@@ -637,6 +640,7 @@ begin
   RefreshList;
   ApplySettingsVisibility;
   ApplyToolbarIcons;
+  LoadMenuLanguage;
   RestoreLastSelected;
   SetStatus('Ready');
 end;
@@ -1392,11 +1396,115 @@ begin
   FreeProfiles(FProfiles);
 end;
 
+
+{ Faza H: natpisi menija i toolbar dugmadi iz trenutnog
+  jezika (Lang/*.ini, oracle [Menu] ključevi); defaulti su
+  trenutni engleski natpisi pa bez fajla ništa ne mijenja }
+procedure TMainForm.LoadMenuLanguage;
+
+  procedure MI(Item: TMenuItem; const AKey, ADefault: string);
+  begin
+    if Item <> nil then
+      Item.Caption := LangStr('Menu', AKey, ADefault);
+  end;
+
+begin
+  LoadLanguage;
+  MI(MenuFile, 'File', '&File');
+  MI(MenuFileImport, 'File.Import', '&Import...');
+  MI(MenuFileExport, 'File.Export', '&Export...');
+  MI(MenuFileCreateConf, 'File.Export.CreateConf', 'Create &conf files...');
+  MI(MenuFileImportProfiles, 'File.Import.Folder', 'Import profiles from folder...');
+  MI(MenuFileInstallPackage, 'File.Import.Zip', 'Install &package...');
+  MI(MenuFileSetup, 'File.Setup', '&Program options...');
+  MI(MenuFileQuit, 'File.Quit', '&Quit');
+  MI(MenuView, 'View', '&View');
+  MI(MenuViewMenubar, 'View.ShowMenubar', 'Show menubar');
+  MI(MenuViewToolbar, 'View.ShowToolbar', 'Show toolbar');
+  MI(MenuViewTree, 'View.ShowGroupsTree', 'Show groups tree');
+  MI(MenuViewCapture, 'View.ShowScreenshots', 'Show screenshots and sound files');
+  MI(MenuViewSearch, 'View.ShowSearchBox', 'Show searchbox');
+  MI(MenuViewExtraInfo, 'View.ShowExtraInfo', 'Show infocolumns in games list');
+  MI(MenuViewTooltips, 'View.ShowTooltips', 'Show tooltips in games list');
+  MI(MenuViewReport, 'View.ReportNoIcons', 'Report (no icons)');
+  MI(MenuViewIcons, 'View.Icons', 'Icons');
+  MI(MenuRun, 'Run', '&Run');
+  MI(MenuRunGame, 'Run.Game', 'Run &program');
+  MI(MenuRunSetup, 'Run.Setup', 'Run &setup');
+  MI(MenuRunDosBox, 'Run.RunDOSBox', 'Run &DOSBox');
+  MI(MenuRunScummVM, 'Run.RunScummVM', 'Run &ScummVM');
+  MI(MenuProfile, 'Profile', '&Profile');
+  MI(MenuProfileAdd, 'Profile.Add', '&Add...');
+  MI(MenuProfileAddWizard, 'Profile.AddWithWizard', 'Add with &wizard...');
+  MI(MenuProfileEdit, 'Profile.Edit', '&Edit...');
+  MI(MenuProfileEditMultiple, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
+  MI(MenuProfileCopy, 'Profile.Copy', '&Copy...');
+  MI(MenuProfileDelete, 'Profile.Delete', '&Delete');
+  MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
+  MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
+  MI(MenuProfileShortcut, 'Profile.CreateShortcut', 'Create &shortcut...');
+  MI(MenuExtras, 'Extras', '&Extras');
+  MI(MenuExtrasSetup, 'File.Setup', '&Program options...');
+  MI(MenuExtrasTemplates, 'Extras.Templates', '&Templates');
+  MI(MenuExtrasIcons, 'Extras.IconManager.Caption', '&Icon manager');
+  MI(MenuExtrasShortcuts, 'Extras.CreateShortcuts', 'Create &shortcuts...');
+  MI(MenuExtrasScan, 'Extras.ScanGamesFolder', '&Scan games folder');
+  MI(MenuHelp, 'Help', '&Help');
+  MI(MenuHelpContents, 'Help.HelpContent', '&Help contents');
+  MI(MenuHelpUpdates, 'Help.SearchForUpdates', 'Check for &updates');
+  MI(MenuHelpAbout, 'Help.About', '&About...');
+  if btnRun <> nil then btnRun.Caption := LangStr('Menu', 'Button.Run', 'Run');
+  if btnRunSetup <> nil then btnRunSetup.Caption := LangStr('Menu', 'Button.RunSetup', 'Run setup');
+  if btnAdd <> nil then btnAdd.Caption := LangStr('Menu', 'Button.Add', 'Add...');
+  if btnEdit <> nil then btnEdit.Caption := LangStr('Menu', 'Button.Edit', 'Edit...');
+  if btnDelete <> nil then btnDelete.Caption := LangStr('Menu', 'Button.Delete', 'Delete');
+  if btnSetup <> nil then btnSetup.Caption := LangStr('Menu', 'File.Setup', 'Program options...');
+  if btnHelp <> nil then btnHelp.Caption := LangStr('Menu', 'Button.Help', 'Help');
+  if FBtnClose <> nil then FBtnClose.Caption := LangStr('Menu', 'Button.Close', 'Close');
+  if lblSearch <> nil then lblSearch.Caption := LangStr('Global', 'Search', 'Search') + ':';
+  RelayoutToolbarButtons;
+end;
+
+{ Toolbar dugmad prate dužinu caption-a (prijevodi mogu biti duži
+  od engleskih, npr. njemački Hinzufügen/Bearbeiten) }
+procedure TMainForm.RelayoutToolbarButtons;
+var
+  Btns: array[0..7] of TBitBtn;
+  i, X: Integer;
+begin
+  Btns[0] := btnRun;
+  Btns[1] := btnRunSetup;
+  Btns[2] := btnAdd;
+  Btns[3] := btnEdit;
+  Btns[4] := btnDelete;
+  Btns[5] := btnSetup;
+  Btns[6] := btnHelp;
+  Btns[7] := FBtnClose;
+  X := 8;
+  for i := 0 to 7 do
+  begin
+    if Btns[i] = nil then Continue;
+    Btns[i].Width := Canvas.TextWidth(Btns[i].Caption) + 48;
+    if Btns[i].Visible then
+    begin
+      { ne gurati u search labelu desno }
+      if (lblSearch <> nil) and (X + Btns[i].Width > lblSearch.Left - 8) then
+        Btns[i].Left := lblSearch.Left - 8 - Btns[i].Width
+      else
+        Btns[i].Left := X;
+      X := Btns[i].Left + Btns[i].Width + 8;
+    end;
+  end;
+end;
+
 procedure TMainForm.FirstRunAsync(Data: PtrInt);
 begin
   if (PrgSetup = nil) or (not PrgSetup.FirstRun) then Exit;
   if ShowFirstRunWizardDialog(Self) then
+  begin
+    LoadMenuLanguage;
     SetStatus('First run settings saved.');
+  end;
   PrgSetup.FirstRun := False;
   PrgSetup.Save;
 end;
@@ -1885,6 +1993,7 @@ begin
       F.InitialCategory := FSetupInitialCategory;
     if F.ShowModal = mrOk then
     begin
+      LoadMenuLanguage;
       // Service akcije su direktno mijenjale .prof fajlove na disku;
       // reloadaj listu da UI vidi nove vrijednosti
       if F.ServiceChangedProfiles then

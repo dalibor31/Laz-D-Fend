@@ -181,6 +181,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="LanguageSetupUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="CreateShortcutFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

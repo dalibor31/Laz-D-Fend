@@ -796,7 +796,7 @@ end;
 
 { RealDOSBoxShortName / ConvertLongFileNameToShort (LinuxMode), bez
   MessageDlg upozorenja: na gresku vrati LongName, kao oracle. }
-function DOSBoxShortNameOracle(const RootPath, LongName: string): string;
+function RealDOSBoxShortName(const RootPath, LongName: string): string;
 var
   PD, RealLong, S: string;
   Conv: TFileNameConvertor;
@@ -814,6 +814,269 @@ begin
     if S <> '' then Result := S;
   finally
     Conv.Free;
+  end;
+end;
+
+
+{ --- DOSBoxShortFileNameAlgorithm 1/2 (oracle DOSBoxShortNameUnit) --- }
+
+function SFNAllowedByte(B: Byte): Boolean;
+begin
+  Result := (B >= 128) or (Chr(B) in ['A'..'Z', 'a'..'z', '0'..'9',
+    '-', '_', '=', '.', ',', ';', '!', '(', ')', '$', '#', '@',
+    '{', '}', '&', '''', '`', '~']);
+end;
+
+function SFNRemoveIllegal(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    if SFNAllowedByte(Ord(S[i])) then Result := Result + S[i];
+end;
+
+function SFNPathNameOK(const AName: string): Boolean;
+var
+  Name, Ext, Sub: string;
+  i, Dot: Integer;
+begin
+  Result := False;
+  Sub := AName;
+  { samo poslednja komponenta (oracle: poslije poslednjeg '\') }
+  for i := Length(Sub) downto 1 do
+    if (Sub[i] = '\') or (Sub[i] = '/') then
+    begin
+      Sub := Copy(Sub, i + 1, MaxInt);
+      Break;
+    end;
+  Dot := Pos('.', Sub);
+  if Dot > 0 then
+  begin
+    Name := Copy(Sub, 1, Dot - 1);
+    Ext := Copy(Sub, Dot + 1, MaxInt);
+  end
+  else
+  begin
+    Name := Sub;
+    Ext := '';
+  end;
+  if (Length(Name) > 8) or (Length(Ext) > 3) then Exit;
+  for i := 1 to Length(Name) do
+    if not SFNAllowedByte(Ord(Name[i])) then Exit;
+  for i := 1 to Length(Ext) do
+    if not SFNAllowedByte(Ord(Ext[i])) then Exit;
+  Result := True;
+end;
+
+procedure SFNGetShortParts(const AName: string;
+  var Name, Ext: string);
+var
+  Dot: Integer;
+begin
+  Dot := Pos('.', AName);
+  if Dot > 0 then
+  begin
+    Name := Copy(AName, 1, Dot - 1);
+    Ext := Copy(AName, Dot + 1, MaxInt);
+  end
+  else
+  begin
+    Name := AName;
+    Ext := '';
+  end;
+  Name := SFNRemoveIllegal(Name);
+  if Name <> '' then Name := UpperCase(Name);
+  Ext := SFNRemoveIllegal(Ext);
+  if Ext <> '' then Ext := UpperCase(Ext);
+  if Length(Name) > 8 then Name := Copy(Name, 1, 8);
+  if Length(Ext) > 3 then Ext := Copy(Ext, 1, 3);
+end;
+
+function SFNFilesWithSameShortName(const AParentDir, AName,
+  AExt: string; ADigits: Integer): TStringList;
+var
+  Rec: TSearchRec;
+  Base, Name2, Ext2: string;
+  TruncName: string;
+begin
+  Result := TStringList.Create;
+  Base := IncludeTrailingPathDelimiter(AParentDir);
+  TruncName := Copy(AName, 1, 8 - 1 - ADigits);
+  if FindFirst(Base + '*', faAnyFile, Rec) = 0 then
+  try
+    repeat
+      if (Rec.Name <> '.') and (Rec.Name <> '..') then
+      begin
+        if not SFNPathNameOK(Rec.Name) then
+        begin
+          SFNGetShortParts(Rec.Name, Name2, Ext2);
+          Name2 := Copy(Name2, 1, 8 - 1 - ADigits);
+          if (Name2 = TruncName) and (Ext2 = AExt) then
+            Result.Add(Rec.Name);
+        end;
+      end;
+    until FindNext(Rec) <> 0;
+  finally
+    SysUtils.FindClose(Rec);
+  end;
+end;
+
+function NewDOSBoxShortName(const RootPath, LongName: string): string;
+var
+  PDir, Name, Ext, NumStr: string;
+  i, Digits, Limit: Integer;
+  St: TStringList;
+begin
+  Result := '';
+  if PrgSetup <> nil then
+    PDir := IncludeTrailingPathDelimiter(
+      MakeAbsPath(RootPath, PrgSetup.BaseDir))
+  else
+    PDir := IncludeTrailingPathDelimiter(RootPath);
+  if (not DirectoryExists(PDir + LongName)) and
+     (not FileExists(PDir + LongName)) then Exit;
+  if SFNPathNameOK(LongName) then
+  begin
+    Result := UpperCase(LongName);
+    Exit;
+  end;
+  SFNGetShortParts(LongName, Name, Ext);
+  Digits := 0;
+  St := nil;
+  try
+    repeat
+      Inc(Digits);
+      St.Free;
+      St := SFNFilesWithSameShortName(PDir, Name, Ext, Digits);
+      Limit := 1;
+      for i := 1 to Digits do Limit := Limit * 10;
+    until St.Count < Limit;
+    St.Sort;
+    for i := 0 to St.Count - 1 do
+      if SameText(St[i], LongName) then
+      begin
+        NumStr := IntToStr(i + 1);
+        Result := Copy(Name, 1, 8 - 1 - Length(NumStr)) + '~' + NumStr;
+        { oracle ovdje ne dodaje ekstenziju; nas pozivalac rezultat
+          koristi kao ime fajla pa je dodajemo }
+        if Ext <> '' then Result := Result + '.' + Ext;
+        Break;
+      end;
+  finally
+    St.Free;
+  end;
+end;
+
+{ Algoritam 1 (old): oracle koristi Windows GetShortPathName kao
+  "sistemsko kratko ime" pa od njega broji ~n po sortiranoj grupi
+  istih prefiksa. Na Linuxu nema sistemskog 8.3 aliasa, pa kao
+  izvor koristimo nas RealDOSBox algoritam (FindShortName), a
+  referencu dobijamo skidanjem '~'+cifri sa baze - isti namjerni
+  rezultat bez oracleovog minus-2 kvaka koji lomi ekstenzije. }
+function OldDOSBoxShortName(const RootPath, LongName: string): string;
+var
+  PD, RealLong, SysShort, RefBase, ExtPart, CandBase, CandShort: string;
+  Conv: TFileNameConvertor;
+  St: TStringList;
+  Rec: TSearchRec;
+  i, Num: Integer;
+
+  function StripTildeSuffix(const Base: string): string;
+  var
+    k: Integer;
+  begin
+    Result := Base;
+    k := Length(Result);
+    while (k > 0) and (Result[k] in ['0'..'9']) do Dec(k);
+    if (k > 0) and (k < Length(Result)) and (Result[k] = '~') then
+      Result := Copy(Result, 1, k - 1);
+  end;
+
+  function BaseOf(const ShortName: string): string;
+  var
+    D: Integer;
+  begin
+    D := Pos('.', ShortName);
+    if D > 0 then
+      Result := StripTildeSuffix(Copy(ShortName, 1, D - 1))
+    else
+      Result := StripTildeSuffix(ShortName);
+  end;
+
+begin
+  Result := LongName;
+  PD := IncludeTrailingPathDelimiter(RootPath);
+  if (PD = '') or not DirectoryExists(PD) then Exit;
+  if (Pos('\', LongName) > 0) or (Pos('/', LongName) > 0) or
+     (Pos(':', LongName) > 0) then Exit;
+  RealLong := ExpandLongPiece(PD, LongName);
+  if not FileExists(PD + RealLong) and not DirectoryExists(PD + RealLong) then Exit;
+  if IsOnlyDotsStr(LongName) then Exit;
+
+  Conv := TFileNameConvertor.Create(PD);
+  St := TStringList.Create;
+  try
+    SysShort := Conv.FindShortName(RealLong);
+    if SysShort = '' then Exit;
+    if SameText(SysShort, LongName) then
+    begin
+      Result := UpperCase(LongName);
+      Exit;
+    end;
+    RefBase := UpperCase(BaseOf(SysShort));
+    if Pos('.', LongName) > 0 then
+      ExtPart := UpperCase(Copy(LongName, Pos('.', LongName) + 1, MaxInt))
+    else
+      ExtPart := '';
+    if FindFirst(PD + '*', faAnyFile, Rec) = 0 then
+    try
+      repeat
+        if (Rec.Attr and faDirectory) = 0 then
+        begin
+          CandShort := Conv.FindShortName(Rec.Name);
+          if CandShort = '' then Continue;
+          CandBase := UpperCase(BaseOf(CandShort));
+          if CandBase = RefBase then St.Add(Rec.Name);
+        end;
+      until FindNext(Rec) <> 0;
+    finally
+      SysUtils.FindClose(Rec);
+    end;
+    St.Sort;
+    Num := 1;
+    for i := 0 to St.Count - 1 do
+      if SameText(St[i], LongName) then
+      begin
+        Num := i + 1;
+        Break;
+      end;
+    Result := Copy(RefBase, 1, 8 - 1 - Length(IntToStr(Num))) +
+      '~' + IntToStr(Num);
+    if ExtPart <> '' then Result := Result + '.' + ExtPart;
+  finally
+    St.Free;
+    Conv.Free;
+  end;
+end;
+
+function DOSBoxShortNameOracle(const RootPath, LongName: string): string;
+var
+  Algo: Integer;
+begin
+  Algo := 3;
+  if PrgSetup <> nil then
+    Algo := PrgSetup.DOSBoxShortFileNameAlgorithm;
+  case Algo of
+    1: Result := OldDOSBoxShortName(RootPath, LongName);
+    2:
+      begin
+        Result := NewDOSBoxShortName(RootPath, LongName);
+        if Result = '' then
+          Result := OldDOSBoxShortName(RootPath, LongName);
+      end;
+  else
+    Result := RealDOSBoxShortName(RootPath, LongName);
   end;
 end;
 

@@ -227,13 +227,13 @@ begin
   AddPage(Root, TImageScalingPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Profile editor',
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProfileEditorSheet', 'Profile editor'),
     'Which profile editor is used and its default tabs.'));
   AddPage(Root, TDefaultValuesPage.Create(Self));
   AddPage(Root, TAutomaticConfigurationPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Programs',
+  Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProgramsSheet', 'Programs'),
     'External programs used by the program.'));
   AddPage(Root, TDOSBoxPage.Create(Self));
   N := AddPage(Root, TGlobalDOSBoxPage.Create(Self));

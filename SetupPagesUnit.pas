@@ -749,7 +749,7 @@ end;
 
 constructor TBasePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'General';
+  FTitle := LangStr('SetupForm', 'GeneralSheet', 'General');
   FDescription := 'Basic behaviour of the program window and startup.';
   inherited Create(AOwner);
   InitializePage;
@@ -787,7 +787,7 @@ end;
 
 constructor TDirectoriesPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Directories';
+  FTitle := LangStr('SetupForm', 'DirectoriesSheet', 'Directories');
   FDescription := 'Folders for games, captures, icons and temporary files.';
   inherited Create(AOwner);
   InitializePage;
@@ -858,7 +858,7 @@ end;
 
 constructor TSecurityPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Security';
+  FTitle := LangStr('SetupForm', 'SecuritySheet', 'Security');
   FDescription := 'Deleting profiles and game files, and checksum verification.';
   inherited Create(AOwner);
   InitializePage;
@@ -963,7 +963,7 @@ end;
 
 constructor TDOSBoxPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'DOSBox';
+  FTitle := LangStr('SetupForm', 'DOSBoxSheet', 'DOSBox');
   FDescription := 'DOSBox emulator used to run DOS games.';
   FLangFiles := TStringList.Create;
   inherited Create(AOwner);
@@ -1654,7 +1654,7 @@ end;
 
 constructor TUserInterfacePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'User interface';
+  FTitle := LangStr('SetupForm', 'UserInterfaceSheet', 'User interface');
   FDescription := 'Colours, fonts and general look of the interface.';
   FIconSetNames := TStringList.Create;
   FIconSetAuthors := TStringList.Create;
@@ -2488,7 +2488,7 @@ end;
 
 constructor TDOSBoxExtPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'DOSBox extended';
+  FTitle := LangStr('SetupForm', 'DOSBoxCVSSheet', 'DOSBox extended');
   FDescription := 'Extended DOSBox features and CVS settings.';
   inherited Create(AOwner);
   InitializePage;
@@ -2562,7 +2562,7 @@ end;
 
 constructor TGlobalDOSBoxPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Global DOSBox settings';
+  FTitle := LangStr('SetupForm', 'DOSBoxGlobalSheet', 'Global DOSBox settings');
   FDescription := 'Global settings that apply to all DOSBox installations.';
   inherited Create(AOwner);
   InitializePage;
@@ -2671,7 +2671,7 @@ end;
 
 constructor TQBasicPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'QBasic';
+  FTitle := LangStr('SetupForm', 'QBasicSheet', 'QBasic');
   FDescription := 'QBasic program file and parameters.';
   inherited Create(AOwner);
   InitializePage;
@@ -3491,7 +3491,7 @@ end;
 
 constructor TServicePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Service';
+  FTitle := LangStr('SetupForm', 'ServiceSheet', 'Service');
   FDescription := 'Maintenance actions for all profiles and caches.';
   inherited Create(AOwner);
   InitializePage;
@@ -3725,7 +3725,7 @@ end;
 
 constructor TDefaultValuesPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Default values';
+  FTitle := LangStr('SetupForm', 'DefaultValueSheet', 'Default values');
   FDescription := 'Suggested values for profile settings (combo lists).';
   FLists := TList.Create;
   FSections := TStringList.Create;
@@ -4075,7 +4075,7 @@ end;
 
 constructor TLanguagePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Language';
+  FTitle := LangStr('SetupForm', 'LanguageSheet', 'Language');
   FDescription := 'Language of the user interface and DOSBox language files.';
   FFiles := TStringList.Create;
   inherited Create(AOwner);
@@ -4313,7 +4313,7 @@ end;
 
 constructor TScummVMPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'ScummVM';
+  FTitle := LangStr('SetupForm', 'ScummVMSheet', 'ScummVM');
   FDescription := 'ScummVM path and global ScummVM options.';
   inherited Create(AOwner);
   InitializePage;

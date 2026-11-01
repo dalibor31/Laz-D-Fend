@@ -71,14 +71,17 @@ var
 implementation
 
 uses
-  DialogIconsUnit;
+  DialogIconsUnit, LanguageSetupUnit;
 
 {$R *.lfm}
 
 const
   TypeCaptions: array[0..5] of string = (
-    'Harddisk', 'Floppy drive', 'CDROM drive',
-    'Floppy image', 'CDROM image', 'Harddisk image');
+    'Folder as hard disk', 'Folder as floppy', 'CD drive',
+    'Floppy image', 'CD image', 'Hard disk image');
+  TypeSheetKeys: array[0..5] of string = (
+    'FolderSheet', 'FloppySheet', 'CDROMSheet',
+    'FloppyImageSheet', 'CDROMImageSheet', 'ImageSheet');
   TypeKeys: array[0..5] of string = (
     'Drive', 'Floppy', 'CDROM', 'FloppyImage', 'CDROMImage', 'Image');
   DefaultLetters: array[0..5] of string = ('C', 'A', 'D', '0', 'D', '2');
@@ -97,8 +100,11 @@ begin
   SetBtnGlyph(btnBrowsePath, 'folder_page.gif');
   SetBtnGlyph(btnAddFiles, 'page_white_add.gif');
   SetBtnGlyph(btnRemoveFile, 'delete.gif');
+  Caption := LangStr('ProfileMountingForm', 'Caption', 'Edit drive');
+  btnOk.Caption := LangStr('Global', 'OK', 'OK');
+  btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
   for i := 0 to 5 do
-    cbType.Items.Add(TypeCaptions[i]);
+    cbType.Items.Add(LangStr('ProfileMountingForm', TypeSheetKeys[i], TypeCaptions[i]));
   cbType.ItemIndex := 0;
   UpdateVisibility;
 end;
@@ -125,8 +131,9 @@ begin
   btnRemoveFile.Visible := IsImageType;
   edtPath.Visible := not IsImageType;
   btnBrowsePath.Visible := not IsImageType;
-  lblPath.Caption := 'Folder:';
-  if IsImageType then lblPath.Caption := 'Image files:';
+  lblPath.Caption := LangStr('ProfileMountingForm', 'Folder', 'Folder:');
+  if IsImageType then
+    lblPath.Caption := LangStr('ProfileMountingForm', 'File', 'Image files:');
   lblIO.Visible := Idx = 2;
   cbIO.Visible := Idx = 2;
   lblLabel.Visible := Idx = 2;

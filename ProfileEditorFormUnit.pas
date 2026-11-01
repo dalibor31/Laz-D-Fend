@@ -189,7 +189,8 @@ implementation
 uses
   DialogIconsUnit, DosBoxUnit,
   PrgSetupUnit, DataReaderFormUnit,
-  ProfileMountEditorFormUnit, ConfOptUnit, IconManagerFormUnit;
+  ProfileMountEditorFormUnit, ConfOptUnit, IconManagerFormUnit,
+  LanguageSetupUnit;
 
 {$R *.lfm}
 
@@ -525,6 +526,20 @@ begin
     SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
   end;
   { DOSBox extended tab kontrole (D3c) }
+  { Faza H: jezik natpisa (tabovi i dugmad; ključevi iz oracle
+    [ProfileEditorForm] sekcije, defaulti = trenutni engleski) }
+  TabGameInfo.Caption := LangStr('ProfileEditorForm', 'GameInfoSheet', 'Game info');
+  TabProgram.Caption := LangStr('ProfileEditorForm', 'Game', 'Program');
+  TabDOSBox.Caption := LangStr('ProfileEditorForm', 'GeneralSheet', 'DOSBox');
+  TabScummVM.Caption := LangStr('ProfileEditorForm', 'ScummVMSheet', 'ScummVM');
+  TabDOSBoxExt.Caption := LangStr('ProfileEditorForm', 'DOSBoxExtSheet', 'DOSBox extended');
+  btnOk.Caption := LangStr('Global', 'OK', 'OK');
+  btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  btnMountAdd.Caption := LangStr('ProfileEditorForm', 'Mounting.Add', 'Add...');
+  btnMountEdit.Caption := LangStr('ProfileEditorForm', 'Mounting.Edit', 'Edit...');
+  btnMountDelete.Caption := LangStr('ProfileEditorForm', 'Mounting.Del', 'Delete');
+  btnMountDeleteAll.Caption := LangStr('ProfileEditorForm', 'Mounting.DelAll', 'Delete all');
+
   if FindComponent('lblExtGraphics') = nil then
   begin
     Lbl := TLabel.Create(Self);

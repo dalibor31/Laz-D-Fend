@@ -10,7 +10,9 @@ unit ScummVMUnit;
       [--render-mode=X] [--platform=Y] DFR<target>
   Linux prilagodbe: exe 'scummvm', default ini
   ~/.config/scummvm/scummvmrc (pa ~/.scummvmrc, pa uz exe);
-  CenterScummVMWindow nije primijenjen (Windows hack kod oraclea). }
+  CenterScummVMWindow: na Windowsu primijenjen kao kod oraclea
+  (pauza pa centriranje prozora po PID-u), na Linuxu preskocen
+  (window manager sam smjesta prozor; X11 nema PID ekvivalent). }
 
 {$mode objfpc}{$H+}
 
@@ -28,7 +30,43 @@ function LaunchScummVMProfile(AProfile: TGameProfile; out AError: string;
 implementation
 
 uses
-  IniFiles, DosBoxUnit;
+  IniFiles, DosBoxUnit
+{$IFDEF WINDOWS}
+  , Windows
+{$ENDIF}
+  ;
+
+{$IFDEF WINDOWS}
+{ Oracle CenterWindowFromProcessID (CommonTools): nadje vidljiv
+  caption prozor procesa i centrira ga na ekranu. }
+function CenterEnumProc(Wnd: HWND; LParam: LPARAM): BOOL; stdcall;
+var
+  Pid: Cardinal;
+  Style: Cardinal;
+  R: TRect;
+begin
+  Result := True;
+  GetWindowThreadProcessId(Wnd, Pid);
+  if Pid <> Cardinal(LParam) then Exit;
+  Style := Cardinal(GetWindowLong(Wnd, GWL_STYLE));
+  if ((Style and WS_VISIBLE) <> 0) and ((Style and WS_CAPTION) <> 0) and
+     ((Style and WS_SYSMENU) <> 0) and ((Style and WS_DISABLED) = 0) and
+     ((Style and WS_TABSTOP) = 0) then
+  begin
+    GetWindowRect(Wnd, R);
+    SetWindowPos(Wnd, HWND_TOP,
+      (GetSystemMetrics(SM_CXSCREEN) div 2) - ((R.Right - R.Left) div 2),
+      (GetSystemMetrics(SM_CYSCREEN) div 2) - ((R.Bottom - R.Top) div 2),
+      0, 0, SWP_SHOWWINDOW or SWP_NOSIZE);
+  end;
+end;
+
+procedure CenterWindowsOfProcess(APid: Cardinal);
+begin
+  Sleep(1000);
+  EnumWindows(@CenterEnumProc, APid);
+end;
+{$ENDIF}
 
 function SvmS(AProfile: TGameProfile; const AKey, ADef: string): string;
 begin
@@ -82,7 +120,7 @@ begin
 {$ELSE}
   Sep := ':';
 {$ENDIF}
-  PathEnv := GetEnvironmentVariable('PATH');
+  PathEnv := SysUtils.GetEnvironmentVariable('PATH');
   i := 1;
   while i <= Length(PathEnv) do
   begin
@@ -159,10 +197,10 @@ var
 begin
   Result := '';
 {$IFDEF UNIX}
-  Xdg := GetEnvironmentVariable('XDG_CONFIG_HOME');
+  Xdg := SysUtils.GetEnvironmentVariable('XDG_CONFIG_HOME');
   if Xdg = '' then
   begin
-    Home := GetEnvironmentVariable('HOME');
+    Home := SysUtils.GetEnvironmentVariable('HOME');
     if Home <> '' then Xdg := Home + PathDelim + '.config';
   end;
   if Xdg <> '' then
@@ -170,14 +208,14 @@ begin
     Result := Xdg + PathDelim + 'scummvm' + PathDelim + 'scummvmrc';
     if FileExists(Result) then Exit;
   end;
-  Home := GetEnvironmentVariable('HOME');
+  Home := SysUtils.GetEnvironmentVariable('HOME');
   if Home <> '' then
   begin
     Result := Home + PathDelim + '.scummvmrc';
     if FileExists(Result) then Exit;
   end;
 {$ELSE}
-  Result := GetEnvironmentVariable('APPDATA') + PathDelim + 'ScummVM' +
+  Result := SysUtils.GetEnvironmentVariable('APPDATA') + PathDelim + 'ScummVM' +
     PathDelim + 'scummvm.ini';
   if FileExists(Result) then Exit;
 {$ENDIF}
@@ -455,6 +493,14 @@ begin
       AddAllParams(Proc.Parameters);
 {$ENDIF}
       Proc.Execute;
+{$IFDEF WINDOWS}
+      { Oracle: ako je CenterScummVMWindow i nije fullscreen,
+        pauza 1s pa centriranje prozora. Na Linuxu preskoceno
+        (vidi napomenu u zaglavlju jedinice). }
+      if (PrgSetup <> nil) and PrgSetup.CenterScummVMWindow and
+         (not AProfile.Fullscreen) then
+        CenterWindowsOfProcess(Cardinal(Proc.ProcessID));
+{$ENDIF}
       AProc := Proc;
       Result := True;
     except

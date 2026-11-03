@@ -119,6 +119,7 @@ type
     procedure MenuFileExportClick(Sender: TObject);
     procedure MenuFileCreateConfClick(Sender: TObject);
     procedure StubClick(Sender: TObject);
+    procedure MenuHelpContentsClick(Sender: TObject);
     procedure SetupClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
     procedure TemplatesClick(Sender: TObject);
@@ -265,7 +266,7 @@ uses
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
-  PackageManagerFormUnit, ShortcutUnit,
+  PackageManagerFormUnit, ShortcutUnit, LclIntf,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -1970,6 +1971,34 @@ end;
 procedure TMainForm.QuitClick(Sender: TObject);
 begin
   Close;
+end;
+
+{ S1: Help contents - oracle otvara HTML Help (.chm iz Help/English
+  ili Help/German); mi otvaramo Index.html iz istog izvora u
+  defaultnom browseru. Za ostale jezike fallback na English
+  (oracle i salje samo English i German help). }
+procedure TMainForm.MenuHelpContentsClick(Sender: TObject);
+var
+  LangBase, HelpFolder, IndexFile: string;
+begin
+  LangBase := ChangeFileExt(ExtractFileName(LangCurrentFile), '');
+  if LangBase = 'German' then
+    HelpFolder := 'German'
+  else
+    HelpFolder := 'English';
+  IndexFile := FindProgramDir + 'Help' + PathDelim + HelpFolder +
+    PathDelim + 'Index.html';
+  if FileExists(IndexFile) then
+  begin
+    if OpenURL('file://' +
+        StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then
+      Exit;
+  end;
+  ShowMessage('Help files could not be opened.' + LineEnding + LineEnding +
+    'The help pages are in the Help folder next to the program' +
+    ' (Help' + PathDelim + HelpFolder + PathDelim + 'Index.html).' +
+    LineEnding +
+    'Open that file in any web browser to read the manual.');
 end;
 
 procedure TMainForm.StubClick(Sender: TObject);

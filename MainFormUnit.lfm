@@ -543,7 +543,7 @@ object MainForm: TMainForm
       Caption = '&Help'
       object MenuHelpContents: TMenuItem
         Caption = '&Help contents'
-        OnClick = StubClick
+        OnClick = MenuHelpContentsClick
       end
       object MenuHelpUpdates: TMenuItem
         Caption = 'Check for &updates'

@@ -114,6 +114,7 @@ object MainForm: TMainForm
       Width = 190
       Height = 638
       Align = alClient
+      Images = TreeImageList
       ReadOnly = True
       OnChange = TreeChange
       TabOrder = 0
@@ -335,6 +336,12 @@ object MainForm: TMainForm
       item
         Width = 600
       end>
+  end
+  object TreeImageList: TImageList
+    Height = 16
+    Width = 16
+    Left = 440
+    Top = 64
   end
   object GameIconImageList: TImageList
     Height = 32

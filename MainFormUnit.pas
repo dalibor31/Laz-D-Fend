@@ -88,6 +88,7 @@ type
     PanelRight: TPanel;
     GamesListView: TListView;
     GameIconImageList: TImageList;
+    TreeImageList: TImageList;
     SplitterHor: TSplitter;
     CapturePageControl: TPageControl;
     TabScreenshots: TTabSheet;
@@ -244,6 +245,7 @@ type
     function IconIndexForProfile(P: TGameProfile): Integer;
     procedure ApplySettingsVisibility;
     procedure ApplyToolbarIcons;
+    procedure BuildTreeIcons;
     procedure ApplyToolbarBackground;
     procedure ApplyStartWithWindows;
     procedure PanelTopPaint(Sender: TObject);
@@ -765,6 +767,61 @@ begin
   SetBtnGlyph(btnNotesCopy, 'page_copy.gif');
   SetBtnGlyph(btnNotesPaste, 'action_paste.gif');
   SetBtnGlyph(btnNotesUndo, 'arrow_undo.gif'); // nema u setu -> caption 'Undo' ostaje
+  BuildTreeIcons;
+end;
+
+{ I4: ikonice stabla grupa - oracle TreeView.Images = [Main] ImageList,
+  indeksi cvorova iz GameDBToolsUnit.InitTreeViewForGamesList:
+  All=8, Favorites=9, korijen kategorije/Emulation=12, list=10,
+  DOSBox=16, ScummVM=37, Windows=40. Lista se puni do 40 sa
+  praznim slotovima da indeksi budu oracleovi. }
+procedure TMainForm.BuildTreeIcons;
+var
+  i: Integer;
+  Bmp: Graphics.TBitmap;
+  F: string;
+
+  procedure AddSlot(const AGif: string);
+  begin
+    F := '';
+    Bmp := nil;
+    if AGif <> '' then
+    begin
+      F := IconSetFile(AGif);
+      if F <> '' then Bmp := MakeIconBitmap(F, 16, 16);
+    end;
+    if Bmp = nil then
+    begin
+      Bmp := Graphics.TBitmap.Create;
+      Bmp.SetSize(16, 16);
+      Bmp.Canvas.Brush.Color := clWhite;
+      Bmp.Canvas.FillRect(Bmp.Canvas.ClipRect);
+      F := '';
+    end;
+    try
+      AddIconToImageList(TreeImageList, Bmp, F);
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+begin
+  if TreeImageList = nil then Exit;
+  TreeImageList.Clear;
+  for i := 0 to 40 do
+    case i of
+      8: AddSlot('table_multiple.gif');
+      9: AddSlot('folder_star.gif');
+      10: AddSlot('table.gif');
+      12: AddSlot('folder_magnify.gif');
+      16: AddSlot('dosbox.gif');
+      37: AddSlot('scummvm.gif');
+      { oracle slot 41 = ugradjena Windows ikona; nemamo fajl,
+        pa koristimo page_world kao najblize }
+      40: AddSlot('page_world.gif');
+    else
+      AddSlot('');
+    end;
 end;
 
 procedure TMainForm.ApplyMainGeometry;
@@ -1722,8 +1779,14 @@ var
       if Vals.Count > 0 then
       begin
         RootNode := TreeView.Items.Add(nil, ARootCaption);
+        RootNode.ImageIndex := 12;
+        RootNode.SelectedIndex := 12;
         for K := 0 to Vals.Count - 1 do
-          TreeView.Items.AddChild(RootNode, Vals[K]);
+        begin
+          Child := TreeView.Items.AddChild(RootNode, Vals[K]);
+          Child.ImageIndex := 10;
+          Child.SelectedIndex := 10;
+        end;
       end;
     finally
       Vals.Free;
@@ -1752,8 +1815,12 @@ begin
   TreeView.Items.BeginUpdate;
   try
     TreeView.Items.Clear;
-    TreeView.Items.Add(nil, 'All games');
-    TreeView.Items.Add(nil, 'Favorites');
+    N := TreeView.Items.Add(nil, 'All games');
+    N.ImageIndex := 8;
+    N.SelectedIndex := 8;
+    N := TreeView.Items.Add(nil, 'Favorites');
+    N.ImageIndex := 9;
+    N.SelectedIndex := 9;
     { DefaultTreeFilter bitovi (oracle GameDBTools InitTreeViewForGamesList):
       1 Genre, 2 Developer, 3 Publisher, 4 Year, 5 Language, 6 License,
       7 Emulation type, 8 Recently played (kod nas bez polja - preskace se) }
@@ -1766,9 +1833,17 @@ begin
     if Filter[7] <> '0' then
     begin
       RootNode := TreeView.Items.Add(nil, 'Emulation type');
-      TreeView.Items.AddChild(RootNode, 'DOSBox');
-      TreeView.Items.AddChild(RootNode, 'ScummVM');
-      TreeView.Items.AddChild(RootNode, 'Windows');
+      RootNode.ImageIndex := 12;
+      RootNode.SelectedIndex := 12;
+      Child := TreeView.Items.AddChild(RootNode, 'DOSBox');
+      Child.ImageIndex := 16;
+      Child.SelectedIndex := 16;
+      Child := TreeView.Items.AddChild(RootNode, 'ScummVM');
+      Child.ImageIndex := 37;
+      Child.SelectedIndex := 37;
+      Child := TreeView.Items.AddChild(RootNode, 'Windows');
+      Child.ImageIndex := 40;
+      Child.SelectedIndex := 40;
     end;
     { User groups: svaka linija je ime [ExtraInfo] polja profila;
       djeca su razlicite vrijednosti tog polja (oracle GetKeyValueList) }

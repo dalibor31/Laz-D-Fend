@@ -409,7 +409,8 @@ begin
     // capture folder (kao original: Capture\<ime>\)
     CapDir := '.\Capture\' + MakeSafeFileName(P.Name) + '\';
     N := 1;
-    while DirectoryExists(FBaseDir + 'Capture' + PathDelim + MakeSafeFileName(P.Name) + IntToStr(N)) do
+    while ((PrgSetup = nil) or (not PrgSetup.IgnoreDirectoryCollisions)) and
+          DirectoryExists(FBaseDir + 'Capture' + PathDelim + MakeSafeFileName(P.Name) + IntToStr(N)) do
       Inc(N);
     if N > 1 then
       CapDir := '.\Capture\' + MakeSafeFileName(P.Name) + IntToStr(N) + '\';

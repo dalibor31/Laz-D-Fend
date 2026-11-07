@@ -173,15 +173,16 @@ object MainForm: TMainForm
           Height = 190
           Align = alClient
           TabOrder = 0
-          object ScreenshotPaint: TPaintBox
+          object ScreenshotPaint: TScreenshotPanel
             Left = 0
             Top = 0
             Width = 901
             Height = 200
             Align = alTop
+            BevelOuter = bvNone
             OnDblClick = ScreenshotDblClick
             OnMouseDown = ScreenshotMouseDown
-            OnPaint = ScreenshotBoxPaint
+            PopupMenu = PopupScreenshots
           end
         end
         object lblScreenshotsInfo: TLabel
@@ -203,6 +204,7 @@ object MainForm: TMainForm
           Width = 901
           Height = 221
           Align = alClient
+          PopupMenu = PopupSounds
           ReadOnly = True
           RowSelect = True
           TabOrder = 0
@@ -229,6 +231,7 @@ object MainForm: TMainForm
           Width = 901
           Height = 221
           Align = alClient
+          PopupMenu = PopupVideos
           ReadOnly = True
           RowSelect = True
           TabOrder = 0
@@ -370,6 +373,27 @@ object MainForm: TMainForm
     object PopupOpenInEditor: TMenuItem
       Caption = 'Open in text editor'
       OnClick = PopupOpenInEditorClick
+    end
+  end
+  object PopupScreenshots: TPopupMenu
+    OnPopup = ScrPopupPopup
+    object PopupScrRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllScrClick
+    end
+  end
+  object PopupSounds: TPopupMenu
+    OnPopup = SndPopupPopup
+    object PopupSndRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllSndClick
+    end
+  end
+  object PopupVideos: TPopupMenu
+    OnPopup = VidPopupPopup
+    object PopupVidRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllVidClick
     end
   end
   object MainMenu1: TMainMenu

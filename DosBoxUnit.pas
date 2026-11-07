@@ -61,12 +61,20 @@ procedure TestAndFixLineWrap(const FileName: string);
   otvaranje u tekstualnom editoru (custom iz podesavanja, inace
   sistemski default). Vraca False kad fajl fali ili editor nece da krene. }
 function OpenFileInTextEditor(const FileName: string): Boolean;
+{ S2: oracle CommonTools.RenameAllFiles - preimenovanje medija
+  (screenshot/sound/video) u capture folderu po izrazu sa
+  %P (ime profila), %N (redni broj, zero-pad) i %E (ekstenzija).
+  Err se vraca za placeholder gresku / "nema fajlova" poruku. }
+type TRenameFiles = (rfScreenshots, rfSounds, rfVideos);
+function RenameAllFiles(const Folder, Expression, GameName: string;
+  RenameFiles: TRenameFiles; ShowNoFilesInfo: Boolean;
+  out Err: string): Boolean;
 function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
   out AStored, AActual: string): Boolean;
 
 implementation
 
-uses md5
+uses md5, LanguageSetupUnit
 {$IFDEF WINDOWS}
   , Windows, ShellAPI
 {$ENDIF}
@@ -2859,6 +2867,140 @@ begin
     Result := False;
   end;
   Proc.Free;
+end;
+
+{ --- S2: RenameAllFiles (oracle CommonTools) --- }
+
+function MakeFileSysOKFolderName(const AName: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(AName) do
+    if (AName[i] = ' ') or SFNAllowedByte(Ord(AName[i])) then
+      Result := Result + AName[i];
+  if Result = '' then Result := 'Game';
+end;
+
+procedure SFNGetMediaFileList(const Folder: string;
+  const Exts: array of string; St: TStringList);
+var
+  Rec: TSearchRec;
+  Dir, Ext: string;
+  i: Integer;
+begin
+  Dir := IncludeTrailingPathDelimiter(Folder);
+  St.Clear;
+  if FindFirst(Dir + '*', faAnyFile, Rec) = 0 then
+  try
+    repeat
+      if (Rec.Name <> '.') and (Rec.Name <> '..') and
+         ((Rec.Attr and faDirectory) = 0) then
+      begin
+        Ext := Copy(ExtractFileExt(Rec.Name), 2, MaxInt);
+        for i := Low(Exts) to High(Exts) do
+          if SameText(Ext, Exts[i]) then
+          begin
+            St.Add(Rec.Name);
+            Break;
+          end;
+      end;
+    until FindNext(Rec) <> 0;
+  finally
+    SysUtils.FindClose(Rec);
+  end;
+  St.Sort;
+end;
+
+function RenameAllFiles(const Folder, Expression, GameName: string;
+  RenameFiles: TRenameFiles; ShowNoFilesInfo: Boolean;
+  out Err: string): Boolean;
+const
+  RequiredPlaceholders: array[0..1] of string = ('%N', '%E');
+  ScreenshotExts: array[0..4] of string = ('jpg', 'jpeg', 'png', 'gif', 'bmp');
+  SoundsExts: array[0..4] of string = ('wav', 'mp3', 'ogg', 'mid', 'midi');
+  VideosExts: array[0..4] of string = ('avi', 'mpeg', 'mpg', 'wmv', 'asf');
+var
+  i, j, NumWidth: Integer;
+  St: TStringList;
+  Template, NewName, Nr, Ext, Dir, S: string;
+begin
+  Result := False;
+  Err := '';
+  Dir := IncludeTrailingPathDelimiter(Folder);
+
+  for i := Low(RequiredPlaceholders) to High(RequiredPlaceholders) do
+    if Pos(RequiredPlaceholders[i], Expression) = 0 then
+    begin
+      Err := Format(LangStr('RenameAll', 'PlaceholderError',
+        'There has to be the %s placeholder in the rename expression string.'),
+        [RequiredPlaceholders[i]]);
+      Exit;
+    end;
+
+  St := TStringList.Create;
+  try
+    case RenameFiles of
+      rfScreenshots: SFNGetMediaFileList(Dir, ScreenshotExts, St);
+      rfSounds: SFNGetMediaFileList(Dir, SoundsExts, St);
+      rfVideos: SFNGetMediaFileList(Dir, VideosExts, St);
+    else
+      Exit;
+    end;
+
+    Result := True;
+    if St.Count = 0 then
+    begin
+      if ShowNoFilesInfo then
+        Err := Format(LangStr('RenameAll', 'NoFiles',
+          'There are no files in the folder %s to be renamed.'),
+          [Folder]);
+      Exit;
+    end;
+
+    Template := Expression;
+    i := Pos('%P', Template);
+    if i > 0 then
+      Template := Copy(Template, 1, i - 1) +
+        MakeFileSysOKFolderName(GameName) + Copy(Template, i + 2, MaxInt);
+
+    NumWidth := Length(IntToStr(St.Count));
+    for i := 0 to St.Count - 1 do
+    begin
+      NewName := Template;
+      Ext := ExtractFileExt(St[i]);
+      if (Ext <> '') and (Ext[1] = '.') then Ext := Copy(Ext, 2, MaxInt);
+      Nr := IntToStr(i + 1);
+      while Length(Nr) < NumWidth do Nr := '0' + Nr;
+      j := Pos('%N', NewName);
+      if j > 0 then
+        NewName := Copy(NewName, 1, j - 1) + Nr + Copy(NewName, j + 2, MaxInt);
+      j := Pos('%E', NewName);
+      if j > 0 then
+        NewName := Copy(NewName, 1, j - 1) + Ext + Copy(NewName, j + 2, MaxInt);
+
+      if St[i] = NewName then Continue;
+
+      { Ciljno ime vec koriste kasniji fajlovi: prvo ih pomjeri }
+      for j := i + 1 to St.Count - 1 do
+      begin
+        if SameText(NewName, St[j]) then
+        begin
+          S := ExtractFileExt(St[j]);
+          if S = '' then S := '.';
+          S := Copy(St[j], 1, Length(St[j]) - Length(S)) + '_' +
+            IntToStr(j + 1) + S;
+          RenameFile(Dir + St[j], Dir + S);
+          St[j] := S;
+        end;
+      end;
+
+      RenameFile(Dir + St[i], Dir + NewName);
+      St[i] := NewName;
+    end;
+  finally
+    St.Free;
+  end;
 end;
 
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;

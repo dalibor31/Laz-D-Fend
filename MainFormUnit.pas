@@ -12,9 +12,17 @@ interface
 
 uses
   Classes, SysUtils, Types, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
-  ComCtrls, ExtCtrls, Buttons, Process, GameProfileUnit;
+  ComCtrls, ExtCtrls, Buttons, Process, GameProfileUnit, DosBoxUnit;
 
 type
+  { Screenshot galerija: TPanel umjesto TPaintBox-a, da desni klik
+    (popup meni) radi i na GTK2 (graphic kontrole ne dobijaju
+    button-3 evente ni PopupMenu obradu). Crtanje delegira formi. }
+  TScreenshotPanel = class(TPanel)
+  protected
+    procedure Paint; override;
+  end;
+
   TMainForm = class(TForm)
     MainMenu1: TMainMenu;
     MenuFile: TMenuItem;
@@ -88,7 +96,7 @@ type
     TabNotes: TTabSheet;
     TabData: TTabSheet;
     ScreenshotScroll: TScrollBox;
-    ScreenshotPaint: TPaintBox;
+    ScreenshotPaint: TScreenshotPanel;
     lblScreenshotsInfo: TLabel;
     lblSoundsInfo: TLabel;
     lblVideosInfo: TLabel;
@@ -109,6 +117,12 @@ type
     PopupDelete: TMenuItem;
     PopupFavorite: TMenuItem;
     PopupOpenInEditor: TMenuItem;
+    PopupScreenshots: TPopupMenu;
+    PopupScrRenameAll: TMenuItem;
+    PopupSounds: TPopupMenu;
+    PopupSndRenameAll: TMenuItem;
+    PopupVideos: TPopupMenu;
+    PopupVidRenameAll: TMenuItem;
     OpenDialogExe: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
@@ -140,6 +154,13 @@ type
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
     procedure PopupOpenInEditorClick(Sender: TObject);
+    procedure RenameAllScrClick(Sender: TObject);
+    procedure RenameAllSndClick(Sender: TObject);
+    procedure RenameAllVidClick(Sender: TObject);
+    procedure ScrPopupPopup(Sender: TObject);
+    procedure SndPopupPopup(Sender: TObject);
+    procedure VidPopupPopup(Sender: TObject);
+    procedure RenameMediaWithDialog(AKind: TRenameFiles);
     procedure RunClick(Sender: TObject);
     procedure RunSetupClick(Sender: TObject);
     procedure MenuRunScummVMClick(Sender: TObject);
@@ -262,7 +283,7 @@ uses
 {$IFDEF WINDOWS}
   Windows, ShellAPI, Registry,
 {$ENDIF}
-  ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, DosBoxUnit, PrgSetupUnit,
+  ProfileEditorFormUnit, SetupFormUnit, WizardFormUnit, PrgSetupUnit,
   DataReaderFormUnit, DialogIconsUnit, FileExportFormUnit, ScummVMUnit, md5,
   ViewImageFormUnit, ProfileMountEditorFormUnit, ScanGamesFolderFormUnit,
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
@@ -1459,6 +1480,12 @@ begin
   if PopupOpenInEditor <> nil then
     PopupOpenInEditor.Caption :=
       LangStr('QuickStarter', 'Menu.OpenInTextEditor', 'Open in text editor');
+  if PopupScrRenameAll <> nil then
+    PopupScrRenameAll.Caption := LangStr('Menu', 'ScreenshotPopup.RenameAll', 'Rename &all...');
+  if PopupSndRenameAll <> nil then
+    PopupSndRenameAll.Caption := LangStr('Menu', 'ScreenshotPopup.RenameAll', 'Rename &all...');
+  if PopupVidRenameAll <> nil then
+    PopupVidRenameAll.Caption := LangStr('Menu', 'ScreenshotPopup.RenameAll', 'Rename &all...');
   if btnRun <> nil then btnRun.Caption := LangStr('Menu', 'Button.Run', 'Run');
   if btnRunSetup <> nil then btnRunSetup.Caption := LangStr('Menu', 'Button.RunSetup', 'Run setup');
   if btnAdd <> nil then btnAdd.Caption := LangStr('Menu', 'Button.Add', 'Add...');
@@ -1606,6 +1633,16 @@ begin
     end
     else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
     else if Arg = '--test-form=packages' then PackagesClick(Self)
+    else if Arg = '--test-form=renameall' then
+    begin
+      for j := 0 to GamesListView.Items.Count - 1 do
+        if SameText(GamesListView.Items[j].Caption, '1942 Pacific Air War') then
+        begin
+          GamesListView.Selected := GamesListView.Items[j];
+          Break;
+        end;
+      RenameMediaWithDialog(rfScreenshots);
+    end
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
@@ -2823,6 +2860,189 @@ begin
       'Set a text editor path in Program options > Text editor.');
 end;
 
+{ S2: Rename All dialog (oracle RenameAllScreenshotsFormUnit,
+  forma gradjena u kodu) + RenameMediaFiles tok }
+procedure TMainForm.RenameMediaWithDialog(AKind: TRenameFiles);
+
+  function ShowDialog(var AExpr: string; var AAllProfiles: Boolean;
+    AOnlyAll: Boolean): Boolean;
+  var
+    F: TForm;
+    Info: TLabel;
+    Edt: TEdit;
+    RadThis, RadAll: TRadioButton;
+    BtnOk, BtnCancel: TBitBtn;
+    CapKey, CapDef: string;
+  begin
+    Result := False;
+    case AKind of
+      rfScreenshots: begin CapKey := 'Screenshots'; CapDef := 'Rename all screenshots'; end;
+      rfSounds: begin CapKey := 'Sounds'; CapDef := 'Rename all sounds'; end;
+    else
+      CapKey := 'Videos'; CapDef := 'Rename all videos';
+    end;
+    F := TForm.Create(Self);
+    try
+      F.Caption := LangStr('RenameAll', CapKey, CapDef);
+      F.BorderStyle := bsDialog;
+      F.Position := poScreenCenter;
+      F.Width := 560;
+      F.Height := 212;
+      Info := TLabel.Create(F);
+      Info.Parent := F;
+      Info.Left := 12;
+      Info.Top := 12;
+      Info.Width := 520;
+      Info.Height := 36;
+      Info.WordWrap := True;
+      Info.Caption := LangStr('RenameAll', 'Scheme',
+        'Use "%P" for the name of the profile, "%N" for the number and "%E" for the extension.');
+      Edt := TEdit.Create(F);
+      Edt.Parent := F;
+      Edt.Left := 12;
+      Edt.Top := 56;
+      Edt.Width := 520;
+      Edt.Height := 26;
+      Edt.Text := PrgSetup.RenameAllExpression;
+      RadThis := TRadioButton.Create(F);
+      RadThis.Parent := F;
+      RadThis.Left := 12;
+      RadThis.Top := 92;
+      RadThis.Width := 520;
+      RadThis.Height := 26;
+      RadThis.Caption := LangStr('RenameAll', 'ThisProfile',
+        'Rename all files in the selected profile');
+      RadAll := TRadioButton.Create(F);
+      RadAll.Parent := F;
+      RadAll.Left := 12;
+      RadAll.Top := 120;
+      RadAll.Width := 520;
+      RadAll.Height := 26;
+      RadAll.Caption := LangStr('RenameAll', 'AllProfiles',
+        'Rename all files in all profiles');
+      if AOnlyAll then
+      begin
+        RadThis.Enabled := False;
+        RadAll.Checked := True;
+        RadAll.Enabled := False;
+      end
+      else
+        RadThis.Checked := True;
+      BtnOk := TBitBtn.Create(F);
+      BtnOk.Parent := F;
+      BtnOk.Left := 336;
+      BtnOk.Top := 156;
+      BtnOk.Width := 100;
+      BtnOk.Height := 30;
+      BtnOk.Caption := LangStr('Global', 'OK', 'OK');
+      BtnOk.ModalResult := mrOk;
+      SetBtnGlyph(BtnOk, 'accept.gif');
+      BtnCancel := TBitBtn.Create(F);
+      BtnCancel.Parent := F;
+      BtnCancel.Left := 444;
+      BtnCancel.Top := 156;
+      BtnCancel.Width := 100;
+      BtnCancel.Height := 30;
+      BtnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
+      BtnCancel.ModalResult := mrCancel;
+      SetBtnGlyph(BtnCancel, 'door_in.gif');
+      if F.ShowModal = mrOk then
+      begin
+        AExpr := Edt.Text;
+        AAllProfiles := RadAll.Checked;
+        Result := True;
+      end;
+    finally
+      F.Free;
+    end;
+  end;
+
+var
+  P: TGameProfile;
+  Expr: string;
+  AllProf: Boolean;
+  Folder, Err: string;
+  i: Integer;
+  PP: TGameProfile;
+begin
+  P := SelectedProfile;
+  if not ShowDialog(Expr, AllProf, P = nil) then Exit;
+  PrgSetup.RenameAllExpression := Expr;
+  { placeholder provjera unaprijed da se kod AllProfiles ne bi
+    greska prikazala po profilu }
+  if Pos('%N', Expr) = 0 then
+  begin
+    ShowMessage(Format(LangStr('RenameAll', 'PlaceholderError',
+      'There has to be the %s placeholder in the rename expression string.'),
+      ['%N']));
+    Exit;
+  end;
+  if Pos('%E', Expr) = 0 then
+  begin
+    ShowMessage(Format(LangStr('RenameAll', 'PlaceholderError',
+      'There has to be the %s placeholder in the rename expression string.'),
+      ['%E']));
+    Exit;
+  end;
+  if AllProf then
+  begin
+    for i := 0 to FProfiles.Count - 1 do
+    begin
+      PP := TGameProfile(FProfiles[i]);
+      if Trim(PP.CaptureDir) = '' then Continue;
+      Folder := PP.ResolvePath(PP.CaptureDir);
+      if DirectoryExists(Folder) then
+        RenameAllFiles(Folder, Expr, PP.Name, AKind, False, Err);
+    end;
+  end
+  else
+  begin
+    if P = nil then Exit;
+    if Trim(P.CaptureDir) = '' then
+    begin
+      ShowMessage('The selected profile has no capture folder.');
+      Exit;
+    end;
+    Folder := P.ResolvePath(P.CaptureDir);
+    if not RenameAllFiles(Folder, Expr, P.Name, AKind, True, Err) then
+      ShowMessage(Err)
+    else if Err <> '' then
+      ShowMessage(Err);
+  end;
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.RenameAllScrClick(Sender: TObject);
+begin
+  RenameMediaWithDialog(rfScreenshots);
+end;
+
+procedure TMainForm.RenameAllSndClick(Sender: TObject);
+begin
+  RenameMediaWithDialog(rfSounds);
+end;
+
+procedure TMainForm.RenameAllVidClick(Sender: TObject);
+begin
+  RenameMediaWithDialog(rfVideos);
+end;
+
+procedure TMainForm.ScrPopupPopup(Sender: TObject);
+begin
+  PopupScrRenameAll.Enabled := (FThumbFiles <> nil) and
+    (FThumbFiles.Count > 0);
+end;
+
+procedure TMainForm.SndPopupPopup(Sender: TObject);
+begin
+  PopupSndRenameAll.Enabled := SoundListView.Items.Count > 0;
+end;
+
+procedure TMainForm.VidPopupPopup(Sender: TObject);
+begin
+  PopupVidRenameAll.Enabled := VideoListView.Items.Count > 0;
+end;
+
 procedure TMainForm.FavoriteClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -3358,18 +3578,29 @@ end;
 
 { Galerija: PaintBox crta thumbnails u kolone 176x140
   (GTK owner-draw ListBox/ListView is not called reliably, zato rucno) }
+procedure TScreenshotPanel.Paint;
+begin
+  inherited Paint;
+  if Owner is TMainForm then
+    TMainForm(Owner).ScreenshotBoxPaint(Self);
+end;
+
 procedure TMainForm.ScreenshotBoxPaint(Sender: TObject);
 var
   i, Cols, Col, Row, X, Y: Integer;
   Bmp: Graphics.TBitmap;
   CapStart: Integer;
+  Pnl: TScreenshotPanel;
+  Cnv: TCanvas;
 begin
-  ScreenshotPaint.Canvas.Brush.Color := clWindow;
-  ScreenshotPaint.Canvas.Font.Color := clWindowText;
-  ScreenshotPaint.Canvas.FillRect(ScreenshotPaint.ClientRect);
+  Pnl := Sender as TScreenshotPanel;
+  Cnv := Pnl.Canvas;
+  Cnv.Brush.Color := clWindow;
+  Cnv.Font.Color := clWindowText;
+  Cnv.FillRect(Pnl.ClientRect);
 
   if (FThumbs = nil) or (FThumbs.Count = 0) then Exit;
-  Cols := ScreenshotPaint.Width div 176;
+  Cols := Pnl.Width div 176;
   if Cols < 1 then Cols := 1;
   for i := 0 to FThumbs.Count - 1 do
   begin
@@ -3378,10 +3609,10 @@ begin
     X := 4 + Col * 176;
     Y := 4 + Row * 140;
     Bmp := Graphics.TBitmap(FThumbs[i]);
-    ScreenshotPaint.Canvas.Draw(X + (160 - Bmp.Width) div 2, Y, Bmp);
-    CapStart := X + (160 - ScreenshotPaint.Canvas.TextWidth(FThumbFiles[i])) div 2;
+    Cnv.Draw(X + (160 - Bmp.Width) div 2, Y, Bmp);
+    CapStart := X + (160 - Cnv.TextWidth(FThumbFiles[i])) div 2;
     if CapStart < X then CapStart := X;
-    ScreenshotPaint.Canvas.TextOut(CapStart, Y + 104, FThumbFiles[i]);
+    Cnv.TextOut(CapStart, Y + 104, FThumbFiles[i]);
   end;
 end;
 

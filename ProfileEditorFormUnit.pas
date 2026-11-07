@@ -197,6 +197,7 @@ uses
 procedure TProfileEditorForm.InternetClick(Sender: TObject);
 var
   NM, GN, DV, PB, YR, NT, CaptureDir, AbsBase, StoredCapture: string;
+  NC: Integer;
 begin
   CaptureDir := '';
   StoredCapture := '';
@@ -211,6 +212,19 @@ begin
     if FProfile <> nil then AbsBase := FProfile.BaseDir;
     if AbsBase = '' then AbsBase := FindProgramDir;
     StoredCapture := '.\Capture\' + Trim(edtName.Text) + '\';
+    { IgnoreDirectoryCollisions (oracle GenerateScreenshotFolderName):
+      dok folder postoji, dodaj broj na kraju imena }
+    if PrgSetup <> nil then
+    begin
+      NC := 0;
+      while (not PrgSetup.IgnoreDirectoryCollisions) and
+            DirectoryExists(MakeAbsPath(StoredCapture, AbsBase)) do
+      begin
+        Inc(NC);
+        StoredCapture := '.\Capture\' + Trim(edtName.Text) +
+          IntToStr(NC) + '\';
+      end;
+    end;
     CaptureDir := MakeAbsPath(StoredCapture, AbsBase);
   end;
   if ShowTGDBDataReader(Self, Trim(edtName.Text), CaptureDir,
@@ -223,7 +237,10 @@ begin
     if YR <> '' then edtYear.Text := YR;
     if NT <> '' then memoNotes.Text := NT;
     if (StoredCapture <> '') and (Trim(edtCaptureDir.Text) = '') then
-      edtCaptureDir.Text := '.\Capture\' + Trim(edtName.Text) + '\';
+      if NM = '' then
+        edtCaptureDir.Text := StoredCapture
+      else
+        edtCaptureDir.Text := '.\Capture\' + Trim(edtName.Text) + '\';
   end;
 end;
 

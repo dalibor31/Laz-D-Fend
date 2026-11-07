@@ -170,16 +170,42 @@ end;
 
 function LangDisplayName(const AFileName: string): string;
 var
-  Values: TStringList;
+  Lines: TStringList;
+  i, Eq: Integer;
+  Line, Section: string;
 begin
   Result := ChangeFileExt(AFileName, '');
-  Values := TStringList.Create;
+  Lines := TStringList.Create;
   try
-    LoadLangFileInto(LangDir + AFileName, Values);
-    if Values.Values['languagefileinfo.localLanguageName'] <> '' then
-      Result := Values.Values['languagefileinfo.localLanguageName'];
+    try
+      Lines.LoadFromFile(LangDir + AFileName);
+    except
+      Exit;
+    end;
+    { Trazi samo [LanguageFileInfo] LocalLanguageName (blizu pocetka
+      fajla) i staje cim ga nadje - puni parse cijelog fajla po
+      svakom jeziku (16x) je prespor. }
+    Section := '';
+    for i := 0 to Lines.Count - 1 do
+    begin
+      Line := Trim(CP1252ToUTF8(Lines[i]));
+      if Line = '' then Continue;
+      if (Line[1] = '[') and (Pos(']', Line) > 0) then
+      begin
+        Section := LowerCase(Trim(Copy(Line, 2, Pos(']', Line) - 2)));
+        Continue;
+      end;
+      if Section <> 'languagefileinfo' then Continue;
+      Eq := Pos('=', Line);
+      if Eq <= 1 then Continue;
+      if SameText(Trim(Copy(Line, 1, Eq - 1)), 'LocalLanguageName') then
+      begin
+        Result := Trim(Copy(Line, Eq + 1, MaxInt));
+        Break;
+      end;
+    end;
   finally
-    Values.Free;
+    Lines.Free;
   end;
 end;
 

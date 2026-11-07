@@ -367,6 +367,10 @@ object MainForm: TMainForm
       Caption = 'Mark as favorite'
       OnClick = FavoriteClick
     end
+    object PopupOpenInEditor: TMenuItem
+      Caption = 'Open in text editor'
+      OnClick = PopupOpenInEditorClick
+    end
   end
   object MainMenu1: TMainMenu
     object MenuFile: TMenuItem

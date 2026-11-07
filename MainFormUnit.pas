@@ -108,6 +108,7 @@ type
     PopupEdit: TMenuItem;
     PopupDelete: TMenuItem;
     PopupFavorite: TMenuItem;
+    PopupOpenInEditor: TMenuItem;
     OpenDialogExe: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
@@ -138,6 +139,7 @@ type
     procedure DeleteClick(Sender: TObject);
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
+    procedure PopupOpenInEditorClick(Sender: TObject);
     procedure RunClick(Sender: TObject);
     procedure RunSetupClick(Sender: TObject);
     procedure MenuRunScummVMClick(Sender: TObject);
@@ -1454,6 +1456,9 @@ begin
   MI(MenuHelpContents, 'Help.HelpContent', '&Help contents');
   MI(MenuHelpUpdates, 'Help.SearchForUpdates', 'Check for &updates');
   MI(MenuHelpAbout, 'Help.About', '&About...');
+  if PopupOpenInEditor <> nil then
+    PopupOpenInEditor.Caption :=
+      LangStr('QuickStarter', 'Menu.OpenInTextEditor', 'Open in text editor');
   if btnRun <> nil then btnRun.Caption := LangStr('Menu', 'Button.Run', 'Run');
   if btnRunSetup <> nil then btnRunSetup.Caption := LangStr('Menu', 'Button.RunSetup', 'Run setup');
   if btnAdd <> nil then btnAdd.Caption := LangStr('Menu', 'Button.Add', 'Add...');
@@ -2796,6 +2801,26 @@ procedure TMainForm.MenuFileCreateConfClick(Sender: TObject);
 begin
   if ShowCreateConfDialog(Self, FProfiles) then
     SetStatus('Conf files created');
+end;
+
+{ S5: .prof izabrane igre u eksternom tekst editoru
+  (Oracle OpenFileInEditor ekvivalent u glavnoj formi) }
+procedure TMainForm.PopupOpenInEditorClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if (P.ProfileFile = '') or not FileExists(P.ProfileFile) then
+  begin
+    ShowMessage('Profile file not found:' + LineEnding +
+      P.ProfileFile);
+    Exit;
+  end;
+  if not OpenFileInTextEditor(P.ProfileFile) then
+    ShowMessage('Could not open the profile in a text editor.' +
+      LineEnding + LineEnding +
+      'Set a text editor path in Program options > Text editor.');
 end;
 
 procedure TMainForm.FavoriteClick(Sender: TObject);

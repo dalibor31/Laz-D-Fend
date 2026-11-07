@@ -374,6 +374,8 @@ type
   TTextEditorPage = class(TSetupPage)
   private
     FPathEdit: TEdit;
+    FFallbackCheck: TCheckBox;
+    FFixWrapCheck: TCheckBox;
     procedure FileBrowseClick(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
@@ -2722,7 +2724,7 @@ end;
 
 constructor TTextEditorPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Text editor';
+  FTitle := LangStr('SetupForm', 'TextEditor', 'Text editor');
   FDescription := 'External text editor used for configuration files.';
   inherited Create(AOwner);
   InitializePage;
@@ -2731,6 +2733,16 @@ end;
 procedure TTextEditorPage.BuildPage;
 begin
   AddPathRow('Text editor:', 78, 0, FPathEdit, @FileBrowseClick);
+  FFallbackCheck := AddCheckBox(
+    LangStr('SetupForm', 'TextEditor.Default.Fallback',
+      'If no default editor is registered for a given file type, the default text editor is used'),
+    16, 124, 720);
+  FFallbackCheck.Height := 26;
+  FFixWrapCheck := AddCheckBox(
+    LangStr('SetupForm', 'TextEditor.FixLineWrap',
+      'Automatically fix line wrap on opening files if needed'),
+    16, 152, 470);
+  FFixWrapCheck.Height := 26;
 end;
 
 procedure TTextEditorPage.FileBrowseClick(Sender: TObject);
@@ -2752,16 +2764,22 @@ end;
 procedure TTextEditorPage.LoadSettings;
 begin
   FPathEdit.Text := PrgSetup.TextEditor;
+  FFallbackCheck.Checked := PrgSetup.FileTypeFallbackForEditor;
+  FFixWrapCheck.Checked := PrgSetup.AutoFixLineWrap;
 end;
 
 procedure TTextEditorPage.SaveSettings;
 begin
   PrgSetup.TextEditor := Trim(FPathEdit.Text);
+  PrgSetup.FileTypeFallbackForEditor := FFallbackCheck.Checked;
+  PrgSetup.AutoFixLineWrap := FFixWrapCheck.Checked;
 end;
 
 procedure TTextEditorPage.RestoreDefaults;
 begin
   FPathEdit.Text := '';
+  FFallbackCheck.Checked := True;
+  FFixWrapCheck.Checked := False;
 end;
 
 { TWaveEncoderPage }

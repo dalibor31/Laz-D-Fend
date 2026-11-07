@@ -54,6 +54,13 @@ function ImportConfFileToProfile(const AConfFile: string;
 { Razdvaja command line parametre poštujući navodnike }
 procedure AddCommandLineParams(Params: TStrings; const S: string);
 function FileMD5Hex(const AFileName: string): string;
+{ S5 (oracle CommonTools): ako fajl (.bat/.txt/.nfo/.diz/.1st/.ini/
+  .prof/.conf) ima LF bez CR, prepisuje ga sa CRLF zavrsetcima. }
+procedure TestAndFixLineWrap(const FileName: string);
+{ S5 (oracle CommonTools.OpenFileInEditor): AutoFixLineWrap pa
+  otvaranje u tekstualnom editoru (custom iz podesavanja, inace
+  sistemski default). Vraca False kad fajl fali ili editor nece da krene. }
+function OpenFileInTextEditor(const FileName: string): Boolean;
 function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
   out AStored, AActual: string): Boolean;
 
@@ -61,7 +68,7 @@ implementation
 
 uses md5
 {$IFDEF WINDOWS}
-  , Windows
+  , Windows, ShellAPI
 {$ENDIF}
   ;
 
@@ -2679,6 +2686,179 @@ end;
 function DOSBoxProcessActive: Boolean;
 begin
   Result := (LastDOSBoxProc <> nil) and LastDOSBoxProc.Active;
+end;
+
+{ --- S5: TestAndFixLineWrap / OpenFileInTextEditor (oracle CommonTools) --- }
+
+procedure TestAndFixLineWrap(const FileName: string);
+var
+  Ext: string;
+  FS: TFileStream;
+  Data: string;
+  i: Integer;
+  NeedFix: Boolean;
+  Lines: TStringList;
+  OutStr: string;
+begin
+  Ext := UpperCase(ExtractFileExt(FileName));
+  if (Ext <> '.BAT') and (Ext <> '.TXT') and (Ext <> '.NFO') and
+     (Ext <> '.DIZ') and (Ext <> '.1ST') and (Ext <> '.INI') and
+     (Ext <> '.PROF') and (Ext <> '.CONF') then Exit;
+  NeedFix := False;
+  try
+    FS := TFileStream.Create(FileName, fmOpenRead);
+    try
+      SetLength(Data, FS.Size);
+      if FS.Size > 0 then
+        FS.ReadBuffer(Data[1], FS.Size);
+    finally
+      FS.Free;
+    end;
+  except
+    Exit;
+  end;
+  for i := 2 to Length(Data) do
+    if (Data[i] = #10) and (Data[i - 1] <> #13) then
+    begin
+      NeedFix := True;
+      Break;
+    end;
+  if not NeedFix then Exit;
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(FileName);
+    OutStr := '';
+    for i := 0 to Lines.Count - 1 do
+      OutStr := OutStr + Lines[i] + #13#10;
+  finally
+    Lines.Free;
+  end;
+  FS := TFileStream.Create(FileName, fmCreate);
+  try
+    if Length(OutStr) > 0 then
+      FS.WriteBuffer(OutStr[1], Length(OutStr));
+  finally
+    FS.Free;
+  end;
+end;
+
+function FindExeInPathSL(const AName: string): string;
+var
+  PathEnv, Dir: string;
+  i, Len: Integer;
+  Sep: Char;
+begin
+  Result := '';
+{$IFDEF WINDOWS}
+  Sep := ';';
+{$ELSE}
+  Sep := ':';
+{$ENDIF}
+  PathEnv := SysUtils.GetEnvironmentVariable('PATH');
+  i := 1;
+  while i <= Length(PathEnv) do
+  begin
+    Len := Pos(Sep, Copy(PathEnv, i, Length(PathEnv)));
+    if Len = 0 then Len := Length(PathEnv) - i + 2;
+    Dir := Copy(PathEnv, i, Len - 1);
+    if Dir <> '' then
+    begin
+      if FileExists(Dir + PathDelim + AName) then
+      begin
+        Result := Dir + PathDelim + AName;
+        Exit;
+      end;
+    end;
+    i := i + Len;
+  end;
+end;
+
+function OpenFileInTextEditor(const FileName: string): Boolean;
+var
+  Editor, S, Cmd: string;
+  Proc: TProcess;
+  P: Integer;
+begin
+  Result := False;
+  if not FileExists(FileName) then Exit;
+  if (PrgSetup <> nil) and PrgSetup.AutoFixLineWrap then
+    TestAndFixLineWrap(FileName);
+
+  Editor := '';
+  if PrgSetup <> nil then
+  begin
+    S := Trim(UpperCase(PrgSetup.TextEditor));
+    if (S <> '') and (S <> 'NOTEPAD') and (S <> 'NOTEPAD.EXE') then
+    begin
+      Editor := MakeAbsPath(PrgSetup.TextEditor, PrgSetup.BaseDir);
+      if not FileExists(Editor) then Editor := '';
+    end;
+  end;
+
+  if Editor = '' then
+  begin
+    { Sistemski default editor za tip fajla. Na Windowsu
+      ShellExecute koristi asocijaciju tipa (sto je i oracleov
+      GetDefaultEditor preko registra); na Linuxu xdg-open.
+      FileTypeFallbackForEditor ovdje ne mijenja izbor jer kod
+      nas nema registra tipova kao kod oraclea - zastavica se
+      ipak cuva i cita (paritet podesavanja). }
+{$IFDEF WINDOWS}
+    Result := ShellExecute(0, 'open', PChar(FileName), nil,
+      PChar(ExtractFilePath(FileName)), SW_SHOW) > 32;
+    Exit;
+{$ELSE}
+    Editor := SysUtils.GetEnvironmentVariable('EDITOR');
+    if (Editor = '') or not FileExists(Editor) then
+      Editor := FindExeInPathSL('xdg-open');
+    if Editor = '' then Exit;
+{$ENDIF}
+  end;
+
+  P := Pos('%1', Editor);
+  if P > 0 then
+  begin
+    Cmd := Copy(Editor, 1, P - 1) + '"' + FileName + '"' +
+      Copy(Editor, P + 2, MaxInt);
+{$IFDEF UNIX}
+    Proc := TProcess.Create(nil);
+    try
+      Proc.Executable := '/bin/sh';
+      Proc.Parameters.Add('-c');
+      Proc.Parameters.Add('nohup ' + Cmd + ' >/dev/null 2>&1 &');
+      Proc.Execute;
+      Result := True;
+    except
+      Result := False;
+    end;
+    Proc.Free;
+{$ELSE}
+    { Windows: Cmd je vec kompletna komanda sa zamijenjenim %1 }
+    Result := WinExec(PChar(Cmd), SW_SHOW) > 31;
+{$ENDIF}
+    Exit;
+  end;
+
+  Proc := TProcess.Create(nil);
+  try
+{$IFDEF UNIX}
+    Proc.Executable := '/bin/sh';
+    Proc.Parameters.Add('-c');
+    Proc.Parameters.Add('nohup "$1" "$2" >/dev/null 2>&1 &');
+    Proc.Parameters.Add('lazdfend-editor');
+    Proc.Parameters.Add(Editor);
+    Proc.Parameters.Add(FileName);
+    Proc.Options := [poWaitOnExit];
+{$ELSE}
+    Proc.Executable := Editor;
+    Proc.Parameters.Add(FileName);
+{$ENDIF}
+    Proc.Execute;
+    Result := True;
+  except
+    Result := False;
+  end;
+  Proc.Free;
 end;
 
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;

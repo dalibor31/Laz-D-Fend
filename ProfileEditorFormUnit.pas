@@ -141,6 +141,7 @@ type
     OpenDialogIcon: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure WrapTabInScrollBox(ATab: TTabSheet; const AName: string);
+    procedure SetCaptionByName(const AName, AText: string);
     procedure FormShow(Sender: TObject);
     procedure btnOkClick(Sender: TObject);
     procedure BrowseIconClick(Sender: TObject);
@@ -278,6 +279,15 @@ begin
       ATab.Controls[i].Parent := SB;
 end;
 
+procedure TProfileEditorForm.SetCaptionByName(const AName, AText: string);
+var
+  C: TComponent;
+begin
+  C := FindComponent(AName);
+  if C is TLabel then TLabel(C).Caption := AText
+  else if C is TCheckBox then TCheckBox(C).Caption := AText;
+end;
+
 procedure TProfileEditorForm.FormShow(Sender: TObject);
 var
   B: TBitBtn;
@@ -380,7 +390,7 @@ begin
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 278;
-    Lbl.Caption := 'Machine:';
+    Lbl.Caption := LangStr('GameSetup', 'Video', 'Machine:');
     FMachineCombo := TComboBox.Create(Self);
     FMachineCombo.Name := 'cbMachineEdit';
     FMachineCombo.Parent := TabDOSBox;
@@ -439,7 +449,7 @@ begin
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 400;
-    Lbl.Caption := 'Keymapper config file:';
+    Lbl.Caption := LangStr('SetupForm', 'DOSBoxKeymapper', 'Keymapper config file:');
     FMapperEdit := TEdit.Create(Self);
     FMapperEdit.Name := 'edtMapperEdit';
     FMapperEdit.Parent := TabDOSBox;
@@ -461,7 +471,7 @@ begin
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 432;
-    Lbl.Caption := 'DOSBox language file:';
+    Lbl.Caption := LangStr('SetupForm', 'DOSBoxLanguage', 'DOSBox language file:');
     FLangCombo := TComboBox.Create(Self);
     FLangCombo.Name := 'cbLangEdit';
     FLangCombo.Parent := TabDOSBox;
@@ -557,6 +567,70 @@ begin
   btnMountDelete.Caption := LangStr('ProfileEditorForm', 'Mounting.Del', 'Delete');
   btnMountDeleteAll.Caption := LangStr('ProfileEditorForm', 'Mounting.DelAll', 'Delete all');
 
+  { H1b: labeli polja iz jezika (oracle [ProfileEditorForm] +
+    [GameSetup] kljucevi; defaulti = trenutni engleski) }
+  Caption := LangStr('ProfileEditorForm', 'Caption', 'Profile editor');
+  TabSound.Caption := LangStr('ProfileEditorForm', 'SoundSheet', 'Sound');
+  lblName.Caption := LangStr('ProfileEditorForm', 'ProfileName', 'Name:');
+  lblGenre.Caption := LangStr('GameSetup', 'Genre', 'Genre:');
+  lblDeveloper.Caption := LangStr('GameSetup', 'Developer', 'Developer:');
+  lblPublisher.Caption := LangStr('GameSetup', 'Publisher', 'Publisher:');
+  lblYear.Caption := LangStr('GameSetup', 'Year', 'Year:');
+  chkFavorite.Caption := LangStr('Menu', 'Profile.MarkAsFavorite', 'Mark as favorite');
+  lblNotes.Caption := LangStr('GameSetup', 'Notes', 'Notes:');
+  lblGameExe.Caption := LangStr('ProfileEditorForm', 'GameEXE', 'Game executable:');
+  lblGameParams.Caption := LangStr('ProfileEditorForm', 'GameParameters', 'Game parameters:');
+  lblSetupExe.Caption := LangStr('ProfileEditorForm', 'SetupEXE', 'Setup executable:');
+  lblDataDir.Caption := LangStr('GameSetup', 'DataDir', 'Data folder:');
+  lblCaptureDir.Caption := LangStr('ProfileEditorForm', 'CaptureFolder', 'Capture folder:');
+  chkFullscreen.Caption := LangStr('GameSetup', 'StartFullscreen', 'Start fullscreen');
+  lblWindowRes.Caption := LangStr('GameSetup', 'Resolution.Window', 'Window resolution:');
+  lblFullscreenRes.Caption := LangStr('GameSetup', 'Resolution.Fullscreen', 'Fullscreen resolution:');
+  lblOutput.Caption := LangStr('GameSetup', 'Render', 'Output:');
+  lblCore.Caption := LangStr('GameSetup', 'Core', 'Core:');
+  lblCycles.Caption := LangStr('GameSetup', 'Cycles', 'Cycles:');
+  lblMemory.Caption := LangStr('GameSetup', 'Memory', 'Memory (MB):');
+  lblSBType.Caption := LangStr('GameSetup', 'Sblaster', 'Sound Blaster type:');
+  lblOPLMode.Caption := LangStr('GameSetup', 'Oplmode', 'OPL mode:');
+  lblMIDIDevice.Caption := LangStr('ProfileEditorForm', 'Sound.MIDI.Device', 'MIDI device:');
+  lblMounts.Caption := LangStr('ProfileEditorForm', 'MountingSheet', 'Mounts:');
+  lblAutoexec.Caption := LangStr('ProfileEditorForm', 'Autoexec.AutoexecBat', 'Autoexec commands:');
+  SetCaptionByName('lblSvmGameHdr', LangStr('ProfileEditorForm', 'ScummVM.Game', 'Game'));
+  SetCaptionByName('lblSvmGamePath', LangStr('ProfileEditorForm', 'ScummVM.GameFolder', 'Game path:'));
+  SetCaptionByName('lblSvmGameZip', LangStr('ProfileEditorForm', 'ScummVM.GameZipFile', 'Zip file:'));
+  SetCaptionByName('lblSvmPlatform', LangStr('ProfileEditorForm', 'ScummVM.Platform', 'Platform:'));
+  SetCaptionByName('lblSvmLanguage', LangStr('ProfileEditorForm', 'ScummVM.Language', 'Language:'));
+  SetCaptionByName('lblSvmSavePath', LangStr('ProfileEditorForm', 'ScummVM.SavePath', 'Save path:'));
+  SetCaptionByName('lblSvmExtraPath', LangStr('ProfileEditorForm', 'ScummVM.ExtraPath', 'Extra path:'));
+  SetCaptionByName('lblSvmAutosave', LangStr('ProfileEditorForm', 'ScummVM.Autosave', 'Autosave (sec):'));
+  SetCaptionByName('lblSvmTalkSpeed', LangStr('ProfileEditorForm', 'ScummVM.TextSpeed', 'Talk speed:'));
+  SetCaptionByName('lblSvmParams', LangStr('ProfileEditorForm', 'ScummVMGame.AdditionalParameters', 'Parameters:'));
+  SetCaptionByName('chkSvmSubtitles', LangStr('ProfileEditorForm', 'ScummVM.Subtitles', 'Subtitles'));
+  SetCaptionByName('chkSvmConfirmExit', LangStr('ProfileEditorForm', 'ScummVM.ConfirmExit', 'Confirm exit'));
+  SetCaptionByName('chkSvmAltIntro', LangStr('ProfileEditorForm', 'ScummVMGame.AltIntro', 'Alternate intro'));
+  SetCaptionByName('chkSvmObjectLabels', LangStr('ProfileEditorForm', 'ScummVMGame.ObjectLabels', 'Object labels'));
+  SetCaptionByName('chkSvmReverseStereo', LangStr('ProfileEditorForm', 'ScummVMGame.ReverseStereo', 'Reverse stereo'));
+  SetCaptionByName('chkSvmMusicMute', LangStr('ProfileEditorForm', 'ScummVMGame.MusicMute', 'Music mute'));
+  SetCaptionByName('chkSvmSFXMute', LangStr('ProfileEditorForm', 'ScummVMGame.SFXMute', 'SFX mute'));
+  SetCaptionByName('lblSvmGraphicsHdr', LangStr('ProfileEditorForm', 'GraphicsSheet', 'Graphics'));
+  SetCaptionByName('lblSvmFilter', LangStr('ProfileEditorForm', 'ScummVM.Filter', 'Filter:'));
+  SetCaptionByName('lblSvmRenderMode', LangStr('ProfileEditorForm', 'ScummVM.RenderMode', 'Render mode:'));
+  SetCaptionByName('lblSvmSoundHdr', LangStr('ProfileEditorForm', 'SoundSheet', 'Sound'));
+  SetCaptionByName('lblSvmMusicVol', LangStr('ProfileEditorForm', 'ScummVM.MusicVolume', 'Music volume:'));
+  SetCaptionByName('lblSvmSpeechVol', LangStr('ProfileEditorForm', 'ScummVM.SpeechVolume', 'Speech volume:'));
+  SetCaptionByName('lblSvmSFXVol', LangStr('ProfileEditorForm', 'ScummVM.SFXVolume', 'SFX volume:'));
+  SetCaptionByName('lblSvmMIDIGain', LangStr('ProfileEditorForm', 'ScummVM.MIDIGain', 'MIDI gain:'));
+  SetCaptionByName('lblSvmSampleRate', LangStr('ProfileEditorForm', 'Sound.SampleRate', 'Sample rate:'));
+  SetCaptionByName('lblSvmMusicDriver', LangStr('ProfileEditorForm', 'ScummVM.MusicDriver', 'Music driver:'));
+  SetCaptionByName('lblSvmWalkspeed', LangStr('ProfileEditorForm', 'ScummVMGame.Walkspeed', 'Walk speed:'));
+  SetCaptionByName('lblSvmGFXDetails', LangStr('ProfileEditorForm', 'ScummVMGame.GFXDetails', 'GFX details:'));
+  SetCaptionByName('lblSvmCDROM', LangStr('ProfileEditorForm', 'ScummVM.AudioCDDrive', 'CD drive (-1 saves off):'));
+  SetCaptionByName('lblSvmJoystick', LangStr('ProfileEditorForm', 'ScummVM.Joystick', 'Joystick (-1 saves off):'));
+  SetCaptionByName('chkSvmNativeMT32', LangStr('ProfileEditorForm', 'ScummVM.NativeMT32', 'Native MT-32'));
+  SetCaptionByName('chkSvmEnableGS', LangStr('ProfileEditorForm', 'ScummVM.EnableGS', 'Enable GS'));
+  SetCaptionByName('chkSvmMultiMIDI', LangStr('ProfileEditorForm', 'ScummVM.MultiMIDI', 'Multi MIDI'));
+  SetCaptionByName('chkSvmSpeechMute', LangStr('ProfileEditorForm', 'ScummVM.SpeechMute', 'Speech mute'));
+
   if FindComponent('lblExtGraphics') = nil then
   begin
     Lbl := TLabel.Create(Self);
@@ -564,17 +638,17 @@ begin
     Lbl.Parent := TabDOSBoxExt;
     Lbl.Left := 16;
     Lbl.Top := 12;
-    Lbl.Caption := 'Graphics:';
+    Lbl.Caption := LangStr('ProfileEditorForm', 'GraphicsSheet', 'Graphics:');
     Lbl.Font.Style := [fsBold];
-    AddExtLabel('lblExtChipset', 'VGA chipset:', 16, 40);
+    AddExtLabel('lblExtChipset', LangStr('GameSetup', 'Video', 'VGA chipset:'), 16, 40);
     cbExtChipset := AddExtCombo('cbExtChipset', 170, 36, 180);
     SplitCommaList(ConfOpt.GetList('VGAChipsets'), cbExtChipset.Items);
     AddExtLabel('lblExtVideoRam', 'Video RAM:', 16, 72);
     cbExtVideoRam := AddExtCombo('cbExtVideoRam', 170, 68, 120);
     SplitCommaList(ConfOpt.GetList('VGAVideoRAM'), cbExtVideoRam.Items);
-    AddExtLabel('lblExtPixelShader', 'Pixel shader:', 16, 104);
+    AddExtLabel('lblExtPixelShader', LangStr('GameSetup', 'PixelShader', 'Pixel shader:'), 16, 104);
     edtExtPixelShader := AddExtEdit('edtExtPixelShader', 170, 100, 180);
-    AddExtLabel('lblExtTextMode', 'Text mode lines:', 16, 136);
+    AddExtLabel('lblExtTextMode', LangStr('GameSetup', 'TextModeLines', 'Text mode lines:'), 16, 136);
     cbExtTextMode := AddExtCombo('cbExtTextMode', 170, 132, 100);
     SplitCommaList('25,28,50', cbExtTextMode.Items);
     Lbl := TLabel.Create(Self);
@@ -585,18 +659,18 @@ begin
     Lbl.Caption := 'Innova SSI-2001:';
     Lbl.Font.Style := [fsBold];
     chkExtInnova := AddExtCheck('chkExtInnova', 'Enable Innova', 16, 194);
-    AddExtLabel('lblExtInnovaRate', 'Sample rate:', 16, 226);
+    AddExtLabel('lblExtInnovaRate', LangStr('ProfileEditorForm', 'Sound.Innova.SampleRate', 'Sample rate:'), 16, 226);
     spinExtInnovaRate := AddExtSpin('spinExtInnovaRate', 170, 222, 0, 96000);
-    AddExtLabel('lblExtInnovaBase', 'SID base:', 16, 258);
+    AddExtLabel('lblExtInnovaBase', LangStr('ProfileEditorForm', 'Sound.Innova.BaseAddress', 'SID base:'), 16, 258);
     edtExtInnovaBase := AddExtEdit('edtExtInnovaBase', 170, 254, 120);
-    AddExtLabel('lblExtInnovaQuality', 'Quality:', 16, 290);
+    AddExtLabel('lblExtInnovaQuality', LangStr('ProfileEditorForm', 'Sound.Innova.Quality', 'Quality:'), 16, 290);
     spinExtInnovaQuality := AddExtSpin('spinExtInnovaQuality', 170, 286, 0, 10);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblExtPrinterHdr';
     Lbl.Parent := TabDOSBoxExt;
     Lbl.Left := 400;
     Lbl.Top := 12;
-    Lbl.Caption := 'Printer:';
+    Lbl.Caption := LangStr('ProfileEditorForm', 'PrinterSheet', 'Printer:');
     Lbl.Font.Style := [fsBold];
     chkExtPrinter := AddExtCheck('chkExtPrinter', 'Enable printer emulation', 400, 36);
     AddExtLabel('lblExtPrinterDPI', 'Resolution (dpi):', 400, 68);
@@ -614,7 +688,7 @@ begin
     Lbl.Parent := TabDOSBoxExt;
     Lbl.Left := 400;
     Lbl.Top := 232;
-    Lbl.Caption := 'Network:';
+    Lbl.Caption := LangStr('ProfileEditorForm', 'NetworkSheet', 'Network:');
     Lbl.Font.Style := [fsBold];
     chkExtNE2000 := AddExtCheck('chkExtNE2000', 'Enable NE2000 adapter', 400, 254);
     AddExtLabel('lblExtNE2000Base', 'Base address:', 400, 286);

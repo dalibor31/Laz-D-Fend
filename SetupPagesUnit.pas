@@ -759,9 +759,9 @@ end;
 
 procedure TBasePage.BuildPage;
 begin
-  FMinimizeToTray := AddCheckBox('Minimize to tray area', 16, 84, 460);
-  FStartWithWindows := AddCheckBox('Start with Windows', 16, 112, 460);
-  FSingleInstance := AddCheckBox('Allow only one running instance', 16, 140, 460);
+  FMinimizeToTray := AddCheckBox(LangStr('SetupForm', 'MinimizeToTray', 'Minimize to tray area'), 16, 84, 460);
+  FStartWithWindows := AddCheckBox(LangStr('SetupForm', 'StartWithWindows', 'Start with Windows'), 16, 112, 460);
+  FSingleInstance := AddCheckBox(LangStr('SetupForm', 'SingleInstanceOnly', 'Allow only one running instance'), 16, 140, 460);
 end;
 
 procedure TBasePage.LoadSettings;
@@ -797,12 +797,12 @@ end;
 
 procedure TDirectoriesPage.BuildPage;
 begin
-  AddPathRow('Base folder (for relative paths):', 80, 0, FBaseDirEdit, @BrowseClick);
-  AddPathRow('Game folder:', 130, 1, FGameDirEdit, @BrowseClick);
-  AddPathRow('Additional data folder:', 180, 2, FDataDirEdit, @BrowseClick);
-  AddPathRow('Default base folder for capture directories:', 230, 3, FCaptureDirEdit, @BrowseClick);
-  AddLabel('If you use a subdirectory of the base folder as games folder, ' +
-    'relative paths can be used and installer packages can be made from installed games.',
+  AddPathRow(LangStr('SetupForm', 'BaseDir', 'Base folder (for relative paths):'), 80, 0, FBaseDirEdit, @BrowseClick);
+  AddPathRow(LangStr('SetupForm', 'GameDir', 'Game folder:'), 130, 1, FGameDirEdit, @BrowseClick);
+  AddPathRow(LangStr('SetupForm', 'DataDir', 'Additional data folder:'), 180, 2, FDataDirEdit, @BrowseClick);
+  AddPathRow(LangStr('SetupForm', 'CaptureDir', 'Default base folder for capture directories:'), 230, 3, FCaptureDirEdit, @BrowseClick);
+  AddLabel(LangStr('SetupForm', 'DirectoriesInfo',
+    'If you use a subdirectory of the base folder as games folder, relative paths can be used and installer packages can be made from installed games.'),
     16, 288, 470, True, 60);
 end;
 
@@ -868,15 +868,15 @@ end;
 
 procedure TSecurityPage.BuildPage;
 begin
-  FAskBeforeDelete := AddCheckBox('Ask before deleting game records', 16, 78, 460);
-  FDeleteOnlyInBaseDir := AddCheckBox('Never delete files outside the base folder when uninstalling games', 16, 102, 460);
-  AddLabel('Prevents deleting files outside the base folder on uninstall.',
+  FAskBeforeDelete := AddCheckBox(LangStr('SetupForm', 'AskBeforeDelete', 'Ask before deleting game records'), 16, 78, 460);
+  FDeleteOnlyInBaseDir := AddCheckBox(LangStr('SetupForm', 'DeleteOnlyInBaseDir', 'Never delete files outside the base folder when uninstalling games'), 16, 102, 460);
+  AddLabel(LangStr('SetupForm', 'DeleteOnlyInBaseDir.Info', 'Prevents deleting files outside the base folder on uninstall.'),
     32, 122, 450, True, 20);
-  FUseChecksums := AddCheckBox('Monitor changes of the DOS program files by using checksums', 16, 148, 460);
-  AddLabel('Detects imported profiles and changed program files.',
+  FUseChecksums := AddCheckBox(LangStr('SetupForm', 'UseChecksums', 'Monitor changes of the DOS program files by using checksums'), 16, 148, 460);
+  AddLabel(LangStr('SetupForm', 'UseChecksums.Info', 'Detects imported profiles and changed program files.'),
     32, 168, 450, True, 20);
 
-  AddLabel('Move files to recycle bin when deleting:', 16, 198, 470);
+  AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin', 'Move files to recycle bin when deleting:'), 16, 198, 470);
   FRecycleBin := TCheckListBox.Create(Self);
   FRecycleBin.Parent := Self;
   FRecycleBin.Left := 32;
@@ -891,7 +891,7 @@ begin
   FRecycleBin.Items.Add('Temporary folders when using archive files as drives');
   FRecycleBin.Items.Add('Temporary files');
 
-  FOfferRunAsAdmin := AddCheckBox('Offer to run DOSBox etc. as admin in profile editor', 16, 344, 460);
+  FOfferRunAsAdmin := AddCheckBox(LangStr('SetupForm', 'OfferRunAsAdmin', 'Offer to run DOSBox etc. as admin in profile editor'), 16, 344, 460);
 end;
 
 procedure TSecurityPage.LoadSettings;
@@ -1007,7 +1007,7 @@ var
   end;
 
 begin
-  AddLabel('DOSBox installation:', 16, 76, 220);
+  AddLabel(LangStr('SetupForm', 'DOSBoxInstallation', 'DOSBox installation:'), 16, 76, 220);
   FInstallCombo := TComboBox.Create(Self);
   FInstallCombo.Parent := Self;
   FInstallCombo.Left := 16;
@@ -1048,36 +1048,38 @@ begin
   FDosBoxEdit := AddEdit(16, 146, 380);
   AddBrowseBtn(145, @BrowseClick);
 
-  AddLabel('Additional command line parameters when calling DOSBox:', 16, 174, 470);
+  AddLabel(LangStr('SetupForm', 'DOSBoxCommandLineParameters', 'Additional command line parameters when calling DOSBox:'), 16, 174, 470);
   FCommandLineEdit := AddEdit(16, 192, 468);
 
-  FHideConsole := AddCheckBox('Hide DOSBox console', 16, 222, 235);
-  FCenterWindow := AddCheckBox('Center DOSBox window', 252, 222, 235);
-  FDisableScreensaver := AddCheckBox('Disable screensaver', 16, 246, 235);
+  { punom sirinom jedan ispod drugog: prijevodi caption-a mogu
+    biti predugi za dvokolonski raspored }
+  FHideConsole := AddCheckBox(LangStr('SetupForm', 'HideDOSBoxConsole', 'Hide DOSBox console'), 16, 222, 470);
+  FCenterWindow := AddCheckBox(LangStr('SetupForm', 'CenterDOSBoxWindow', 'Center DOSBox window'), 16, 246, 470);
+  FDisableScreensaver := AddCheckBox(LangStr('SetupForm', 'DOSBoxDisableScreensaver', 'Disable screensaver'), 16, 270, 470);
   FDisableScreensaver.Hint := 'Disable screensaver when DOSBox is running';
   FDisableScreensaver.ShowHint := True;
-  FWaitOnError := AddCheckBox('Wait before closing on error', 252, 246, 235);
+  FWaitOnError := AddCheckBox(LangStr('SetupForm', 'DOSBoxWaitOnError', 'Wait before closing on error'), 16, 294, 470);
   FWaitOnError.Hint := 'Wait before closing the console if DOSBox encounters an error';
   FWaitOnError.ShowHint := True;
-  FCycleHotkeys := AddCheckBox('CPU speed hotkeys (Ctrl+F11/F12)', 16, 270, 460);
+  FCycleHotkeys := AddCheckBox('CPU speed hotkeys (Ctrl+F11/F12)', 16, 318, 470);
   FCycleHotkeys.Hint := 'Allow changing CPU speed with Ctrl+F11/F12 in DOSBox. Off by default so the keys do not clash with system shortcuts; speed is set by the profile Cycles value.';
   FCycleHotkeys.ShowHint := True;
 
-  AddLabel('Keyboard layout:', 16, 296, 228);
-  FKeyboardCombo := AddCombo(16, 314, 228);
+  AddLabel('Keyboard layout:', 16, 344, 228);
+  FKeyboardCombo := AddCombo(16, 362, 228);
   SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
-  AddLabel('Codepage:', 256, 296, 228);
-  FCodepageCombo := AddCombo(256, 314, 228);
+  AddLabel('Codepage:', 256, 344, 228);
+  FCodepageCombo := AddCombo(256, 362, 228);
   SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
 
-  AddLabel('Keymapper config file:', 16, 342, 470);
-  FMapperEdit := AddEdit(16, 360, 380);
-  AddBrowseBtn(359, @MapperBrowseClick);
+  AddLabel(LangStr('SetupForm', 'DOSBoxKeymapper', 'Keymapper config file:'), 16, 390, 470);
+  FMapperEdit := AddEdit(16, 408, 380);
+  AddBrowseBtn(407, @MapperBrowseClick);
 
-  AddLabel('DOSBox language file:', 16, 388, 228);
-  FLangCombo := AddCombo(16, 406, 228);
-  AddLabel('SDL videodriver:', 256, 388, 228);
-  FSDLCombo := AddCombo(256, 406, 228);
+  AddLabel(LangStr('SetupForm', 'DOSBoxLanguage', 'DOSBox language file:'), 16, 436, 228);
+  FLangCombo := AddCombo(16, 454, 228);
+  AddLabel(LangStr('SetupForm', 'DOSBoxVideoDriver', 'SDL videodriver:'), 256, 436, 228);
+  FSDLCombo := AddCombo(256, 454, 228);
   FSDLCombo.Items.Add('DirectX');
   FSDLCombo.Items.Add('WinDIB');
   FSDLCombo.Items.Add('x11');
@@ -1086,11 +1088,11 @@ begin
   FSDLCombo.Hint := 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.';
   FSDLCombo.ShowHint := True;
 
-  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 438, 470);
+  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 486, 470);
   FCustomMemo := TMemo.Create(Self);
   FCustomMemo.Parent := Self;
   FCustomMemo.Left := 16;
-  FCustomMemo.Top := 456;
+  FCustomMemo.Top := 504;
   FCustomMemo.Width := 468;
   FCustomMemo.Height := 50;
   FCustomMemo.Font.Name := 'Courier New';
@@ -1393,7 +1395,7 @@ end;
 
 procedure TMenuBarPage.BuildPage;
 begin
-  FShowMainMenu := AddCheckBox('Show menubar', 16, 78, 460);
+  FShowMainMenu := AddCheckBox(LangStr('Menu', 'View.ShowMenubar', 'Show menubar'), 16, 78, 460);
 end;
 
 procedure TMenuBarPage.LoadSettings;
@@ -1437,8 +1439,8 @@ var
   end;
 
 begin
-  FShowToolbar := AddCheckBox('Show toolbar', 16, 78, 460);
-  AddLabel('Visible buttons:', 16, 108, 470);
+  FShowToolbar := AddCheckBox(LangStr('SetupForm', 'Toolbar.Visible', 'Show toolbar'), 16, 78, 460);
+  AddLabel(LangStr('SetupForm', 'Toolbar.VisibleButtons', 'Visible buttons:'), 16, 108, 470);
   { Prave TCheckBox kontrole umjesto TCheckListBox-a: glif se
     uvijek crta cijeli (listbox glif tema moze da odsece) }
   FButtonsPanel := TPanel.Create(Self);
@@ -1458,8 +1460,8 @@ begin
   AddBtnCheck(5, 'Delete');
   AddBtnCheck(6, 'Search box');
   AddBtnCheck(7, 'Help');
-  FShowCaptions := AddCheckBox('Show captions', 16, 356, 460);
-  AddLabel('Font size:', 16, 382, 120);
+  FShowCaptions := AddCheckBox(LangStr('SetupForm', 'Toolbar.CaptionsVisible', 'Show captions'), 16, 356, 460);
+  AddLabel(LangStr('SetupForm', 'Font.Size', 'Font size:'), 16, 382, 120);
   FFontSize := TSpinEdit.Create(Self);
   FFontSize.Parent := Self;
   FFontSize.Left := 100;
@@ -1468,7 +1470,7 @@ begin
   FFontSize.Height := 24;
   FFontSize.MinValue := 0;
   FFontSize.MaxValue := 72;
-  AddLabel('Add button function:', 16, 410, 180);
+  AddLabel(LangStr('SetupForm', 'AddButtonFunction', 'Add button function:'), 16, 410, 180);
   FAddFuncCombo := TComboBox.Create(Self);
   FAddFuncCombo.Parent := Self;
   FAddFuncCombo.Left := 200;
@@ -1476,10 +1478,10 @@ begin
   FAddFuncCombo.Width := 240;
   FAddFuncCombo.Height := 26;
   FAddFuncCombo.Style := csDropDownList;
-  FAddFuncCombo.Items.Add('Add dialog');
-  FAddFuncCombo.Items.Add('Wizard');
-  FAddFuncCombo.Items.Add('Selection menu');
-  FToolbarImageChk := AddCheckBox('Background image file:', 16, 442, 460);
+  FAddFuncCombo.Items.Add(LangStr('SetupForm', 'AddButtonFunction.Add', 'Add dialog'));
+  FAddFuncCombo.Items.Add(LangStr('SetupForm', 'AddButtonFunction.Wizard', 'Wizard'));
+  FAddFuncCombo.Items.Add(LangStr('SetupForm', 'AddButtonFunction.Menu', 'Selection menu'));
+  FToolbarImageChk := AddCheckBox(LangStr('SetupForm', 'BackgroundColor.Image', 'Background image file:'), 16, 442, 460);
   FToolbarImageChk.OnClick := @ToolbarImageChkClick;
   FToolbarImageEdit := AddEdit(16, 466, 360);
   B := TBitBtn.Create(Self);
@@ -1587,17 +1589,17 @@ end;
 
 procedure TSetupGamesListPage.BuildPage;
 begin
-  AddLabel('Favorites:', 16, 80, 470);
-  FFavBold := AddCheckBox('Bold', 32, 100, 120);
-  FFavItalic := AddCheckBox('Italic', 160, 100, 120);
-  FFavUnderline := AddCheckBox('Underline', 288, 100, 120);
+  AddLabel(LangStr('SetupForm', 'FontStyleForFavorites', 'Favorites:'), 16, 80, 470);
+  FFavBold := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Bold', 'Bold'), 32, 100, 120);
+  FFavItalic := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Italic', 'Italic'), 160, 100, 120);
+  FFavUnderline := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Underline', 'Underline'), 288, 100, 120);
 
-  AddLabel('Other games:', 16, 136, 470);
-  FNormBold := AddCheckBox('Bold', 32, 156, 120);
-  FNormItalic := AddCheckBox('Italic', 160, 156, 120);
-  FNormUnderline := AddCheckBox('Underline', 288, 156, 120);
+  AddLabel(LangStr('SetupForm', 'FontStyleForNonFavorites', 'Other games:'), 16, 136, 470);
+  FNormBold := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Bold', 'Bold'), 32, 156, 120);
+  FNormItalic := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Italic', 'Italic'), 160, 156, 120);
+  FNormUnderline := AddCheckBox(LangStr('SetupForm', 'FontStyleForFavorites.Underline', 'Underline'), 288, 156, 120);
 
-  FRestoreSelected := AddCheckBox('Restore last selected profile on restart', 16, 198, 460);
+  FRestoreSelected := AddCheckBox(LangStr('SetupForm', 'RestoreSelectedProfile', 'Restore last selected profile on restart'), 16, 198, 460);
 end;
 
 procedure TSetupGamesListPage.LoadSettings;
@@ -1694,7 +1696,7 @@ procedure TUserInterfacePage.BuildPage;
   begin
     L := AddLabel(ATitle, AX, AY, 220);
     L.Font.Style := [fsBold];
-    AddLabel('Font size:', AX, AY + 20, 90);
+    AddLabel(LangStr('SetupForm', 'Font.Size', 'Font size:'), AX, AY + 20, 90);
     ASize := TSpinEdit.Create(Self);
     ASize.Parent := Self;
     ASize.Left := AX + 92;
@@ -1706,17 +1708,17 @@ procedure TUserInterfacePage.BuildPage;
     ASize.Value := 9;
     if AWithFontColor then
     begin
-      AddLabel('Font color:', AX, AY + 48, 90);
+      AddLabel(LangStr('SetupForm', 'Font.Color', 'Font color:'), AX, AY + 48, 90);
       AFontBtn := AddColorBtn(AX + 92, AY + 44);
     end
     else
       AFontBtn := nil;
-    AddLabel('Background:', AX, AY + 76, 90);
+    AddLabel(LangStr('SetupForm', 'BackgroundColor.Color', 'Background:'), AX, AY + 76, 90);
     ABgBtn := AddColorBtn(AX + 92, AY + 72);
   end;
 
 begin
-  AddLabel('Window size at program start:', 16, 76, 470);
+  AddLabel(LangStr('SetupForm', 'StartSizeLabel', 'Window size at program start:'), 16, 76, 470);
   FStartSizeCombo := TComboBox.Create(Self);
   FStartSizeCombo.Parent := Self;
   FStartSizeCombo.Left := 16;
@@ -1730,7 +1732,7 @@ begin
   FStartSizeCombo.Items.Add('Start maximized');
   FStartSizeCombo.Items.Add('Fullscreen mode without window frame');
 
-  AddLabel('Icon set:', 16, 128, 240);
+  AddLabel(LangStr('SetupForm', 'IconSets', 'Icon set:'), 16, 128, 240);
   FIconSets := TListBox.Create(Self);
   FIconSets.Parent := Self;
   FIconSets.Left := 16;
@@ -1738,7 +1740,7 @@ begin
   FIconSets.Width := 240;
   FIconSets.Height := 80;
   FIconSets.OnClick := @IconSetClick;
-  AddLabel('Preview:', 272, 128, 100);
+  AddLabel(LangStr('SetupForm', 'IconSets.Preview', 'Preview:'), 272, 128, 100);
   FPreviewImage := TImage.Create(Self);
   FPreviewImage.Parent := Self;
   FPreviewImage.Left := 272;
@@ -1746,17 +1748,17 @@ begin
   FPreviewImage.Width := 48;
   FPreviewImage.Height := 48;
   FPreviewImage.Stretch := True;
-  AddLabel('Author:', 16, 232, 60);
+  AddLabel(LangStr('SetupForm', 'IconSets.Author', 'Author:'), 16, 232, 60);
   FAuthorLabel := AddLabel('', 64, 232, 220);
 
   AddLabel('Appearance (fonts and colors):', 16, 258, 470);
-  AddAppearanceGroup('Games list', 16, 280, True,
+  AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.ListAppearance', 'Games list'), 16, 280, True,
     FListSize, FListFontColorBtn, FListBgBtn);
-  AddAppearanceGroup('Games tree', 252, 280, True,
+  AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.TreeAppearance', 'Games tree'), 252, 280, True,
     FTreeSize, FTreeFontColorBtn, FTreeBgBtn);
-  AddAppearanceGroup('Screenshots list', 16, 382, True,
+  AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.ScreenshotListAppearance', 'Screenshots list'), 16, 382, True,
     FShotSize, FShotFontColorBtn, FShotBgBtn);
-  AddAppearanceGroup('Toolbar', 252, 382, False,
+  AddAppearanceGroup(LangStr('SetupForm', 'Toolbar', 'Toolbar'), 252, 382, False,
     FToolbarSize, FToolbarBgBtn, FToolbarBgBtn);
 end;
 
@@ -1968,7 +1970,7 @@ procedure TColumnsPage.BuildPage;
 var
   i: Integer;
 begin
-  AddLabel('Columns (check = visible):', 16, 78, 470);
+  AddLabel(LangStr('SetupForm', 'ListViewInfo', 'Columns (check = visible):'), 16, 78, 470);
   { Prave TCheckBox kontrole u panelu (listbox glif tema moze da odsece) }
   FColPanel := TPanel.Create(Self);
   FColPanel.Parent := Self;
@@ -2010,10 +2012,10 @@ begin
   FDownBtn.Caption := 'Down';
   SetBtnGlyph(FDownBtn, 'arrow_down.gif');
   FDownBtn.OnClick := @DownClick;
-  FStoreWidths := AddCheckBox('Store column widths', 16, 324, 460);
-  FGridLines := AddCheckBox('Grid lines in games list', 16, 348, 460);
-  FTooltipsChk := AddCheckBox('Tooltips in games list', 16, 376, 460);
-  AddLabel('Note lines in tooltip:', 16, 404, 180);
+  FStoreWidths := AddCheckBox(LangStr('SetupForm', 'RestoreColumnWidthsOnStart', 'Store column widths'), 16, 324, 460);
+  FGridLines := AddCheckBox(LangStr('SetupForm', 'ShowGridLinesInDetailsMode', 'Grid lines in games list'), 16, 348, 460);
+  FTooltipsChk := AddCheckBox(LangStr('Menu', 'View.ShowTooltips', 'Tooltips in games list'), 16, 376, 460);
+  AddLabel(LangStr('SetupForm', 'NoteLinesInTooltips', 'Note lines in tooltip:'), 16, 404, 180);
   FNoteLinesSpin := TSpinEdit.Create(Self);
   FNoteLinesSpin.Parent := Self;
   FNoteLinesSpin.Left := 200;
@@ -2190,15 +2192,15 @@ end;
 
 procedure TTreePage.BuildPage;
 begin
-  FRestoreFilter := AddCheckBox('Restore filter on program start', 16, 78, 460);
-  AddLabel('Predefined groups:', 16, 106, 470);
+  FRestoreFilter := AddCheckBox(LangStr('SetupForm', 'RestoreSelectedFilter', 'Restore filter on program start'), 16, 78, 460);
+  AddLabel(LangStr('SetupForm', 'TreeView.DefaultGroups.Label', 'Predefined groups:'), 16, 106, 470);
   FDefaultGroups := TCheckListBox.Create(Self);
   FDefaultGroups.Parent := Self;
   FDefaultGroups.Left := 16;
   FDefaultGroups.Top := 124;
   FDefaultGroups.Width := 300;
   FDefaultGroups.Height := 170;
-  AddLabel('User-defined groups (one profile [ExtraInfo] field name per line):', 16, 304, 470);
+  AddLabel(LangStr('SetupForm', 'TreeView.UserDefinedGroups.Label', 'User-defined groups (one profile [ExtraInfo] field name per line):'), 16, 304, 470);
   FUserGroupsMemo := TMemo.Create(Self);
   FUserGroupsMemo.Parent := Self;
   FUserGroupsMemo.Left := 16;
@@ -2207,8 +2209,8 @@ begin
   FUserGroupsMemo.Height := 96;
   FUserGroupsMemo.Font.Name := 'Courier New';
   FUserGroupsMemo.ScrollBars := ssVertical;
-  AddLabel('Each line creates a tree group whose entries are the distinct values of that profile field. '
-    + 'Font and colors for the tree are on the User interface page.',
+  AddLabel(LangStr('SetupForm', 'TreeView.UserDefinedGroups.InfoLabel',
+    'Each line creates a tree group whose entries are the distinct values of that profile field. Font and colors for the tree are on the User interface page.'),
     16, 426, 470, True, 44);
 end;
 
@@ -2269,7 +2271,7 @@ end;
 
 procedure TScreenshotsPage.BuildPage;
 begin
-  AddLabel('Screenshot preview height:', 16, 82, 200);
+  AddLabel(LangStr('SetupForm', 'ScreenshotPreviewSize', 'Screenshot preview height:'), 16, 82, 200);
   FPreviewHeight := TSpinEdit.Create(Self);
   FPreviewHeight.Parent := Self;
   FPreviewHeight.Left := 220;
@@ -2278,7 +2280,7 @@ begin
   FPreviewHeight.Height := 24;
   FPreviewHeight.MinValue := 0;
   FPreviewHeight.MaxValue := 1000;
-  FRestoreCategory := AddCheckBox('Restore last category on start', 16, 116, 460);
+  FRestoreCategory := AddCheckBox(LangStr('SetupForm', 'RestoreSelectedPreviewerCategory', 'Restore last category on start'), 16, 116, 460);
   AddLabel('Font and colors for the screenshots list are on the User interface page.',
     16, 150, 470, True, 30);
 end;
@@ -2313,7 +2315,7 @@ end;
 
 procedure TScreenshotModePage.BuildPage;
 begin
-  AddLabel('Screenshot width:', 16, 82, 200);
+  AddLabel(LangStr('SetupForm', 'ScreenshotsModeListViewWidth', 'Screenshot width:'), 16, 82, 200);
   FWidthEdit := TSpinEdit.Create(Self);
   FWidthEdit.Parent := Self;
   FWidthEdit.Left := 220;
@@ -2322,7 +2324,7 @@ begin
   FWidthEdit.Height := 24;
   FWidthEdit.MinValue := 0;
   FWidthEdit.MaxValue := 2000;
-  AddLabel('Screenshot height:', 16, 118, 200);
+  AddLabel(LangStr('SetupForm', 'ScreenshotsModeListViewHeight', 'Screenshot height:'), 16, 118, 200);
   FHeightEdit := TSpinEdit.Create(Self);
   FHeightEdit.Parent := Self;
   FHeightEdit.Left := 220;
@@ -2331,7 +2333,7 @@ begin
   FHeightEdit.Height := 24;
   FHeightEdit.MinValue := 0;
   FHeightEdit.MaxValue := 2000;
-  FUseFirst := AddCheckBox('Use first screenshot', 16, 154, 460);
+  FUseFirst := AddCheckBox(LangStr('SetupForm', 'ScreenshotsModeListViewUseFirstScreenshot', 'Use first screenshot'), 16, 154, 460);
   FUseFirst.OnClick := @UseFirstClick;
   AddLabel('Screenshot number (if first is not used):', 16, 190, 300);
   FUseNrEdit := TSpinEdit.Create(Self);
@@ -2391,7 +2393,7 @@ var
   Names: array[0..7] of string =
     ('Off', 'Box', 'Triangle', 'Hermite', 'Bell', 'B-spline', 'Lanczos3', 'Mitchell');
 begin
-  AddLabel('Algorithm used for scaling images:', 16, 78, 470);
+  AddLabel(LangStr('SetupForm', 'ImageScaling.Label', 'Algorithm used for scaling images:'), 16, 78, 470);
   FScalerCombo := TComboBox.Create(Self);
   FScalerCombo.Parent := Self;
   FScalerCombo.Left := 16;
@@ -2500,25 +2502,25 @@ procedure TDOSBoxExtPage.BuildPage;
 var
   L: TLabel;
 begin
-  L := AddLabel('Mount dialog:', 16, 78, 300);
+  L := AddLabel(LangStr('SetupForm', 'DOSBoxCVS.MountGroup', 'Mount dialog:'), 16, 78, 300);
   L.Font.Style := [fsBold];
-  FChkMultiFloppy := AddCheckBox('Allow mounting multiple floppy images', 16, 100, 460);
-  FChkPhysFS := AddCheckBox('Allow PhysFS mounts', 16, 124, 460);
-  L := AddLabel('Graphics:', 16, 156, 300);
+  FChkMultiFloppy := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.MultipleFloppyImages', 'Allow mounting multiple floppy images'), 16, 100, 460);
+  FChkPhysFS := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.PhysFS', 'Allow PhysFS mounts'), 16, 124, 460);
+  L := AddLabel(LangStr('SetupForm', 'DOSBoxCVS.GraphicsGroup', 'Graphics:'), 16, 156, 300);
   L.Font.Style := [fsBold];
-  FChkTextMode := AddCheckBox('Extended text mode (28/50 lines)', 16, 178, 460);
-  FChkGlide := AddCheckBox('Glide emulation (Voodoo) settings', 16, 202, 460);
-  FChkVGA := AddCheckBox('VGA chipset settings', 16, 226, 460);
-  FChkPixelShader := AddCheckBox('Pixel shader', 16, 250, 460);
-  L := AddLabel('Sound:', 16, 282, 300);
+  FChkTextMode := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.ExtendedTextMode', 'Extended text mode (28/50 lines)'), 16, 178, 460);
+  FChkGlide := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.GlideEmulation', 'Glide emulation (Voodoo) settings'), 16, 202, 460);
+  FChkVGA := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.VGAChipset', 'VGA chipset settings'), 16, 226, 460);
+  FChkPixelShader := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.PixelShader', 'Pixel shader'), 16, 250, 460);
+  L := AddLabel(LangStr('SetupForm', 'DOSBoxCVS.SoundGroup', 'Sound:'), 16, 282, 300);
   L.Font.Style := [fsBold];
-  FChkInnova := AddCheckBox('Innova SSI-2001', 16, 304, 460);
-  L := AddLabel('Printer:', 16, 336, 300);
+  FChkInnova := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.Innova', 'Innova SSI-2001'), 16, 304, 460);
+  L := AddLabel(LangStr('SetupForm', 'DOSBoxCVS.PrinterGroup', 'Printer:'), 16, 336, 300);
   L.Font.Style := [fsBold];
-  FChkPrinter := AddCheckBox('Printer emulation', 16, 358, 460);
-  L := AddLabel('Network:', 16, 390, 300);
+  FChkPrinter := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.Printer', 'Printer emulation'), 16, 358, 460);
+  L := AddLabel(LangStr('SetupForm', 'DOSBoxCVS.NetworkGroup', 'Network:'), 16, 390, 300);
   L.Font.Style := [fsBold];
-  FChkNe2000 := AddCheckBox('NE2000 network adapter', 16, 412, 460);
+  FChkNe2000 := AddCheckBox(LangStr('SetupForm', 'DOSBoxCVS.NE2000', 'NE2000 network adapter'), 16, 412, 460);
 end;
 
 procedure TDOSBoxExtPage.LoadSettings;
@@ -2572,14 +2574,14 @@ end;
 
 procedure TGlobalDOSBoxPage.BuildPage;
 begin
-  FChkMinimize := AddCheckBox('Minimize D-Fend Reloaded when DOSBox starts', 16, 78, 460);
-  FChkRestore := AddCheckBox('Restore window when DOSBox closes', 16, 102, 460);
-  FChkShortNames := AddCheckBox('Use short folder names', 16, 126, 460);
+  FChkMinimize := AddCheckBox(LangStr('SetupForm', 'MinimizeDFend', 'Minimize D-Fend Reloaded when DOSBox starts'), 16, 78, 460);
+  FChkRestore := AddCheckBox(LangStr('SetupForm', 'RestoreWindowWhenDOSBoxCloses', 'Restore window when DOSBox closes'), 16, 102, 460);
+  FChkShortNames := AddCheckBox(LangStr('SetupForm', 'UseShortPathNames', 'Use short folder names'), 16, 126, 460);
   FChkShortNames.Hint := 'No effect on Linux (host short names are a Windows concept)';
   FChkShortNames.ShowHint := True;
-  FChkShortWarnings := AddCheckBox('Show warnings for short folder names', 16, 150, 460);
-  FChkCreateConf := AddCheckBox('Create conf files for profiles on save', 16, 174, 460);
-  AddLabel('Show dialog to fix problems if DOSBox closes in less than this number of seconds:',
+  FChkShortWarnings := AddCheckBox(LangStr('SetupForm', 'ShowWrongShortNameWarnings', 'Show warnings for short folder names'), 16, 150, 460);
+  FChkCreateConf := AddCheckBox(LangStr('SetupForm', 'AlwaysCreateConfFiles', 'Create conf files for profiles on save'), 16, 174, 460);
+  AddLabel(LangStr('SetupForm', 'DOSBoxStartFailedTimeout', 'Show dialog to fix problems if DOSBox closes in less than this number of seconds:'),
     16, 214, 470, True, 38);
   FTimeoutSpin := TSpinEdit.Create(Self);
   FTimeoutSpin.Parent := Self;
@@ -2634,8 +2636,8 @@ end;
 
 procedure TFreeDOSPage.BuildPage;
 begin
-  AddPathRow('FreeDOS folder:', 78, 0, FPathEdit, @DirBrowseClick);
-  AddLabel('The FreeDOS folder is mounted temporarily when a profile uses 4DOS or DOS32A (DOSBox only).',
+  AddPathRow(LangStr('SetupForm', 'FreeDOSDir', 'FreeDOS folder:'), 78, 0, FPathEdit, @DirBrowseClick);
+  AddLabel(LangStr('SetupForm', 'FreeDOS.Info', 'The FreeDOS folder is mounted temporarily when a profile uses 4DOS or DOS32A (DOSBox only).'),
     16, 140, 470, True, 44);
 end;
 
@@ -2681,8 +2683,8 @@ end;
 
 procedure TQBasicPage.BuildPage;
 begin
-  AddPathRow('QBasic program file:', 78, 0, FPathEdit, @FileBrowseClick);
-  AddLabel('Parameters:', 16, 140, 470);
+  AddPathRow(LangStr('SetupForm', 'QBasicProgramFile', 'QBasic program file:'), 78, 0, FPathEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'QBasicParameters', 'Parameters:'), 16, 140, 470);
   FParamsEdit := AddEdit(16, 158, 468);
 end;
 
@@ -2732,7 +2734,7 @@ end;
 
 procedure TTextEditorPage.BuildPage;
 begin
-  AddPathRow('Text editor:', 78, 0, FPathEdit, @FileBrowseClick);
+  AddPathRow(LangStr('SetupForm', 'TextEditor', 'Text editor:'), 78, 0, FPathEdit, @FileBrowseClick);
   FFallbackCheck := AddCheckBox(
     LangStr('SetupForm', 'TextEditor.Default.Fallback',
       'If no default editor is registered for a given file type, the default text editor is used'),
@@ -2794,11 +2796,11 @@ end;
 
 procedure TWaveEncoderPage.BuildPage;
 begin
-  AddPathRow('MP3 encoder:', 78, 1, FMp3Edit, @FileBrowseClick);
-  AddLabel('MP3 parameters:', 16, 140, 470);
+  AddPathRow(LangStr('SetupForm', 'WaveEnc.Mp3', 'MP3 encoder:'), 78, 1, FMp3Edit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'WaveEnc.Mp3Parameters', 'MP3 parameters:'), 16, 140, 470);
   FMp3ParamsEdit := AddEdit(16, 158, 468);
-  AddPathRow('Ogg encoder:', 190, 2, FOggEdit, @FileBrowseClick);
-  AddLabel('Ogg parameters:', 16, 252, 470);
+  AddPathRow(LangStr('SetupForm', 'WaveEnc.Ogg', 'Ogg encoder:'), 190, 2, FOggEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'WaveEnc.OggParameters', 'Ogg parameters:'), 16, 252, 470);
   FOggParamsEdit := AddEdit(16, 270, 468);
 end;
 
@@ -2875,7 +2877,7 @@ procedure TZipProgramsPage.BuildPage;
   end;
 
 begin
-  AddLabel('Packer program:', 16, 78, 300);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.Select', 'Packer program:'), 16, 78, 300);
   FSelectCombo := TComboBox.Create(Self);
   FSelectCombo.Parent := Self;
   FSelectCombo.Left := 16;
@@ -2888,16 +2890,16 @@ begin
   FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
   FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
   FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
-  AddPathRow('Program file:', 164, 0, FFileNameEdit, @FileBrowseClick);
-  AddLabel('File extensions handled:', 16, 218, 470);
+  AddPathRow(LangStr('SetupForm', 'ExternalPackers.Filename', 'Program file:'), 164, 0, FFileNameEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.Extensions', 'File extensions handled:'), 16, 218, 470);
   FExtensionsEdit := AddEdit(16, 236, 468);
-  AddLabel('Extract command parameters (extract archive):', 16, 272, 470);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandExtract', 'Extract command parameters (extract archive):'), 16, 272, 470);
   FExtractEdit := AddEdit(16, 290, 468);
-  AddLabel('Create command parameters (create archive):', 16, 326, 470);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandCreate', 'Create command parameters (create archive):'), 16, 326, 470);
   FCreateEdit := AddEdit(16, 344, 468);
-  AddLabel('Update command parameters (add to archive):', 16, 380, 470);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandAdd', 'Update command parameters (add to archive):'), 16, 380, 470);
   FUpdateEdit := AddEdit(16, 398, 468);
-  FTrailingChk := AddCheckBox('Trailing backslash on folder names', 16, 434, 460);
+  FTrailingChk := AddCheckBox(LangStr('SetupForm', 'ExternalPackers.TrailingBackslash', 'Trailing backslash on folder names'), 16, 434, 460);
 end;
 
 procedure TZipProgramsPage.SetControlsEnabled(AEnabled: Boolean);
@@ -3090,7 +3092,7 @@ procedure TUserInterpretersPage.BuildPage;
   end;
 
 begin
-  AddLabel('Interpreter program:', 16, 78, 300);
+  AddLabel(LangStr('SetupForm', 'UserDefinedInterpreters.Label', 'Interpreter program:'), 16, 78, 300);
   FSelectCombo := TComboBox.Create(Self);
   FSelectCombo.Parent := Self;
   FSelectCombo.Left := 16;
@@ -3103,10 +3105,10 @@ begin
   FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
   FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
   FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
-  AddPathRow('Program:', 164, 0, FProgramEdit, @FileBrowseClick);
-  AddLabel('Parameters (%s = file):', 16, 218, 470);
+  AddPathRow(LangStr('SetupForm', 'UserDefinedInterpreters.Program', 'Program:'), 164, 0, FProgramEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'UserDefinedInterpreters.Parameters', 'Parameters (%s = file):'), 16, 218, 470);
   FParamsEdit := AddEdit(16, 236, 468);
-  AddLabel('File extensions (e.g. .bas;.py):', 16, 272, 470);
+  AddLabel(LangStr('SetupForm', 'UserDefinedInterpreters.Extensions', 'File extensions (e.g. .bas;.py):'), 16, 272, 470);
   FExtensionsEdit := AddEdit(16, 290, 468);
 end;
 
@@ -3305,7 +3307,7 @@ procedure TMoreEmulatorsPage.BuildPage;
   end;
 
 begin
-  AddLabel('Emulator:', 16, 78, 300);
+  AddLabel(LangStr('SetupForm', 'MoreEmulators.Label', 'Emulator:'), 16, 78, 300);
   FSelectCombo := TComboBox.Create(Self);
   FSelectCombo.Parent := Self;
   FSelectCombo.Left := 16;
@@ -3318,12 +3320,12 @@ begin
   FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
   FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
   FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
-  AddLabel('Name:', 16, 164, 470);
+  AddLabel(LangStr('SetupForm', 'MoreEmulators.Name', 'Name:'), 16, 164, 470);
   FNameEdit := AddEdit(16, 182, 468);
-  AddPathRow('Program:', 218, 0, FProgramEdit, @FileBrowseClick);
-  AddLabel('Parameters (%s = file):', 16, 272, 470);
+  AddPathRow(LangStr('SetupForm', 'MoreEmulators.Program', 'Program:'), 218, 0, FProgramEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'MoreEmulators.Parameters', 'Parameters (%s = file):'), 16, 272, 470);
   FParamsEdit := AddEdit(16, 290, 468);
-  AddLabel('File extensions (e.g. .exe;.zip):', 16, 326, 470);
+  AddLabel(LangStr('SetupForm', 'MoreEmulators.Extensions', 'File extensions (e.g. .exe;.zip):'), 16, 326, 470);
   FExtensionsEdit := AddEdit(16, 344, 468);
 end;
 
@@ -3646,24 +3648,24 @@ var
   B: TBitBtn;
 begin
   FVersionSpecificChk := AddCheckBox(
-    'Add current version number to request URL', 16, 78, 460);
-  FProgramCombo := AddCombo('Program update:', 116);
-  FProgramCombo.Items.Add('Only manual update checks (Menu: Help|Check for updates)');
-  FProgramCombo.Items.Add('Check once a week');
-  FProgramCombo.Items.Add('Check once every day');
-  FProgramCombo.Items.Add('Check on every program start');
-  FDataReaderCombo := AddCombo('Mobygames reader configuration update:', 178);
-  FDataReaderCombo.Items.Add('On first use only to get an initial configuration file');
-  FDataReaderCombo.Items.Add('On the first use each week');
-  FDataReaderCombo.Items.Add('On the first use each day');
-  FDataReaderCombo.Items.Add('Every time I use the data reader');
-  FPackagesCombo := AddCombo('Package lists update:', 240);
-  FPackagesCombo.Items.Add('Only manual ("Update lists" in packages manager)');
-  FPackagesCombo.Items.Add('Weekly');
-  FPackagesCombo.Items.Add('Daily');
-  FPackagesCombo.Items.Add('Every time the package manager is opened');
-  FCheatsCombo := AddCombo('Cheats data base:', 302);
-  FCheatsCombo.Items.Add('Only manual ("Search for updates" in help menu)');
+    LangStr('SetupForm', 'UpdateVersionSpecific', 'Add current version number to request URL'), 16, 78, 460);
+  FProgramCombo := AddCombo(LangStr('SetupForm', 'Update.Program', 'Program update:'), 116);
+  FProgramCombo.Items.Add(LangStr('SetupForm', 'Update0', 'Only manual update checks (Menu: Help|Check for updates)'));
+  FProgramCombo.Items.Add(LangStr('SetupForm', 'Update1', 'Check once a week'));
+  FProgramCombo.Items.Add(LangStr('SetupForm', 'Update2', 'Check once every day'));
+  FProgramCombo.Items.Add(LangStr('SetupForm', 'Update3', 'Check on every program start'));
+  FDataReaderCombo := AddCombo(LangStr('SetupForm', 'Update.DataReader', 'Mobygames reader configuration update:'), 178);
+  FDataReaderCombo.Items.Add(LangStr('SetupForm', 'Update.DataReader0', 'On first use only to get an initial configuration file'));
+  FDataReaderCombo.Items.Add(LangStr('SetupForm', 'Update.DataReader1', 'On the first use each week'));
+  FDataReaderCombo.Items.Add(LangStr('SetupForm', 'Update.DataReader2', 'On the first use each day'));
+  FDataReaderCombo.Items.Add(LangStr('SetupForm', 'Update.DataReader3', 'Every time I use the data reader'));
+  FPackagesCombo := AddCombo(LangStr('SetupForm', 'Update.Packages', 'Package lists update:'), 240);
+  FPackagesCombo.Items.Add(LangStr('SetupForm', 'Update.Packages0', 'Only manual ("Update lists" in packages manager)'));
+  FPackagesCombo.Items.Add(LangStr('SetupForm', 'Update.Packages1', 'Weekly'));
+  FPackagesCombo.Items.Add(LangStr('SetupForm', 'Update.Packages2', 'Daily'));
+  FPackagesCombo.Items.Add(LangStr('SetupForm', 'Update.Packages3', 'Every time the package manager is opened'));
+  FCheatsCombo := AddCombo(LangStr('SetupForm', 'Update.Cheats', 'Cheats data base:'), 302);
+  FCheatsCombo.Items.Add(LangStr('SetupForm', 'Update.Cheats0', 'Only manual ("Search for updates" in help menu)'));
   FCheatsCombo.Items.Add('Weekly');
   FCheatsCombo.Items.Add('Daily');
   B := TBitBtn.Create(Self);
@@ -3672,7 +3674,7 @@ begin
   B.Top := 364;
   B.Width := 220;
   B.Height := 28;
-  B.Caption := 'Search for updates now';
+  B.Caption := LangStr('SetupForm', 'Update.Button', 'Search for updates now');
   SetBtnGlyph(B, 'arrow_refresh.gif');
   B.OnClick := @UpdateClick;
   FStatus := AddLabel('', 16, 402, 470, True, 44);
@@ -4014,12 +4016,15 @@ end;
 procedure TAutomaticConfigurationPage.BuildPage;
 var
   i: Integer;
-  Captions: array[0..2] of string = (
-    'Always setup game automatically',
-    'Only setup game automatically if matching auto setup template exists',
-    'Always show all setup pages of this wizard');
+  Captions: array[0..2] of string;
 begin
-  AddLabel('Wizard mode:', 16, 78, 470);
+  Captions[0] := LangStr('WizardForm', 'WizardMode.Automatically',
+    'Always setup game automatically');
+  Captions[1] := LangStr('WizardForm', 'WizardMode.AutomaticallyIfAutoSetupTemplateExists',
+    'Only setup game automatically if matching auto setup template exists');
+  Captions[2] := LangStr('WizardForm', 'WizardMode.AlwaysAllPages',
+    'Always show all setup pages of this wizard');
+  AddLabel(LangStr('SetupForm', 'SetupMode', 'Wizard mode:'), 16, 78, 470);
   for i := 0 to 2 do
   begin
     FRadioAuto[i] := TRadioButton.Create(Self);
@@ -4031,7 +4036,7 @@ begin
     FRadioAuto[i].Caption := Captions[i];
     FRadioAuto[i].Height := 26;
   end;
-  AddLabel('Program file names to identify games that need to be installed:', 16, 188, 470, True, 36);
+  AddLabel(LangStr('SetupForm', 'AutomaticConfiguration.InstallerNames', 'Program file names to identify games that need to be installed:'), 16, 188, 470, True, 36);
   FInstallerMemo := TMemo.Create(Self);
   FInstallerMemo.Parent := Self;
   FInstallerMemo.Left := 16;
@@ -4039,7 +4044,7 @@ begin
   FInstallerMemo.Width := 468;
   FInstallerMemo.Height := 102;
   FInstallerMemo.ScrollBars := ssVertical;
-  AddLabel('Description files for the content of archive files:', 16, 334, 470);
+  AddLabel(LangStr('SetupForm', 'AutomaticConfiguration.ArchiveIDFiles', 'Description files for the content of archive files:'), 16, 334, 470);
   FArchiveMemo := TMemo.Create(Self);
   FArchiveMemo.Parent := Self;
   FArchiveMemo.Left := 16;
@@ -4048,9 +4053,9 @@ begin
   FArchiveMemo.Height := 94;
   FArchiveMemo.ScrollBars := ssVertical;
   FZipImportChk := AddCheckBox(
-    'Do not show dialog if identified by an auto setup template',
+    LangStr('SetupForm', 'AutomaticConfiguration.ArchiveImport.NoDialog', 'Do not show dialog if identified by an auto setup template'),
     16, 438, 468);
-  AddLabel('Archive file import (zip import dialog).', 16, 464, 470);
+  AddLabel(LangStr('SetupForm', 'AutomaticConfiguration.ArchiveImport', 'Archive file import (zip import dialog).'), 16, 464, 470);
 end;
 
 procedure TAutomaticConfigurationPage.LoadSettings;
@@ -4251,28 +4256,28 @@ procedure TViewerPage.BuildPage;
   end;
 
 begin
-  AddLabel('Images:', 16, 78, 470);
+  AddLabel(LangStr('SetupForm', 'MediaViewer.Images', 'Images:'), 16, 78, 470);
   FImgInternal := AddViewerRadio(Self, 'Internal', 32, 98, 0, @ModeClick);
   FImgDefault := AddViewerRadio(Self, 'Default program', 32, 126, 0, @ModeClick);
   FImgCustom := AddViewerRadio(Self, 'Custom program:', 32, 154, 0, @ModeClick);
   FImgEdit := AddEdit(190, 152, 206);
   BrowseBtn(151, 0);
 
-  AddLabel('Sounds:', 16, 190, 470);
+  AddLabel(LangStr('SetupForm', 'MediaViewer.Sounds', 'Sounds:'), 16, 190, 470);
   FSndInternal := AddViewerRadio(Self, 'Internal', 32, 210, 1, @ModeClick);
   FSndDefault := AddViewerRadio(Self, 'Default program', 32, 238, 1, @ModeClick);
   FSndCustom := AddViewerRadio(Self, 'Custom program:', 32, 266, 1, @ModeClick);
   FSndEdit := AddEdit(190, 264, 206);
   BrowseBtn(263, 1);
 
-  AddLabel('Videos:', 16, 300, 470);
+  AddLabel(LangStr('SetupForm', 'MediaViewer.Videos', 'Videos:'), 16, 300, 470);
   FVidInternal := AddViewerRadio(Self, 'Internal', 32, 320, 2, @ModeClick);
   FVidDefault := AddViewerRadio(Self, 'Default program', 32, 348, 2, @ModeClick);
   FVidCustom := AddViewerRadio(Self, 'Custom program:', 32, 376, 2, @ModeClick);
   FVidEdit := AddEdit(190, 374, 206);
   BrowseBtn(373, 2);
 
-  FModalViewer := AddCheckBox('Modal image viewer', 16, 412, 460);
+  FModalViewer := AddCheckBox(LangStr('SetupForm', 'MediaViewer.Images.Modal', 'Modal image viewer'), 16, 412, 460);
   FImgInternal.Checked := True;
   FSndInternal.Checked := True;
   FVidInternal.Checked := True;
@@ -4341,7 +4346,7 @@ procedure TScummVMPage.BuildPage;
 var
   B: TBitBtn;
 begin
-  AddLabel('ScummVM folder:', 16, 78, 470);
+  AddLabel(LangStr('SetupForm', 'ScummVMDir', 'ScummVM folder:'), 16, 78, 470);
   FPathEdit := AddEdit(16, 96, 380);
   B := TBitBtn.Create(Self);
   B.Parent := Self;
@@ -4353,12 +4358,12 @@ begin
   SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @BrowseClick;
 
-  FMinimizeOnStart := AddCheckBox('Minimize program when ScummVM starts', 16, 134, 460);
-  FRestoreWindow := AddCheckBox('Restore program window when ScummVM is closed', 16, 158, 460);
-  FCenterWindow := AddCheckBox('Center ScummVM window', 16, 182, 460);
-  FHideConsole := AddCheckBox('Hide ScummVM console', 16, 206, 460);
+  FMinimizeOnStart := AddCheckBox(LangStr('SetupForm', 'MinimizeDFendOnScummVMStart', 'Minimize program when ScummVM starts'), 16, 134, 460);
+  FRestoreWindow := AddCheckBox(LangStr('SetupForm', 'RestoreWindowWhenScummVMCloses', 'Restore program window when ScummVM is closed'), 16, 158, 460);
+  FCenterWindow := AddCheckBox(LangStr('SetupForm', 'CenterScummVMWindow', 'Center ScummVM window'), 16, 182, 460);
+  FHideConsole := AddCheckBox(LangStr('SetupForm', 'HideScummVMConsole', 'Hide ScummVM console'), 16, 206, 460);
 
-  AddLabel('Additional ScummVM command line parameters:', 16, 240, 470);
+  AddLabel(LangStr('SetupForm', 'AdditionalScummVMParameters', 'Additional ScummVM command line parameters:'), 16, 240, 470);
   FCommandLineEdit := AddEdit(16, 258, 468);
 end;
 

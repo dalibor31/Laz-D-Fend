@@ -43,7 +43,7 @@ var
 implementation
 
 uses
-  DialogIconsUnit;
+  DialogIconsUnit, LanguageSetupUnit;
 
 {$R *.lfm}
 
@@ -86,6 +86,10 @@ end;
 
 procedure TViewImageForm.FormShow(Sender: TObject);
 begin
+  Caption := LangStr('ViewImageForm', 'Caption', 'View image');
+  btnPrevious.Caption := LangStr('WizardForm', 'Button.Previous', '< Previous');
+  btnNext.Caption := LangStr('WizardForm', 'Button.Next', 'Next >');
+  btnClose.Caption := LangStr('Global', 'Close', 'Close');
   SetBtnGlyph(btnPrevious, 'resultset_previous.gif');
   SetBtnGlyph(btnNext, 'resultset_next.gif');
   SetBtnGlyph(btnClose, 'door_in.gif');

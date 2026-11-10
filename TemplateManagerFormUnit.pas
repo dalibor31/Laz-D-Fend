@@ -55,7 +55,7 @@ type
 implementation
 
 uses
-  ProfileEditorFormUnit, DialogIconsUnit, AutoSetupUnit;
+  ProfileEditorFormUnit, DialogIconsUnit, AutoSetupUnit, LanguageSetupUnit;
 
 function DefaultTemplatesDir: string;
 var
@@ -70,7 +70,7 @@ end;
 constructor TTemplateManagerForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Templates';
+  Caption := LangStr('TemplateForm', 'Caption', 'Templates');
   Width := 640;
   Height := 470;
   Position := poScreenCenter;
@@ -124,18 +124,18 @@ begin
   FPageControl.Height := 368;
   FTabTemplates := TTabSheet.Create(Self);
   FTabTemplates.PageControl := FPageControl;
-  FTabTemplates.Caption := 'Templates';
+  FTabTemplates.Caption := LangStr('TemplateForm', 'Caption', 'Templates');
   FListTemplates := MkListBox(FTabTemplates);
   FTabAutoSetup := TTabSheet.Create(Self);
   FTabAutoSetup.PageControl := FPageControl;
-  FTabAutoSetup.Caption := 'AutoSetup templates';
+  FTabAutoSetup.Caption := LangStr('TemplateForm', 'AutoSetupCaption', 'AutoSetup templates');
   FListAutoSetup := MkListBox(FTabAutoSetup);
 
-  MkBtn('Use', 'accept.gif', 8, @UseClick);
-  MkBtn('Edit', 'pencil.gif', 132, @EditClick);
-  MkBtn('From profile', 'page_copy.gif', 256, @AddClick);
-  MkBtn('Delete', 'delete.gif', 380, @DeleteClick);
-  MkBtn('Close', 'door_in.gif', 504, @CloseClick);
+  MkBtn(LangStr('Global', 'Use', 'Use'), 'accept.gif', 8, @UseClick).Width := 96;
+  MkBtn(LangStr('Global', 'Edit', 'Edit'), 'pencil.gif', 112, @EditClick).Width := 96;
+  MkBtn(LangStr('TemplateForm', 'New.FromProfile', 'From profile'), 'page_copy.gif', 216, @AddClick).Width := 165;
+  MkBtn(LangStr('Global', 'Delete', 'Delete'), 'delete.gif', 389, @DeleteClick);
+  MkBtn(LangStr('Global', 'Close', 'Close'), 'door_in.gif', 507, @CloseClick);
 end;
 
 procedure TTemplateManagerForm.FillBox(ABox: TListBox; AList: TList);

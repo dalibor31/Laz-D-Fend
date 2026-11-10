@@ -54,12 +54,12 @@ function ShowIconManager(AOwner: TComponent; var AIcon: string;
 implementation
 
 uses
-  IconLibraryUnit, DialogIconsUnit, Process;
+  IconLibraryUnit, DialogIconsUnit, Process, LanguageSetupUnit;
 
 constructor TIconManagerForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Icon manager';
+  Caption := LangStr('Menu', 'Extras.IconManager.Caption', 'Icon manager');
   Width := 620;
   Height := 470;
   Position := poScreenCenter;
@@ -107,7 +107,7 @@ begin
   FLibraryRadio.Width := 200;
   FLibraryRadio.Height := 22;
   FLibraryRadio.Height := 26;
-  FLibraryRadio.Caption := 'Icon from library';
+  FLibraryRadio.Caption := LangStr('Menu', 'Extras.IconManager.IconType.Library', 'Icon from library');
   FLibraryRadio.Checked := True;
   FLibraryRadio.OnClick := @LibraryClick;
 
@@ -120,7 +120,7 @@ begin
   FList.OnClick := @ListChange;
   FList.OnDblClick := @OkClick;
 
-  MkLabel('Preview:', 400, 34);
+  MkLabel(LangStr('SetupForm', 'IconSets.Preview', 'Preview:'), 400, 34);
   FPreview := TImage.Create(Self);
   FPreview.Parent := Self;
   FPreview.Left := 400;
@@ -138,7 +138,7 @@ begin
   FCustomRadio.Width := 200;
   FCustomRadio.Height := 22;
   FCustomRadio.Height := 26;
-  FCustomRadio.Caption := 'Custom icon file:';
+  FCustomRadio.Caption := LangStr('Menu', 'Extras.IconManager.IconType.Custom', 'Custom icon file:');
   FCustomRadio.OnClick := @LibraryClick;
 
   FCustomEdit := TEdit.Create(Self);
@@ -152,11 +152,11 @@ begin
   FBtnBrowse := MkBtn('', 'folder_page.gif', 536, 364, 40, @CustomBrowseClick);
   FBtnBrowse.Caption := '...';
 
-  MkBtn('Add...', 'add.gif', 8, 402, 110, @AddClick);
-  FBtnDelete := MkBtn('Delete', 'delete.gif', 124, 402, 110, @DeleteClick);
+  MkBtn(LangStr('Global', 'Add', 'Add...'), 'add.gif', 8, 402, 110, @AddClick);
+  FBtnDelete := MkBtn(LangStr('Global', 'Delete', 'Delete'), 'delete.gif', 124, 402, 110, @DeleteClick);
   MkBtn('Tools', 'wrench.gif', 240, 402, 110, @ToolsClick);
-  MkBtn('OK', 'accept.gif', 394, 402, 100, @OkClick);
-  MkBtn('Cancel', 'door_in.gif', 500, 402, 100, @CancelClick);
+  MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 394, 402, 100, @OkClick);
+  MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 500, 402, 100, @CancelClick);
 end;
 
 procedure TIconManagerForm.ReloadList;

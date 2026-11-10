@@ -55,7 +55,7 @@ function ShowCreateShortcutsDialog(AOwner: TComponent;
 implementation
 
 uses
-  ShortcutUnit, ScummVMUnit, DialogIconsUnit;
+  ShortcutUnit, ScummVMUnit, DialogIconsUnit, LanguageSetupUnit;
 
 function HomeDir: string;
 begin
@@ -80,7 +80,7 @@ end;
 constructor TCreateShortcutForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Create shortcut';
+  Caption := LangStr('CreateShortcutForm', 'Caption', 'Create shortcut');
   Width := 520;
   Height := 300;
   Position := poScreenCenter;
@@ -124,9 +124,9 @@ procedure TCreateShortcutForm.BuildUI;
   end;
 
 begin
-  MkLabel('Link name:', 8);
+  MkLabel(LangStr('CreateShortcutForm', 'LinkName', 'Link name:'), 8);
   FEdtName := MkEdit(26, 500);
-  MkLabel('Comment:', 60);
+  MkLabel(LangStr('CreateShortcutForm', 'LinkComment', 'Comment:'), 60);
   FEdtComment := MkEdit(78, 500);
 
   FRadDesktop := TRadioButton.Create(Self);
@@ -136,7 +136,7 @@ begin
   FRadDesktop.Width := 200;
   FRadDesktop.Height := 22;
   FRadDesktop.Height := 26;
-  FRadDesktop.Caption := 'Desktop';
+  FRadDesktop.Caption := LangStr('CreateShortcutForm', 'Desktop', 'Desktop');
   FRadDesktop.Checked := True;
   FRadDesktop.OnClick := @RadioClick;
 
@@ -147,7 +147,7 @@ begin
   FRadStartmenu.Width := 200;
   FRadStartmenu.Height := 22;
   FRadStartmenu.Height := 26;
-  FRadStartmenu.Caption := 'Start menu (applications)';
+  FRadStartmenu.Caption := LangStr('CreateShortcutForm', 'Startmenu', 'Start menu (applications)');
   FRadStartmenu.OnClick := @RadioClick;
 
   FEdtStartmenuSub := TEdit.Create(Self);
@@ -165,10 +165,10 @@ begin
   FChkIcon.Top := 168;
   FChkIcon.Width := 400;
   FChkIcon.Height := 22;
-  FChkIcon.Caption := 'Use profile icon';
+  FChkIcon.Caption := LangStr('CreateShortcutForm', 'UseProfileIcon', 'Use profile icon');
 
-  MkBtn('OK', 'accept.gif', 280, @OkClick);
-  MkBtn('Cancel', 'door_in.gif', 398, @CancelClick);
+  MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 280, @OkClick);
+  MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 398, @CancelClick);
 end;
 
 procedure TCreateShortcutForm.RadioClick(Sender: TObject);
@@ -231,7 +231,7 @@ end;
 constructor TCreateShortcutsForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Create shortcuts';
+  Caption := LangStr('CreateShortcuts', 'Caption', 'Create shortcuts');
   Width := 620;
   Height := 480;
   Position := poScreenCenter;
@@ -276,7 +276,7 @@ begin
   Lbl.Parent := Self;
   Lbl.Left := 8;
   Lbl.Top := 334;
-  Lbl.Caption := 'Target folder:';
+  Lbl.Caption := LangStr('CreateShortcuts', 'InfoWine', 'Target folder:');
 
   FEdtFolder := TEdit.Create(Self);
   FEdtFolder.Parent := Self;
@@ -294,11 +294,11 @@ begin
   FChkIcons.Top := 384;
   FChkIcons.Width := 300;
   FChkIcons.Height := 22;
-  FChkIcons.Caption := 'Use profile icons';
+  FChkIcons.Caption := LangStr('CreateShortcuts', 'UseProfileIcons', 'Use profile icons');
   FChkIcons.Checked := True;
 
-  MkBtn('OK', 'accept.gif', 394, 416, 100, @OkClick);
-  MkBtn('Cancel', 'door_in.gif', 502, 416, 100, @CancelClick);
+  MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 394, 416, 100, @OkClick);
+  MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 502, 416, 100, @CancelClick);
 end;
 
 procedure TCreateShortcutsForm.BrowseClick(Sender: TObject);

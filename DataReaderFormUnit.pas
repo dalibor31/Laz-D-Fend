@@ -89,7 +89,7 @@ function ShowTGDBDataReader(AOwner: TComponent; const AGameName,
 implementation
 
 uses
-  PrgSetupUnit;
+  PrgSetupUnit, LanguageSetupUnit;
 
 destructor TDetailsHolder.Destroy;
 begin
@@ -100,7 +100,7 @@ end;
 constructor TDataReaderForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Download game data';
+  Caption := LangStr('DataReader', 'Caption', 'Download game data');
   Width := 720;
   Height := 620;
   Position := poScreenCenter;
@@ -162,7 +162,7 @@ begin
   edtApiKey := MkEdit(8, 26, 480);
   edtApiKey.EchoMode := emPassword;
 
-  MkLabel('Source:', 500, 8);
+  MkLabel(LangStr('DataReader', 'Source', 'Source:'), 500, 8);
   cbSource := TComboBox.Create(Self);
   cbSource.Parent := Self;
   cbSource.Left := 500;
@@ -187,7 +187,7 @@ begin
   btnSearch.Top := 72;
   btnSearch.Width := 110;
   btnSearch.Height := 28;
-  btnSearch.Caption := 'Search';
+  btnSearch.Caption := LangStr('Global', 'Search', 'Search');
   btnSearch.OnClick := @SearchClick;
   SetBtnGlyph(btnSearch, 'find.gif');
   chkDOSOnly := MkCheck('DOS only', 480, 78, True);
@@ -198,7 +198,7 @@ begin
     chkDOSOnly.Checked := not PrgSetup.DataReaderAllPlatforms;
   chkDOSOnly.OnClick := @DOSOnlyClick;
 
-  MkLabel('Results:', 8, 108);
+  MkLabel(LangStr('DataReader', 'SearchResults', 'Results:'), 8, 108);
   lstResults := TListBox.Create(Self);
   lstResults.Parent := Self;
   lstResults.Left := 8;
@@ -274,7 +274,7 @@ begin
   btnInsert.Top := 548;
   btnInsert.Width := 100;
   btnInsert.Height := 28;
-  btnInsert.Caption := 'Insert';
+  btnInsert.Caption := LangStr('DataReader', 'InsertButton', 'Insert');
   btnInsert.OnClick := @InsertClick;
   SetBtnGlyph(btnInsert, 'accept.gif');
 
@@ -284,7 +284,7 @@ begin
   btnCancelForm.Top := 548;
   btnCancelForm.Width := 100;
   btnCancelForm.Height := 28;
-  btnCancelForm.Caption := 'Cancel';
+  btnCancelForm.Caption := LangStr('Global', 'Cancel', 'Cancel');
   btnCancelForm.OnClick := @CancelClick;
   SetBtnGlyph(btnCancelForm, 'door_in.gif');
 end;

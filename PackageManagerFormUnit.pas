@@ -47,7 +47,7 @@ function ShowPackageManager(AOwner: TComponent;
 implementation
 
 uses
-  DialogIconsUnit, PackageUnit, ShortcutUnit;
+  DialogIconsUnit, PackageUnit, ShortcutUnit, LanguageSetupUnit;
 
 constructor TPackageManagerForm.Create(AOwner: TComponent);
 begin
@@ -130,8 +130,8 @@ begin
 
   MkBtn('Install', 'accept.gif', 8, @InstallClick);
   MkBtn('Create from profile', 'add.gif', 144, @CreateClick).Width := 150;
-  MkBtn('Delete', 'delete.gif', 300, @DeleteClick);
-  MkBtn('Close', 'door_in.gif', 482, @CloseClick);
+  MkBtn(LangStr('Global', 'Delete', 'Delete'), 'delete.gif', 300, @DeleteClick);
+  MkBtn(LangStr('Global', 'Close', 'Close'), 'door_in.gif', 482, @CloseClick);
 end;
 
 procedure TPackageManagerForm.SetStatus(const S: string);

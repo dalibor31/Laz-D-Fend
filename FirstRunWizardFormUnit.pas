@@ -50,7 +50,7 @@ uses
 constructor TFirstRunWizardForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'First run';
+  Caption := LangStr('FirstRunWizard', 'Caption', 'First run');
   Width := 560;
   Height := 360;
   Position := poScreenCenter;
@@ -102,7 +102,7 @@ begin
   Lbl.Width := 530;
   Lbl.WordWrap := True;
 
-  MkLabel('Program language:', 48, True);
+  MkLabel(LangStr('FirstRunWizard', 'ProgramLanguage', 'Program language:'), 48, True);
   FProgLangCombo := TComboBox.Create(Self);
   FProgLangCombo.Parent := Self;
   FProgLangCombo.Left := 12;
@@ -112,7 +112,7 @@ begin
   FProgLangCombo.Style := csDropDownList;
   FillProgramLanguages;
 
-  MkLabel('DOSBox:', 118, True);
+  MkLabel(LangStr('FirstRunWizard', 'DOSBoxFolder', 'DOSBox:'), 118, True);
   FDOSBoxCombo := TComboBox.Create(Self);
   FDOSBoxCombo.Parent := Self;
   FDOSBoxCombo.Left := 12;
@@ -140,7 +140,7 @@ begin
   FDOSBoxBrowse.Caption := '...';
   FDOSBoxBrowse.OnClick := @DOSBoxBrowseClick;
 
-  MkLabel('DOSBox language:', 200, True);
+  MkLabel(LangStr('FirstRunWizard', 'DOSBoxLanguage', 'DOSBox language:'), 200, True);
   FDOSBoxLangCombo := TComboBox.Create(Self);
   FDOSBoxLangCombo.Parent := Self;
   FDOSBoxLangCombo.Left := 12;
@@ -155,7 +155,7 @@ begin
   FUpdatesChk.Top := 254;
   FUpdatesChk.Width := 460;
   FUpdatesChk.Height := 22;
-  FUpdatesChk.Caption := 'Check for updates automatically';
+  FUpdatesChk.Caption := LangStr('FirstRunWizard', 'AutoUpdate', 'Check for updates automatically');
   FUpdatesChk.Checked := True;
 
   MkBtn('OK', 'accept.gif', 328, @OkClick);

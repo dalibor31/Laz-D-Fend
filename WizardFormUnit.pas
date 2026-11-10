@@ -86,7 +86,7 @@ var
 implementation
 
 uses
-  DialogIconsUnit, PrgSetupUnit, DataReaderFormUnit;
+  DialogIconsUnit, PrgSetupUnit, DataReaderFormUnit, LanguageSetupUnit;
 
 {$R *.lfm}
 
@@ -106,6 +106,23 @@ const
 
 procedure TWizardForm.FormCreate(Sender: TObject);
 begin
+  { H1: natpisi iz jezika (oracle [WizardForm]/[GameSetup] kljucevi;
+    nas 3-step toc je nas, StepTitles ostaju literali) }
+  Caption := LangStr('WizardForm', 'Caption', 'Add game with wizard');
+  lblGameExe.Caption := LangStr('ProfileEditorForm', 'GameEXE', 'Game executable:');
+  lblSetupExe.Caption := LangStr('ProfileEditorForm', 'SetupEXE', 'Setup executable (optional):');
+  lblGameName.Caption := LangStr('ProfileEditorForm', 'ProfileName', 'Name:');
+  lblGenre.Caption := LangStr('GameSetup', 'Genre', 'Genre:');
+  lblDeveloper.Caption := LangStr('GameSetup', 'Developer', 'Developer:');
+  lblPublisher.Caption := LangStr('GameSetup', 'Publisher', 'Publisher:');
+  lblYear.Caption := LangStr('GameSetup', 'Year', 'Year:');
+  chkFavorite.Caption := LangStr('Menu', 'Profile.MarkAsFavorite', 'Mark as favorite');
+  lblNotes.Caption := LangStr('GameSetup', 'Notes', 'Notes:');
+  chkOpenEditor.Caption := LangStr('WizardForm', 'OpenProfileEditor',
+    'Open profile editor after finishing the wizard');
+  btnBack.Caption := LangStr('WizardForm', 'Button.Previous', '< Back');
+  btnNext.Caption := LangStr('WizardForm', 'Button.Next', 'Next >');
+  btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
   SetBtnGlyph(btnBack, 'resultset_previous.gif');
   SetBtnGlyph(btnNext, 'resultset_next.gif');
   SetBtnGlyph(btnFinish, 'accept.gif');

@@ -103,6 +103,11 @@ begin
   Caption := LangStr('ProfileMountingForm', 'Caption', 'Edit drive');
   btnOk.Caption := LangStr('Global', 'OK', 'OK');
   btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  lblLetter.Caption := LangStr('ProfileMountingForm', 'Letter', 'Drive letter:');
+  lblIO.Caption := LangStr('ProfileEditorForm', 'Mounting.IOControl', 'I/O Control:');
+  lblLabel.Caption := LangStr('ProfileMountingForm', 'Label', 'Drive label:');
+  lblFree.Caption := LangStr('ProfileMountingForm', 'FreeSpace', 'Free virtual harddisk space (MB):');
+  lblSize.Caption := LangStr('ProfileMountingForm', 'Geometry', 'Drive geometry (size):');
   for i := 0 to 5 do
     cbType.Items.Add(LangStr('ProfileMountingForm', TypeSheetKeys[i], TypeCaptions[i]));
   cbType.ItemIndex := 0;

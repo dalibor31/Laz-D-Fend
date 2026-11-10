@@ -20,7 +20,7 @@ function ShowExportListDialog(AOwner: TComponent; AProfiles: TList): Boolean;
 implementation
 
 uses
-  DosBoxUnit, DialogIconsUnit;
+  DosBoxUnit, DialogIconsUnit, LanguageSetupUnit;
 
 function HtmlEscape(const S: string): string;
 begin
@@ -205,7 +205,7 @@ begin
   btnOk.Top := 360;
   btnOk.Width := 100;
   btnOk.Height := 28;
-  btnOk.Caption := 'OK';
+  btnOk.Caption := LangStr('Global', 'OK', 'OK');
   btnOk.ModalResult := mrOk;
   SetBtnGlyph(btnOk, 'accept.gif');
   btnCancel := TBitBtn.Create(Self);
@@ -214,7 +214,7 @@ begin
   btnCancel.Top := 360;
   btnCancel.Width := 92;
   btnCancel.Height := 28;
-  btnCancel.Caption := 'Cancel';
+  btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
   btnCancel.ModalResult := mrCancel;
   SetBtnGlyph(btnCancel, 'door_in.gif');
 end;
@@ -269,7 +269,7 @@ begin
   L.Parent := Self;
   L.Left := 8;
   L.Top := 236;
-  L.Caption := 'Target folder:';
+  L.Caption := LangStr('CreateConfForm', 'SelectFolder', 'Target folder:');
   edtFolder := TEdit.Create(Self);
   edtFolder.Parent := Self;
   edtFolder.Left := 8;
@@ -290,7 +290,7 @@ begin
   btnAll.Top := 292;
   btnAll.Width := 110;
   btnAll.Height := 28;
-  btnAll.Caption := 'Select all';
+  btnAll.Caption := LangStr('Global', 'SelectAll', 'Select all');
   btnAll.OnClick := @AllClick;
   SetBtnGlyph(btnAll, 'accept.gif');
   btnNone := TBitBtn.Create(Self);
@@ -299,7 +299,7 @@ begin
   btnNone.Top := 292;
   btnNone.Width := 110;
   btnNone.Height := 28;
-  btnNone.Caption := 'Select none';
+  btnNone.Caption := LangStr('Global', 'Unselect', 'Select none');
   btnNone.OnClick := @NoneClick;
   SetBtnGlyph(btnNone, 'delete.gif');
   btnOk.OnClick := @OkClick;
@@ -431,7 +431,7 @@ begin
   L.Parent := Self;
   L.Left := 8;
   L.Top := 288;
-  L.Caption := 'Format:';
+  L.Caption := LangStr('Menu', 'File.Export.GamesList.Format', 'Format:');
   cbFormat := TComboBox.Create(Self);
   cbFormat.Parent := Self;
   cbFormat.Left := 8;
@@ -450,7 +450,7 @@ begin
   btnAll.Top := 306;
   btnAll.Width := 110;
   btnAll.Height := 28;
-  btnAll.Caption := 'Select all';
+  btnAll.Caption := LangStr('Global', 'SelectAll', 'Select all');
   btnAll.OnClick := @AllClick;
   SetBtnGlyph(btnAll, 'accept.gif');
   btnNone := TBitBtn.Create(Self);
@@ -459,7 +459,7 @@ begin
   btnNone.Top := 306;
   btnNone.Width := 110;
   btnNone.Height := 28;
-  btnNone.Caption := 'Select none';
+  btnNone.Caption := LangStr('Global', 'Unselect', 'Select none');
   btnNone.OnClick := @NoneClick;
   SetBtnGlyph(btnNone, 'delete.gif');
   btnOk.OnClick := @OkClick;

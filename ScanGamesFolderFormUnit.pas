@@ -81,7 +81,7 @@ var
 implementation
 
 uses
-  DialogIconsUnit, AutoSetupUnit;
+  DialogIconsUnit, AutoSetupUnit, LanguageSetupUnit;
 
 {$R *.lfm}
 
@@ -174,6 +174,19 @@ procedure TScanGamesFolderForm.FormCreate(Sender: TObject);
 var
   Col: TListColumn;
 begin
+  { H1: natpisi iz jezika ([AutoDetectGames] kljucevi) }
+  Caption := LangStr('AutoDetectGames', 'Caption', 'Scan games folder');
+  btnScan.Caption := LangStr('AutoDetectGames', 'ScanButton', 'Scan');
+  rbNameFolder.Caption := LangStr('AutoDetectGames', 'ProfileNameSelection.Foldername',
+    'Choose folder name as profile name');
+  rbNameFile.Caption := LangStr('AutoDetectGames', 'ProfileNameSelection.GameFilename',
+    'Choose game filename as profile name');
+  lblProfileName.Caption := LangStr('AutoDetectGames', 'Edit.ProfileName', 'Profile name:');
+  lblProgramFile.Caption := LangStr('AutoDetectGames', 'Edit.ProgramFile', 'Program file:');
+  btnSelectAll.Caption := LangStr('AutoDetectGames', 'Popup.SelectAll', 'Select all');
+  btnSelectNone.Caption := LangStr('AutoDetectGames', 'Popup.SelectNone', 'Unselect all');
+  btnAddSelected.Caption := LangStr('AutoDetectGames', 'AddButton', 'Add selected games');
+  btnClose.Caption := LangStr('Global', 'Close', 'Close');
   SetBtnGlyph(btnClose, 'door_in.gif');
   SetBtnGlyph(btnBrowseFolder, 'folder_go.gif');
   SetBtnGlyph(btnScan, 'find.gif');
@@ -183,9 +196,9 @@ begin
   FNewGames := TList.Create;
   FLastSelected := -1;
   EnsurePrgSetup;
-  Col := GamesList.Columns.Add; Col.Caption := 'Profile name'; Col.Width := 220;
-  Col := GamesList.Columns.Add; Col.Caption := 'Folder'; Col.Width := 260;
-  Col := GamesList.Columns.Add; Col.Caption := 'Program file'; Col.Width := 180;
+  Col := GamesList.Columns.Add; Col.Caption := LangStr('AutoDetectGames', 'Edit.ProfileName', 'Profile name'); Col.Width := 220;
+  Col := GamesList.Columns.Add; Col.Caption := LangStr('AutoDetectGames', 'List.Folder', 'Folder'); Col.Width := 260;
+  Col := GamesList.Columns.Add; Col.Caption := LangStr('AutoDetectGames', 'Edit.ProgramFile', 'Program file'); Col.Width := 180;
   if PrgSetup <> nil then
     edtFolder.Text := PrgSetup.GamesDir;
   ScanFolders;
@@ -291,7 +304,7 @@ begin
   end;
   lblInfo.Visible := GamesList.Items.Count = 0;
   if lblInfo.Visible then
-    lblInfo.Caption := 'No unknown games found in this folder.';
+    lblInfo.Caption := LangStr('AutoDetectGames', 'Result.NoNewGames', 'No unknown games found in this folder.');
   btnAddSelected.Enabled := GamesList.Items.Count > 0;
 end;
 

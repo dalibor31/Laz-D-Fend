@@ -63,7 +63,7 @@ type
 implementation
 
 uses
-  DialogIconsUnit, ConfOptUnit;
+  DialogIconsUnit, ConfOptUnit, LanguageSetupUnit;
 
 const
   FieldGenre = 1;
@@ -93,7 +93,7 @@ const
 constructor TMultipleProfilesEditorForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Edit multiple profiles';
+  Caption := LangStr('ChangeProfilesForm', 'Caption', 'Edit multiple profiles');
   Width := 660;
   Height := 560;
   Position := poScreenCenter;
@@ -135,7 +135,7 @@ begin
   FPageControl.Height := 470;
   FTabProfiles := TTabSheet.Create(Self);
   FTabProfiles.PageControl := FPageControl;
-  FTabProfiles.Caption := 'Profiles';
+  FTabProfiles.Caption := LangStr('ChangeProfilesForm', 'SelectGamesSheet', 'Profiles');
 
   FCheckList := TCheckListBox.Create(Self);
   FCheckList.Parent := FTabProfiles;
@@ -145,14 +145,14 @@ begin
   FCheckList.Height := 400;
   FCheckList.ItemHeight := 24;
 
-  B := MkBtn('Select all', 'accept.gif', 8, FTabProfiles, 416);
+  B := MkBtn(LangStr('Global', 'SelectAll', 'Select all'), 'accept.gif', 8, FTabProfiles, 416);
   B.OnClick := @SelectAllClick;
-  B := MkBtn('Select none', 'cancel.gif', 124, FTabProfiles, 416);
+  B := MkBtn(LangStr('Global', 'Unselect', 'Select none'), 'cancel.gif', 124, FTabProfiles, 416);
   B.OnClick := @SelectNoneClick;
 
   FTabSettings := TTabSheet.Create(Self);
   FTabSettings.PageControl := FPageControl;
-  FTabSettings.Caption := 'Settings';
+  FTabSettings.Caption := LangStr('ChangeProfilesForm', 'EditProfileSheet', 'Settings');
 
   FScroll := TScrollBox.Create(Self);
   FScroll.Parent := FTabSettings;
@@ -162,8 +162,8 @@ begin
   FScroll.Height := 462;
   FScroll.BorderStyle := bsNone;
 
-  MkBtn('OK', 'accept.gif', 428, Self, 490).OnClick := @OkClick;
-  MkBtn('Cancel', 'door_in.gif', 544, Self, 490).OnClick := @CancelClick;
+  MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 428, Self, 490).OnClick := @OkClick;
+  MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 544, Self, 490).OnClick := @CancelClick;
 
   BuildRows;
 end;

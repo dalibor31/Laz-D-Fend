@@ -20,6 +20,7 @@ procedure LoadLanguage;
 function LangStr(const ASection, AKey, ADefault: string): string;
 function LangListFiles: TStringList;
 function LangDisplayName(const AFileName: string): string;
+function LangNSISID(const AFileName: string): Integer;
 function LangCurrentFile: string;
 
 implementation
@@ -201,6 +202,46 @@ begin
       if SameText(Trim(Copy(Line, 1, Eq - 1)), 'LocalLanguageName') then
       begin
         Result := Trim(Copy(Line, Eq + 1, MaxInt));
+        Break;
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ NSIS kod jezika iz [LanguageFileInfo] NSISLanguageID u jezičkom
+  fajlu (oracle GetLanguageInfo); -1 kad fali/neispravan }
+function LangNSISID(const AFileName: string): Integer;
+var
+  Lines: TStringList;
+  i, Eq: Integer;
+  Line, Section: string;
+begin
+  Result := -1;
+  Lines := TStringList.Create;
+  try
+    try
+      Lines.LoadFromFile(LangDir + AFileName);
+    except
+      Exit;
+    end;
+    Section := '';
+    for i := 0 to Lines.Count - 1 do
+    begin
+      Line := Trim(CP1252ToUTF8(Lines[i]));
+      if Line = '' then Continue;
+      if (Line[1] = '[') and (Pos(']', Line) > 0) then
+      begin
+        Section := LowerCase(Trim(Copy(Line, 2, Pos(']', Line) - 2)));
+        Continue;
+      end;
+      if Section <> 'languagefileinfo' then Continue;
+      Eq := Pos('=', Line);
+      if Eq <= 1 then Continue;
+      if SameText(Trim(Copy(Line, 1, Eq - 1)), 'NSISLanguageID') then
+      begin
+        Result := StrToIntDef(Trim(Copy(Line, Eq + 1, MaxInt)), -1);
         Break;
       end;
     end;

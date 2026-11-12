@@ -565,6 +565,7 @@ type
   TLanguagePage = class(TSetupPage)
   private
     FProgLangCombo: TComboBox;
+    FInstallerCombo: TComboBox;
     FFiles: TStringList;
   public
     constructor Create(AOwner: TComponent); override;
@@ -4145,18 +4146,41 @@ begin
   B.ShowHint := True;
   AddLabel('The selected language is applied to menus and buttons when you click OK.',
     16, 176, 470, True, 36);
+  AddLabel(LangStr('SetupForm', 'InstallerLanguage', 'Installer language:'), 16, 224, 470);
+  FInstallerCombo := TComboBox.Create(Self);
+  FInstallerCombo.Parent := Self;
+  FInstallerCombo.Left := 16;
+  FInstallerCombo.Top := 242;
+  FInstallerCombo.Width := 380;
+  FInstallerCombo.Height := 26;
+  FInstallerCombo.Style := csDropDownList;
+  { Oracle: izbor se upisuje u Windows registar preko
+    SetInstallerLanguage.exe (LCID). Nativni Linux/Win64 buildovi
+    nemaju NSIS instaler ni registar, pa je combo zakljucan
+    sa '?' izborom (oracle fallback kad registar fali). }
+  FInstallerCombo.Enabled := False;
+  FInstallerCombo.Hint := 'Installer language only applies to the Windows NSIS installer; native builds have no installer language to set.';
+  FInstallerCombo.ShowHint := True;
 end;
 
 procedure TLanguagePage.LoadSettings;
 var
   i: Integer;
-  Cur: string;
+  Cur, DN: string;
 begin
   FFiles.Free;
   FFiles := LangListFiles;
   FProgLangCombo.Items.Clear;
+  FInstallerCombo.Items.Clear;
   for i := 0 to FFiles.Count - 1 do
-    FProgLangCombo.Items.Add(LangDisplayName(FFiles[i]));
+  begin
+    DN := LangDisplayName(FFiles[i]);
+    FProgLangCombo.Items.Add(DN);
+    FInstallerCombo.Items.AddObject(DN,
+      TObject(PtrInt(LangNSISID(FFiles[i]))));
+  end;
+  FInstallerCombo.Items.AddObject('?', TObject(PtrInt(-1)));
+  FInstallerCombo.ItemIndex := FInstallerCombo.Items.Count - 1;
   Cur := LangCurrentFile;
   FProgLangCombo.ItemIndex := FFiles.IndexOf(Cur);
   if FProgLangCombo.ItemIndex < 0 then
@@ -4177,6 +4201,8 @@ begin
   FProgLangCombo.ItemIndex := FFiles.IndexOf('English.ini');
   if FProgLangCombo.ItemIndex < 0 then
     FProgLangCombo.ItemIndex := 0;
+  if FInstallerCombo.Items.Count > 0 then
+    FInstallerCombo.ItemIndex := FInstallerCombo.Items.Count - 1;
 end;
 
 { TViewerPage }

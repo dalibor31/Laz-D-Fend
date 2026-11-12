@@ -27,7 +27,11 @@ type
     MainMenu1: TMainMenu;
     MenuFile: TMenuItem;
     MenuFileImport: TMenuItem;
-    MenuFileImportProfiles: TMenuItem;
+    MenuFileImportConf: TMenuItem;
+    MenuFileImportProf: TMenuItem;
+    SepFileImport1: TMenuItem;
+    MenuFileImportZip: TMenuItem;
+    MenuFileImportFolder: TMenuItem;
     MenuFileExport: TMenuItem;
     MenuFileCreateConf: TMenuItem;
     MenuFileSetup: TMenuItem;
@@ -63,7 +67,9 @@ type
     MenuExtrasTemplates: TMenuItem;
     MenuExtrasIcons: TMenuItem;
     MenuExtrasShortcuts: TMenuItem;
-    MenuFileInstallPackage: TMenuItem;
+    MenuFileExportGamesList: TMenuItem;
+    SepFileExport1: TMenuItem;
+    MenuFileCreateZip: TMenuItem;
     MenuProfileCreatePackage: TMenuItem;
     MenuExtrasPackages: TMenuItem;
     MenuExtrasScan: TMenuItem;
@@ -132,6 +138,7 @@ type
     procedure QuitClick(Sender: TObject);
     procedure ImportProfilesClick(Sender: TObject);
     procedure MenuFileImportClick(Sender: TObject);
+    procedure MenuFileImportProfClick(Sender: TObject);
     procedure MenuFileExportClick(Sender: TObject);
     procedure MenuFileCreateConfClick(Sender: TObject);
     procedure StubClick(Sender: TObject);
@@ -734,8 +741,13 @@ begin
     22=page_up, 37=scummvm, 41=wand, 42=folder_camera }
   SetMenuIcon(MenuFileImport, 'page_down.gif');
   SetMenuIcon(MenuFileExport, 'page_up.gif');
+  SetMenuIcon(MenuFileImportConf, 'dosbox.gif');
+  SetMenuIcon(MenuFileImportProf, 'disk.gif');
+  SetMenuIcon(MenuFileImportZip, 'compress.gif');
   SetMenuIcon(MenuFileCreateConf, 'dosbox.gif');
-  SetMenuIcon(MenuFileImportProfiles, 'folder.gif');
+  SetMenuIcon(MenuFileCreateZip, 'compress.gif');
+  SetMenuIcon(MenuFileExportGamesList, 'table.gif');
+  SetMenuIcon(MenuFileImportFolder, 'folder.gif');
   SetMenuIcon(MenuFileSetup, 'wrench.gif');
   SetMenuIcon(MenuFileQuit, 'door_in.gif');
   SetMenuIcon(MenuRunGame, 'action_go.gif');
@@ -751,7 +763,6 @@ begin
   SetMenuIcon(MenuProfileFavorite, 'folder_star.gif');
   SetMenuIcon(MenuProfileShortcut, 'link.gif');
   SetMenuIcon(MenuExtrasShortcuts, 'link.gif');
-  SetMenuIcon(MenuFileInstallPackage, 'page_down.gif');
   SetMenuIcon(MenuProfileCreatePackage, 'page_save.gif');
   SetMenuIcon(MenuExtrasPackages, 'folder.gif');
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
@@ -1492,11 +1503,15 @@ procedure TMainForm.LoadMenuLanguage;
 begin
   LoadLanguage;
   MI(MenuFile, 'File', '&File');
-  MI(MenuFileImport, 'File.Import', '&Import...');
-  MI(MenuFileExport, 'File.Export', '&Export...');
+  MI(MenuFileImport, 'File.Import', '&Import');
+  MI(MenuFileImportConf, 'File.Import.Conf', 'Import conf file...');
+  MI(MenuFileImportProf, 'File.Import.Prof', 'Import prof file...');
+  MI(MenuFileImportZip, 'File.Import.Zip', 'Import archive file...');
+  MI(MenuFileImportFolder, 'File.Import.Folder', 'Import folder...');
+  MI(MenuFileExport, 'File.Export', '&Export');
+  MI(MenuFileExportGamesList, 'File.Export.GamesList', 'Export &gamelist...');
   MI(MenuFileCreateConf, 'File.Export.CreateConf', 'Create &conf files...');
-  MI(MenuFileImportProfiles, 'File.Import.Folder', 'Import profiles from folder...');
-  MI(MenuFileInstallPackage, 'File.Import.Zip', 'Install &package...');
+  MI(MenuFileCreateZip, 'File.Export.CreateZip', 'Create &archive file...');
   MI(MenuFileSetup, 'File.Setup', '&Program options...');
   MI(MenuFileQuit, 'File.Quit', '&Quit');
   MI(MenuView, 'View', '&View');
@@ -2897,6 +2912,47 @@ begin
       IntToStr(Failed) + ' failed');
     if Failed > 0 then
       MessageDlg(IntToStr(Failed) + ' conf file(s) could not be imported.',
+        mtWarning, [mbOK], 0);
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.MenuFileImportProfClick(Sender: TObject);
+var
+  D: TOpenDialog;
+  i, Added, Failed: Integer;
+  P: TGameProfile;
+begin
+  D := TOpenDialog.Create(Self);
+  try
+    D.Title := 'Import D-Fend prof file(s)';
+    D.Filter := 'prof files (*.prof)|*.prof|All files (*.*)|*.*';
+    D.Options := D.Options + [ofAllowMultiSelect, ofFileMustExist];
+    if not D.Execute then Exit;
+    Added := 0;
+    Failed := 0;
+    for i := 0 to D.Files.Count - 1 do
+    begin
+      P := TGameProfile.Create;
+      P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+      if P.LoadFromFile(D.Files[i]) and SaveProfileAsNew(P) then
+      begin
+        FProfiles.Add(P);
+        Inc(Added);
+      end
+      else
+      begin
+        P.Free;
+        Inc(Failed);
+      end;
+    end;
+    FillTree;
+    RefreshList;
+    SetStatus('Imported ' + IntToStr(Added) + ' profile(s), ' +
+      IntToStr(Failed) + ' failed');
+    if Failed > 0 then
+      MessageDlg(IntToStr(Failed) + ' prof file(s) could not be imported.',
         mtWarning, [mbOK], 0);
   finally
     D.Free;

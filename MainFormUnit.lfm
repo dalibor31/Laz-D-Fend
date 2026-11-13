@@ -365,9 +365,16 @@ object MainForm: TMainForm
       Caption = 'Run setup'
       OnClick = RunSetupClick
     end
+    object SepPopup1: TMenuItem
+      Caption = '-'
+    end
     object PopupEdit: TMenuItem
       Caption = 'Edit...'
       OnClick = EditClick
+    end
+    object PopupCopy: TMenuItem
+      Caption = '&Copy...'
+      OnClick = CopyClick
     end
     object PopupDelete: TMenuItem
       Caption = 'Delete'
@@ -377,30 +384,46 @@ object MainForm: TMainForm
       Caption = 'Mark as favorite'
       OnClick = FavoriteClick
     end
+    object SepPopup2: TMenuItem
+      Caption = '-'
+    end
+    object PopupCreatePackage: TMenuItem
+      Caption = 'Make &archive file package...'
+      OnClick = CreatePackageClick
+    end
+    object PopupViewConf: TMenuItem
+      Caption = '&View DOSBox conf file'
+      OnClick = ViewConfClick
+    end
+    object PopupViewIni: TMenuItem
+      Caption = '&View ScummVM ini file'
+      OnClick = ViewScummVMIniClick
+    end
+    object PopupCreateShortcut: TMenuItem
+      Caption = 'Create &shortcut...'
+      OnClick = ShortcutClick
+    end
+    object SepPopup3: TMenuItem
+      Caption = '-'
+    end
+    object PopupFilesFolders: TMenuItem
+      Caption = 'Files && Folders'
+      object PopupOpenFolder: TMenuItem
+        Caption = 'Open &program folder'
+        OnClick = OpenProgramFolderClick
+      end
+      object PopupOpenCaptureFolder: TMenuItem
+        Caption = 'Open &capture folder'
+        OnClick = OpenCaptureFolderClick
+      end
+      object PopupOpenDataFolder: TMenuItem
+        Caption = 'Open &data folder'
+        OnClick = OpenDataFolderClick
+      end
+    end
     object PopupOpenInEditor: TMenuItem
       Caption = 'Open in text editor'
       OnClick = PopupOpenInEditorClick
-    end
-  end
-  object PopupScreenshots: TPopupMenu
-    OnPopup = ScrPopupPopup
-    object PopupScrRenameAll: TMenuItem
-      Caption = 'Rename &all...'
-      OnClick = RenameAllScrClick
-    end
-  end
-  object PopupSounds: TPopupMenu
-    OnPopup = SndPopupPopup
-    object PopupSndRenameAll: TMenuItem
-      Caption = 'Rename &all...'
-      OnClick = RenameAllSndClick
-    end
-  end
-  object PopupVideos: TPopupMenu
-    OnPopup = VidPopupPopup
-    object PopupVidRenameAll: TMenuItem
-      Caption = 'Rename &all...'
-      OnClick = RenameAllVidClick
     end
   end
   object MainMenu1: TMainMenu
@@ -528,9 +551,17 @@ object MainForm: TMainForm
         Caption = '&Add...'
         OnClick = AddClick
       end
+      object MenuProfileAddScummVM: TMenuItem
+        Caption = 'Add &ScummVM profile...'
+        OnClick = AddScummVMClick
+      end
       object MenuProfileAddWizard: TMenuItem
         Caption = 'Add with &wizard...'
         OnClick = AddWizardClick
+      end
+      object MenuProfileAddFromTemplate: TMenuItem
+        Caption = 'Add from &template'
+        OnClick = TemplatesClick
       end
       object SepProfile1: TMenuItem
         Caption = '-'
@@ -555,16 +586,42 @@ object MainForm: TMainForm
         Caption = 'Mark as &favorite'
         OnClick = FavoriteClick
       end
+      object SepProfile3: TMenuItem
+        Caption = '-'
+      end
       object MenuProfileCreatePackage: TMenuItem
         Caption = 'Create &package...'
         OnClick = CreatePackageClick
       end
-      object SepProfile2: TMenuItem
-        Caption = '-'
+      object MenuProfileViewConf: TMenuItem
+        Caption = '&View DOSBox conf file'
+        OnClick = ViewConfClick
+      end
+      object MenuProfileViewIni: TMenuItem
+        Caption = '&View ScummVM ini file'
+        OnClick = ViewScummVMIniClick
       end
       object MenuProfileShortcut: TMenuItem
         Caption = 'Create &shortcut...'
         OnClick = ShortcutClick
+      end
+      object SepProfile2: TMenuItem
+        Caption = '-'
+      end
+      object MenuProfileFilesFolders: TMenuItem
+        Caption = 'Files && Folders'
+        object MenuProfileOpenFolder: TMenuItem
+          Caption = 'Open &program folder'
+          OnClick = OpenProgramFolderClick
+        end
+        object MenuProfileOpenCaptureFolder: TMenuItem
+          Caption = 'Open &capture folder'
+          OnClick = OpenCaptureFolderClick
+        end
+        object MenuProfileOpenDataFolder: TMenuItem
+          Caption = 'Open &data folder'
+          OnClick = OpenDataFolderClick
+        end
       end
     end
     object MenuExtras: TMenuItem

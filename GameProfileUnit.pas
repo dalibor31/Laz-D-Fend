@@ -93,6 +93,7 @@ type
     CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = globalni)
     CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
     LastOpenTab: Integer;         // [Extra] Tab (oracle NR_LastOpenTab, classic editor)
+    ProfileMode: string;          // [Extra] ProfileMode (DOSBox/ScummVM/Windows)
     // ScummVM (oracle GameDBUnit [ScummVM] sekcija; ScummVMUnit ih cita
     // iz FIni passthrougha, ova polja su ogledalo za editor)
     ScummVMGameName: string;
@@ -469,6 +470,7 @@ begin
   Result.CustomDOSBoxLanguage := CustomDOSBoxLanguage;
   Result.CustomSettings := CustomSettings;
   Result.LastOpenTab := LastOpenTab;
+  Result.ProfileMode := ProfileMode;
   Result.VGAChipset := VGAChipset;
   Result.VideoRam := VideoRam;
   Result.PixelShader := PixelShader;
@@ -698,6 +700,7 @@ begin
   GameParameters := Ini.ReadString('Extra', 'GameParameters', '');
   SetupParameters := Ini.ReadString('Extra', 'SetupParameters', '');
   DataDir := Ini.ReadString('Extra', 'DataDir', '');
+  ProfileMode := Ini.ReadString('Extra', 'ProfileMode', 'DOSBox');
   Autoexec := DecodeMultiline(Ini.ReadString('Extra', 'autoexec', ''));
 
   Mounts.Clear;
@@ -842,8 +845,10 @@ begin
   Ini.WriteString('Extra', 'GameParameters', GameParameters);
   Ini.WriteString('Extra', 'SetupParameters', SetupParameters);
   Ini.WriteString('Extra', 'DataDir', DataDir);
-  if Ini.ReadString('Extra', 'ProfileMode', '') = '' then
-    Ini.WriteString('Extra', 'ProfileMode', 'DOSBox');
+  if ProfileMode = '' then
+    Ini.WriteString('Extra', 'ProfileMode', 'DOSBox')
+  else
+    Ini.WriteString('Extra', 'ProfileMode', ProfileMode);
   Ini.WriteString('Extra', 'autoexec', EncodeMultiline(Autoexec));
 
   MountToWrite := TStringList.Create;

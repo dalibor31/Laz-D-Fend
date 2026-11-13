@@ -55,11 +55,20 @@ type
     MenuProfile: TMenuItem;
     MenuProfileAdd: TMenuItem;
     MenuProfileAddWizard: TMenuItem;
+    MenuProfileAddScummVM: TMenuItem;
+    MenuProfileAddFromTemplate: TMenuItem;
     SepProfile1: TMenuItem;
     MenuProfileEdit: TMenuItem;
     MenuProfileCopy: TMenuItem;
     MenuProfileDelete: TMenuItem;
     MenuProfileFavorite: TMenuItem;
+    SepProfile3: TMenuItem;
+    MenuProfileViewConf: TMenuItem;
+    MenuProfileViewIni: TMenuItem;
+    MenuProfileFilesFolders: TMenuItem;
+    MenuProfileOpenFolder: TMenuItem;
+    MenuProfileOpenCaptureFolder: TMenuItem;
+    MenuProfileOpenDataFolder: TMenuItem;
     SepProfile2: TMenuItem;
     MenuProfileShortcut: TMenuItem;
     MenuExtras: TMenuItem;
@@ -124,6 +133,18 @@ type
     PopupDelete: TMenuItem;
     PopupFavorite: TMenuItem;
     PopupOpenInEditor: TMenuItem;
+    SepPopup1: TMenuItem;
+    PopupCopy: TMenuItem;
+    SepPopup2: TMenuItem;
+    PopupCreatePackage: TMenuItem;
+    PopupViewConf: TMenuItem;
+    PopupViewIni: TMenuItem;
+    PopupCreateShortcut: TMenuItem;
+    SepPopup3: TMenuItem;
+    PopupFilesFolders: TMenuItem;
+    PopupOpenFolder: TMenuItem;
+    PopupOpenCaptureFolder: TMenuItem;
+    PopupOpenDataFolder: TMenuItem;
     PopupScreenshots: TPopupMenu;
     PopupScrRenameAll: TMenuItem;
     PopupSounds: TPopupMenu;
@@ -162,6 +183,12 @@ type
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
     procedure PopupOpenInEditorClick(Sender: TObject);
+    procedure AddScummVMClick(Sender: TObject);
+    procedure ViewConfClick(Sender: TObject);
+    procedure ViewScummVMIniClick(Sender: TObject);
+    procedure OpenProgramFolderClick(Sender: TObject);
+    procedure OpenCaptureFolderClick(Sender: TObject);
+    procedure OpenDataFolderClick(Sender: TObject);
     procedure RenameAllScrClick(Sender: TObject);
     procedure RenameAllSndClick(Sender: TObject);
     procedure RenameAllVidClick(Sender: TObject);
@@ -269,6 +296,7 @@ type
     procedure FillTree;
     procedure RefreshList;
     function SelectedProfile: TGameProfile;
+    procedure OpenFolderPath(const APath: string);
 { TreeFilterGenre uklonjen (B3): filter se racuna iz root/sub teksta }
     procedure SetStatus(const S: string);
     function FindProjectRoot: string;
@@ -755,6 +783,22 @@ begin
   SetMenuIcon(MenuRunDosBox, 'dosbox.gif');
   SetMenuIcon(MenuRunScummVM, 'scummvm.gif');
   SetMenuIcon(MenuProfileAdd, 'dosbox.gif');
+  SetMenuIcon(MenuProfileAddScummVM, 'scummvm.gif');
+  SetMenuIcon(MenuProfileViewConf, 'tag.gif');
+  SetMenuIcon(MenuProfileViewIni, 'tag.gif');
+  SetMenuIcon(MenuProfileFilesFolders, 'folder.gif');
+  SetMenuIcon(MenuProfileOpenFolder, 'folder.gif');
+  SetMenuIcon(MenuProfileOpenCaptureFolder, 'folder_camera.gif');
+  SetMenuIcon(MenuProfileOpenDataFolder, 'folder_page.gif');
+  SetMenuIcon(PopupCopy, 'page_copy.gif');
+  SetMenuIcon(PopupCreatePackage, 'compress.gif');
+  SetMenuIcon(PopupViewConf, 'tag.gif');
+  SetMenuIcon(PopupViewIni, 'tag.gif');
+  SetMenuIcon(PopupCreateShortcut, 'link.gif');
+  SetMenuIcon(PopupFilesFolders, 'folder.gif');
+  SetMenuIcon(PopupOpenFolder, 'folder.gif');
+  SetMenuIcon(PopupOpenCaptureFolder, 'folder_camera.gif');
+  SetMenuIcon(PopupOpenDataFolder, 'folder_page.gif');
   SetMenuIcon(MenuProfileAddWizard, 'wand.gif');
   SetMenuIcon(MenuProfileEdit, 'pencil.gif');
   SetMenuIcon(MenuProfileEditMultiple, 'pencil.gif');
@@ -1539,6 +1583,23 @@ begin
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
   MI(MenuProfileShortcut, 'Profile.CreateShortcut', 'Create &shortcut...');
+  MI(MenuProfileAddScummVM, 'Profile.AddScummVM', 'Add &ScummVM profile...');
+  MI(MenuProfileAddFromTemplate, 'Profile.AddFromTemplate', 'Add from &template');
+  MI(MenuProfileViewConf, 'Profile.ViewConfFile', '&View DOSBox conf file');
+  MI(MenuProfileViewIni, 'Profile.ViewIniFile', '&View ScummVM ini file');
+  MI(MenuProfileFilesFolders, 'Profile.FilesAndFolders', 'Files && Folders');
+  MI(MenuProfileOpenFolder, 'Profile.OpenFolder', 'Open &program folder');
+  MI(MenuProfileOpenCaptureFolder, 'Profile.OpenCaptureFolder', 'Open &capture folder');
+  MI(MenuProfileOpenDataFolder, 'Profile.OpenDataFolder', 'Open &data folder');
+  MI(PopupCopy, 'Profile.Copy', '&Copy...');
+  MI(PopupCreatePackage, 'Profile.MakeZipArchive', 'Make &archive file package...');
+  MI(PopupViewConf, 'Profile.ViewConfFile', '&View DOSBox conf file');
+  MI(PopupViewIni, 'Profile.ViewIniFile', '&View ScummVM ini file');
+  MI(PopupCreateShortcut, 'Profile.CreateShortcut', 'Create &shortcut...');
+  MI(PopupFilesFolders, 'Profile.FilesAndFolders', 'Files && Folders');
+  MI(PopupOpenFolder, 'Profile.OpenFolder', 'Open &program folder');
+  MI(PopupOpenCaptureFolder, 'Profile.OpenCaptureFolder', 'Open &capture folder');
+  MI(PopupOpenDataFolder, 'Profile.OpenDataFolder', 'Open &data folder');
   MI(MenuExtras, 'Extras', '&Extras');
   MI(MenuExtrasSetup, 'File.Setup', '&Program options...');
   MI(MenuExtrasTemplates, 'Extras.Templates', '&Templates');
@@ -2973,6 +3034,151 @@ end;
 
 { S5: .prof izabrane igre u eksternom tekst editoru
   (Oracle OpenFileInEditor ekvivalent u glavnoj formi) }
+procedure TMainForm.AddScummVMClick(Sender: TObject);
+var
+  F: TProfileEditorForm;
+  P: TGameProfile;
+begin
+  P := TGameProfile.Create;
+  P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  P.ProfileMode := 'ScummVM';
+  F := TProfileEditorForm.Create(Self);
+  try
+    F.Profile := P;
+    F.PresetScummVM := True;
+    F.Caption := 'Add ScummVM profile';
+    if F.ShowModal = mrOk then
+    begin
+      if P.Name = '' then P.Name := 'New game';
+      if SaveProfileAsNew(P) then
+      begin
+        FProfiles.Add(P);
+        FillTree;
+        RefreshList;
+        SetStatus('Profile saved: ' + P.ProfileFile);
+      end
+      else
+      begin
+        ShowMessage('Could not save profile file in ' + FProfilesDir);
+        P.Free;
+      end;
+    end
+    else
+      P.Free;
+  finally
+    F.Free;
+  end;
+end;
+
+{ Oracle ViewConfFile: generisi conf pa otvori u tekst editoru }
+procedure TMainForm.ViewConfClick(Sender: TObject);
+var
+  P: TGameProfile;
+  TempPath: string;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  TempPath := GetTempDir + 'lazdfend-viewconf.conf';
+  if not WriteProfileConfEx(P, TempPath, P.ResolvePath(P.GameExe), '', False) then
+  begin
+    ShowMessage('Could not create the DOSBox conf file for viewing.');
+    Exit;
+  end;
+  if not OpenFileInTextEditor(TempPath) then
+    ShowMessage('Could not open the conf file in a text editor.' +
+      LineEnding + LineEnding +
+      'Set a text editor path in Program options > Text editor.');
+end;
+
+{ Oracle ViewIniFile: temp scummvm ini iz profila pa u editor }
+procedure TMainForm.ViewScummVMIniClick(Sender: TObject);
+var
+  P: TGameProfile;
+  TempPath: string;
+  Lines: TStringList;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if not ProfileIsScummVM(P) then
+  begin
+    ShowMessage('The selected profile is not a ScummVM profile.');
+    Exit;
+  end;
+  TempPath := GetTempDir + 'lazdfend-viewscummvm.ini';
+  Lines := BuildScummVMIni(P);
+  try
+    Lines.SaveToFile(TempPath);
+  finally
+    Lines.Free;
+  end;
+  if not OpenFileInTextEditor(TempPath) then
+    ShowMessage('Could not open the ScummVM ini file in a text editor.' +
+      LineEnding + LineEnding +
+      'Set a text editor path in Program options > Text editor.');
+end;
+
+procedure TMainForm.OpenFolderPath(const APath: string);
+var
+  Proc: TProcess;
+begin
+  if (APath = '') or not DirectoryExists(APath) then
+  begin
+    ShowMessage('Folder not found:' + LineEnding + APath);
+    Exit;
+  end;
+{$IFDEF UNIX}
+  Proc := TProcess.Create(nil);
+  try
+    Proc.Executable := 'xdg-open';
+    Proc.Parameters.Add(APath);
+    Proc.Execute;
+  except
+    ShowMessage('Opening the folder is not supported on this system.');
+  end;
+  Proc.Free;
+{$ELSE}
+  if ShellExecute(Handle, 'open', PChar(APath), nil, nil, SW_SHOW) <= 32 then
+    ShowMessage('Could not open the folder:' + LineEnding + APath);
+{$ENDIF}
+end;
+
+procedure TMainForm.OpenProgramFolderClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  OpenFolderPath(ExtractFilePath(P.ResolvePath(P.GameExe)));
+end;
+
+procedure TMainForm.OpenCaptureFolderClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if Trim(P.CaptureDir) = '' then
+  begin
+    ShowMessage('The selected profile has no capture folder.');
+    Exit;
+  end;
+  OpenFolderPath(P.ResolvePath(P.CaptureDir));
+end;
+
+procedure TMainForm.OpenDataFolderClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if Trim(P.DataDir) = '' then
+  begin
+    ShowMessage('The selected profile has no data folder.');
+    Exit;
+  end;
+  OpenFolderPath(P.ResolvePath(P.DataDir));
+end;
+
 procedure TMainForm.PopupOpenInEditorClick(Sender: TObject);
 var
   P: TGameProfile;

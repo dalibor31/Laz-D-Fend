@@ -156,6 +156,7 @@ type
     procedure MountDeleteAllClick(Sender: TObject);
   private
     FProfile: TGameProfile;
+    FPresetScummVM: Boolean;
     FDataDirAtLoad: string;
     FPendingGameMD5: string;
     FPendingSetupMD5: string;
@@ -180,6 +181,7 @@ type
     procedure SaveToProfile;
   public
     property Profile: TGameProfile read FProfile write FProfile;
+    property PresetScummVM: Boolean read FPresetScummVM write FPresetScummVM;
   end;
 
 var
@@ -728,6 +730,8 @@ begin
      (FProfile.LastOpenTab >= 0) and
      (FProfile.LastOpenTab < PageControl1.PageCount) then
     PageControl1.ActivePageIndex := FProfile.LastOpenTab;
+  if FPresetScummVM then
+    PageControl1.ActivePage := TabScummVM;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
   if (FProfile <> nil) and (PrgSetup <> nil) and

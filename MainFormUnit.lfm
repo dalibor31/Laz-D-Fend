@@ -421,6 +421,58 @@ object MainForm: TMainForm
         OnClick = OpenDataFolderClick
       end
     end
+    object PopupViews: TMenuItem
+      Caption = '&View'
+      object PopupViewSimpleListNoIcons: TMenuItem
+        Caption = 'List (no icons)'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 0
+        OnClick = ViewModeClick
+      end
+      object PopupViewSimpleList: TMenuItem
+        Caption = 'List'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 1
+        OnClick = ViewModeClick
+      end
+      object PopupViewListNoIcons: TMenuItem
+        Caption = 'Report (no icons)'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 2
+        OnClick = ViewModeClick
+      end
+      object PopupViewReport: TMenuItem
+        Caption = 'Report'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 3
+        OnClick = ViewModeClick
+      end
+      object PopupViewSmallIcons: TMenuItem
+        Caption = 'Small icons'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 4
+        OnClick = ViewModeClick
+      end
+      object PopupViewIcons: TMenuItem
+        Caption = 'Icons'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 5
+        OnClick = ViewModeClick
+      end
+      object PopupViewScreenshots: TMenuItem
+        Caption = 'Screenshots'
+        GroupIndex = 8
+        RadioItem = True
+        Tag = 6
+        OnClick = ViewModeClick
+      end
+    end
     object PopupOpenInEditor: TMenuItem
       Caption = 'Open in text editor'
       OnClick = PopupOpenInEditorClick
@@ -514,13 +566,57 @@ object MainForm: TMainForm
         Checked = True
         OnClick = ViewTooltipsClick
       end
-      object MenuViewReport: TMenuItem
+      object SepViewModes: TMenuItem
+        Caption = '-'
+      end
+      object MenuViewSimpleListNoIcons: TMenuItem
+        Caption = 'List (no icons)'
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 0
+        OnClick = ViewModeClick
+      end
+      object MenuViewSimpleList: TMenuItem
+        Caption = 'List'
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 1
+        OnClick = ViewModeClick
+      end
+      object MenuViewListNoIcons: TMenuItem
         Caption = 'Report (no icons)'
-        OnClick = ViewReportClick
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 2
+        OnClick = ViewModeClick
+      end
+      object MenuViewReport: TMenuItem
+        Caption = 'Report'
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 3
+        OnClick = ViewModeClick
+      end
+      object MenuViewSmallIcons: TMenuItem
+        Caption = 'Small icons'
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 4
+        OnClick = ViewModeClick
       end
       object MenuViewIcons: TMenuItem
         Caption = 'Icons'
-        OnClick = ViewIconsClick
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 5
+        OnClick = ViewModeClick
+      end
+      object MenuViewScreenshots: TMenuItem
+        Caption = 'Screenshots'
+        GroupIndex = 7
+        RadioItem = True
+        Tag = 6
+        OnClick = ViewModeClick
       end
     end
     object MenuRun: TMenuItem
@@ -538,11 +634,26 @@ object MainForm: TMainForm
       end
       object MenuRunDosBox: TMenuItem
         Caption = 'Run &DOSBox'
-        OnClick = StubClick
+        OnClick = RunDosBoxClick
+      end
+      object MenuRunDosBoxKeymapper: TMenuItem
+        Caption = 'Run DOSBox &keymapper'
+        OnClick = RunDosBoxKeymapperClick
+      end
+      object MenuRunOpenDosBoxConf: TMenuItem
+        Caption = 'Open DOSBox &configuration file'
+        OnClick = OpenDosBoxConfClick
+      end
+      object SepRun2: TMenuItem
+        Caption = '-'
       end
       object MenuRunScummVM: TMenuItem
         Caption = 'Run &ScummVM'
         OnClick = MenuRunScummVMClick
+      end
+      object MenuRunOpenScummVMConf: TMenuItem
+        Caption = 'Open ScummVM configuration file'
+        OnClick = OpenScummVMConfClick
       end
     end
     object MenuProfile: TMenuItem
@@ -630,6 +741,10 @@ object MainForm: TMainForm
         Caption = 'Program &options...'
         OnClick = SetupClick
       end
+      object MenuExtrasOpenGamesFolder: TMenuItem
+        Caption = 'Open &games folder...'
+        OnClick = OpenGamesFolderClick
+      end
       object MenuExtrasTemplates: TMenuItem
         Caption = '&Templates'
         OnClick = TemplatesClick
@@ -646,6 +761,10 @@ object MainForm: TMainForm
         Caption = '&Scan games folder'
         OnClick = ScanClick
       end
+      object MenuExtrasChangeProfiles: TMenuItem
+        Caption = 'Edit multiple profiles...'
+        OnClick = EditMultipleClick
+      end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'
         OnClick = PackagesClick
@@ -653,9 +772,114 @@ object MainForm: TMainForm
     end
     object MenuHelp: TMenuItem
       Caption = '&Help'
+      object MenuHelpHelp: TMenuItem
+        Caption = 'Help'
+        OnClick = MenuHelpContentsClick
+      end
       object MenuHelpContents: TMenuItem
         Caption = '&Help contents'
         OnClick = MenuHelpContentsClick
+      end
+      object MenuHelpIntroduction: TMenuItem
+        Caption = 'Introduction'
+        OnClick = MenuHelpIntroductionClick
+      end
+      object MenuHelpGetGames: TMenuItem
+        Caption = 'How to get games'
+        OnClick = MenuHelpGetGamesClick
+      end
+      object MenuHelpAddingGames: TMenuItem
+        Caption = 'Adding games'
+        OnClick = MenuHelpAddingGamesClick
+      end
+      object SepHelp1: TMenuItem
+        Caption = '-'
+      end
+      object MenuHelpHomepage: TMenuItem
+        Caption = 'D-Fend Reloaded homepage'
+        OnClick = MenuHelpHomepageClick
+      end
+      object SepHelp2: TMenuItem
+        Caption = '-'
+      end
+      object MenuHelpDosBox: TMenuItem
+        Caption = '&DOSBox'
+        object MenuHelpDosBoxManual: TMenuItem
+          Caption = 'Manual'
+          OnClick = HelpDosBoxManualClick
+        end
+        object MenuHelpDosBoxFAQ: TMenuItem
+          Caption = '&FAQ (Webpage)'
+          Tag = 1
+          OnClick = HelpOpenURLClick
+        end
+        object MenuHelpDosBoxIntroWeb: TMenuItem
+          Caption = 'Introduction (Webpage)'
+          Tag = 2
+          OnClick = HelpOpenURLClick
+        end
+        object MenuHelpDosBoxIntro: TMenuItem
+          Caption = 'Introduction (DOSBox)'
+          Tag = 1
+          OnClick = HelpDosBoxIntroClick
+        end
+        object MenuHelpDosBoxHotkeysWeb: TMenuItem
+          Caption = '&Hotkeys (Webpage)'
+          Tag = 3
+          OnClick = HelpOpenURLClick
+        end
+        object MenuHelpDosBoxHotkeys: TMenuItem
+          Caption = '&Hotkeys (DOSBox)'
+          Tag = 2
+          OnClick = HelpDosBoxIntroClick
+        end
+        object SepHelpDosBox1: TMenuItem
+          Caption = '-'
+        end
+        object MenuHelpDosBoxHomepage: TMenuItem
+          Caption = 'DOSBox homepage'
+          Tag = 4
+          OnClick = HelpOpenURLClick
+        end
+        object MenuHelpDosBoxCompatibility: TMenuItem
+          Caption = 'Compatibility list (Webpage)'
+          Tag = 5
+          OnClick = HelpOpenURLClick
+        end
+        object MenuHelpDemoCompatibility: TMenuItem
+          Caption = 'Demo compatibility list (Webpage)'
+          Tag = 6
+          OnClick = HelpOpenURLClick
+        end
+      end
+      object MenuHelpScummVM: TMenuItem
+        Caption = 'ScummVM'
+        object MenuHelpScummVMManual: TMenuItem
+          Caption = 'Manual'
+          OnClick = HelpScummVMManualClick
+        end
+        object MenuHelpScummVMFAQ: TMenuItem
+          Caption = '&FAQ (Webpage)'
+          OnClick = HelpScummVMFAQClick
+        end
+        object SepHelpScummVM1: TMenuItem
+          Caption = '-'
+        end
+        object MenuHelpScummVMHomepage: TMenuItem
+          Caption = 'ScummVM homepage'
+          OnClick = HelpScummVMHomepageClick
+        end
+        object MenuHelpScummVMCompatibility: TMenuItem
+          Caption = 'Compatibility list (Webpage)'
+          OnClick = HelpScummVMCompatClick
+        end
+      end
+      object SepHelp3: TMenuItem
+        Caption = '-'
+      end
+      object MenuHelpOperationMode: TMenuItem
+        Caption = 'Operation mode...'
+        OnClick = OperationModeClick
       end
       object MenuHelpUpdates: TMenuItem
         Caption = 'Check for &updates'

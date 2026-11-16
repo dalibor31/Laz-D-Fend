@@ -39,6 +39,8 @@ function WriteProfileConf(AProfile: TGameProfile; const AConfPath: string): Bool
 function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
   const AExe, AParams: string; AAddExit: Boolean): Boolean;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
+{ Pokrece DOSBox bez profila (Run meni): prazan poziv, -startmapper, -c intro... }
+function LaunchDOSBoxPlain(const AParams: array of string; out AError: string): Boolean;
 { Posljednji pokrenuti DOSBox proces (za MinimizeOnDosBoxStart /
   RestoreWhenDOSBoxCloses u glavnoj formi) }
 function DOSBoxProcessActive: Boolean;
@@ -3000,6 +3002,37 @@ begin
     end;
   finally
     St.Free;
+  end;
+end;
+
+function LaunchDOSBoxPlain(const AParams: array of string; out AError: string): Boolean;
+var
+  Proc: TProcess;
+  Exe: string;
+  i: Integer;
+begin
+  Result := False;
+  AError := '';
+  Exe := FindDOSBox;
+  if Exe = '' then
+  begin
+    AError := 'DOSBox was not found. Please check the DOSBox settings.';
+    Exit;
+  end;
+  Proc := TProcess.Create(nil);
+  try
+    Proc.Executable := Exe;
+    for i := Low(AParams) to High(AParams) do
+      Proc.Parameters.Add(AParams[i]);
+    Proc.CurrentDirectory := ExtractFilePath(Exe);
+    try
+      Proc.Execute;
+      Result := True;
+    except
+      on E: Exception do AError := E.Message;
+    end;
+  finally
+    Proc.Free;
   end;
 end;
 

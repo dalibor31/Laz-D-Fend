@@ -22,6 +22,7 @@ uses
   Classes, SysUtils, Process, GameProfileUnit, PrgSetupUnit;
 
 function ProfileIsScummVM(AProfile: TGameProfile): Boolean;
+function ScummVMDefaultIniPath: string;
 function FindScummVMExe(out AError: string): string;
 function BuildScummVMIni(AProfile: TGameProfile): TStringList;
 function LaunchScummVMProfile(AProfile: TGameProfile; out AError: string;
@@ -228,6 +229,14 @@ begin
     if FileExists(Result) then Exit;
   end;
   Result := '';
+end;
+
+function ScummVMDefaultIniPath: string;
+var
+  Err, Exe: string;
+begin
+  Exe := FindScummVMExe(Err);
+  Result := FindDefaultScummVMIni(Exe);
 end;
 
 function B2S(B: Boolean): string;

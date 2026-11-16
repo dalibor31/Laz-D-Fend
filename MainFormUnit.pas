@@ -44,14 +44,24 @@ type
     MenuViewSearch: TMenuItem;
     MenuViewExtraInfo: TMenuItem;
     MenuViewTooltips: TMenuItem;
+    SepViewModes: TMenuItem;
+    MenuViewSimpleListNoIcons: TMenuItem;
+    MenuViewSimpleList: TMenuItem;
+    MenuViewListNoIcons: TMenuItem;
     MenuViewReport: TMenuItem;
+    MenuViewSmallIcons: TMenuItem;
     MenuViewIcons: TMenuItem;
+    MenuViewScreenshots: TMenuItem;
     MenuRun: TMenuItem;
     MenuRunGame: TMenuItem;
     MenuRunSetup: TMenuItem;
     SepRun1: TMenuItem;
     MenuRunDosBox: TMenuItem;
+    MenuRunDosBoxKeymapper: TMenuItem;
+    MenuRunOpenDosBoxConf: TMenuItem;
+    SepRun2: TMenuItem;
     MenuRunScummVM: TMenuItem;
+    MenuRunOpenScummVMConf: TMenuItem;
     MenuProfile: TMenuItem;
     MenuProfileAdd: TMenuItem;
     MenuProfileAddWizard: TMenuItem;
@@ -82,9 +92,37 @@ type
     MenuProfileCreatePackage: TMenuItem;
     MenuExtrasPackages: TMenuItem;
     MenuExtrasScan: TMenuItem;
+    MenuExtrasOpenGamesFolder: TMenuItem;
+    MenuExtrasChangeProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
     MenuHelpContents: TMenuItem;
+    MenuHelpHelp: TMenuItem;
+    MenuHelpIntroduction: TMenuItem;
+    MenuHelpGetGames: TMenuItem;
+    MenuHelpAddingGames: TMenuItem;
+    SepHelp1: TMenuItem;
+    MenuHelpHomepage: TMenuItem;
+    SepHelp2: TMenuItem;
+    MenuHelpDosBox: TMenuItem;
+    MenuHelpDosBoxManual: TMenuItem;
+    MenuHelpDosBoxFAQ: TMenuItem;
+    MenuHelpDosBoxIntroWeb: TMenuItem;
+    MenuHelpDosBoxIntro: TMenuItem;
+    MenuHelpDosBoxHotkeysWeb: TMenuItem;
+    MenuHelpDosBoxHotkeys: TMenuItem;
+    SepHelpDosBox1: TMenuItem;
+    MenuHelpDosBoxHomepage: TMenuItem;
+    MenuHelpDosBoxCompatibility: TMenuItem;
+    MenuHelpDemoCompatibility: TMenuItem;
+    MenuHelpScummVM: TMenuItem;
+    MenuHelpScummVMManual: TMenuItem;
+    MenuHelpScummVMFAQ: TMenuItem;
+    SepHelpScummVM1: TMenuItem;
+    MenuHelpScummVMHomepage: TMenuItem;
+    MenuHelpScummVMCompatibility: TMenuItem;
+    SepHelp3: TMenuItem;
+    MenuHelpOperationMode: TMenuItem;
     MenuHelpUpdates: TMenuItem;
     MenuHelpAbout: TMenuItem;
     PanelTop: TPanel;
@@ -145,6 +183,14 @@ type
     PopupOpenFolder: TMenuItem;
     PopupOpenCaptureFolder: TMenuItem;
     PopupOpenDataFolder: TMenuItem;
+    PopupViews: TMenuItem;
+    PopupViewSimpleListNoIcons: TMenuItem;
+    PopupViewSimpleList: TMenuItem;
+    PopupViewListNoIcons: TMenuItem;
+    PopupViewReport: TMenuItem;
+    PopupViewSmallIcons: TMenuItem;
+    PopupViewIcons: TMenuItem;
+    PopupViewScreenshots: TMenuItem;
     PopupScreenshots: TPopupMenu;
     PopupScrRenameAll: TMenuItem;
     PopupSounds: TPopupMenu;
@@ -243,10 +289,28 @@ type
     procedure ViewSearchClick(Sender: TObject);
     procedure ViewExtraInfoClick(Sender: TObject);
     procedure ViewTooltipsClick(Sender: TObject);
-    procedure ViewReportClick(Sender: TObject);
+    procedure ViewModeClick(Sender: TObject);
     procedure AppShowHint(var HintStr: string; var CanShow: Boolean;
       var HintInfo: THintInfo);
-    procedure ViewIconsClick(Sender: TObject);
+    procedure RefreshViewModeChecks;
+    procedure RunDosBoxClick(Sender: TObject);
+    procedure RunDosBoxKeymapperClick(Sender: TObject);
+    procedure OpenDosBoxConfClick(Sender: TObject);
+    procedure OpenScummVMConfClick(Sender: TObject);
+    procedure OpenGamesFolderClick(Sender: TObject);
+    procedure OpenHelpPage(const APageFile: string);
+    procedure MenuHelpIntroductionClick(Sender: TObject);
+    procedure MenuHelpGetGamesClick(Sender: TObject);
+    procedure MenuHelpAddingGamesClick(Sender: TObject);
+    procedure MenuHelpHomepageClick(Sender: TObject);
+    procedure HelpOpenURLClick(Sender: TObject);
+    procedure HelpDosBoxManualClick(Sender: TObject);
+    procedure HelpDosBoxIntroClick(Sender: TObject);
+    procedure HelpScummVMManualClick(Sender: TObject);
+    procedure HelpScummVMFAQClick(Sender: TObject);
+    procedure HelpScummVMHomepageClick(Sender: TObject);
+    procedure HelpScummVMCompatClick(Sender: TObject);
+    procedure OperationModeClick(Sender: TObject);
     procedure GamesListCustomDrawItem(Sender: TCustomListView; Item: TListItem;
       State: TCustomDrawState; var DefaultDraw: Boolean);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -781,6 +845,13 @@ begin
   SetMenuIcon(MenuRunGame, 'action_go.gif');
   SetMenuIcon(MenuRunSetup, 'cog.gif');
   SetMenuIcon(MenuRunDosBox, 'dosbox.gif');
+  SetMenuIcon(MenuRunDosBoxKeymapper, 'keyboard.gif');
+  SetMenuIcon(MenuRunOpenDosBoxConf, 'tag.gif');
+  SetMenuIcon(MenuRunOpenScummVMConf, 'tag.gif');
+  SetMenuIcon(MenuHelpHomepage, 'page_world.gif');
+  SetMenuIcon(MenuHelpDosBox, 'dosbox.gif');
+  SetMenuIcon(MenuHelpScummVM, 'scummvm.gif');
+  SetMenuIcon(MenuHelpDosBoxManual, 'folder_page.gif');
   SetMenuIcon(MenuRunScummVM, 'scummvm.gif');
   SetMenuIcon(MenuProfileAdd, 'dosbox.gif');
   SetMenuIcon(MenuProfileAddScummVM, 'scummvm.gif');
@@ -1234,7 +1305,7 @@ begin
     { Oracle: report/list small ikonice su 16px (ListviewImageList);
       IconSize (32/64/128/256) vazi samo za icon mod }
     S := UpperCase(Trim(PrgSetup.ILVS));
-    if (S = 'ICONS') or (S = 'SMALLICONS') or (S = 'SCREENSHOTS') then
+    if (S = 'ICONS') or (S = 'SCREENSHOTS') then
       NewSize := PrgSetup.IconSize
     else
       NewSize := 16;
@@ -1250,11 +1321,24 @@ begin
       RefreshList;
     end;
 
-    if (S = 'ICONS') or (S = 'SMALLICONS') or (S = 'SCREENSHOTS') then
+    if (S = 'ICONS') or (S = 'SCREENSHOTS') then
       GamesListView.ViewStyle := vsIcon
+    else if S = 'SMALLICONS' then
+    begin
+      GamesListView.ViewStyle := vsSmallIcon;
+      GamesListView.SmallImages := GameIconImageList;
+    end
+    else if S = 'SIMPLELIST' then
+    begin
+      GamesListView.ViewStyle := vsList;
+      GamesListView.SmallImages := GameIconImageList;
+    end
     else if (S = 'LISTNOICONS') or (S = 'SIMPLELISTNOICONS') then
     begin
-      GamesListView.ViewStyle := vsReport;
+      if S = 'SIMPLELISTNOICONS' then
+        GamesListView.ViewStyle := vsList
+      else
+        GamesListView.ViewStyle := vsReport;
       GamesListView.SmallImages := nil;
     end
     else
@@ -1265,6 +1349,7 @@ begin
     GamesListView.LargeImages := GameIconImageList;
 
     ApplyGamesColumns;
+    RefreshViewModeChecks;
   end;
 end;
 
@@ -1566,13 +1651,52 @@ begin
   MI(MenuViewSearch, 'View.ShowSearchBox', 'Show searchbox');
   MI(MenuViewExtraInfo, 'View.ShowExtraInfo', 'Show infocolumns in games list');
   MI(MenuViewTooltips, 'View.ShowTooltips', 'Show tooltips in games list');
-  MI(MenuViewReport, 'View.ReportNoIcons', 'Report (no icons)');
+  MI(MenuViewSimpleListNoIcons, 'View.ListNoIcons', 'List (no icons)');
+  MI(MenuViewSimpleList, 'View.List', 'List');
+  MI(MenuViewListNoIcons, 'View.ReportNoIcons', 'Report (no icons)');
+  MI(MenuViewReport, 'View.Report', 'Report');
+  MI(MenuViewSmallIcons, 'View.SmallIcons', 'Small icons');
   MI(MenuViewIcons, 'View.Icons', 'Icons');
+  MI(MenuViewScreenshots, 'View.Screenshots', 'Screenshots');
   MI(MenuRun, 'Run', '&Run');
   MI(MenuRunGame, 'Run.Game', 'Run &program');
   MI(MenuRunSetup, 'Run.Setup', 'Run &setup');
   MI(MenuRunDosBox, 'Run.RunDOSBox', 'Run &DOSBox');
   MI(MenuRunScummVM, 'Run.RunScummVM', 'Run &ScummVM');
+  MI(MenuRunDosBoxKeymapper, 'Run.RunDOSBoxKeymapper', 'Run DOSBox &keymapper');
+  MI(MenuRunOpenDosBoxConf, 'Run.OpenDOSBoxConfig', 'Open DOSBox &configuration file');
+  MI(MenuRunOpenScummVMConf, 'Run.OpenScummVMConfig', 'Open ScummVM configuration file');
+  MI(MenuExtrasOpenGamesFolder, 'Extras.OpenGamesFolder', '&Open games folder...');
+  MI(MenuExtrasChangeProfiles, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
+  MI(MenuHelpHelp, 'Help.Help', 'Help');
+  MI(MenuHelpIntroduction, 'Help.Introduction', 'Introduction');
+  MI(MenuHelpGetGames, 'Help.GetGames', 'How to get games');
+  MI(MenuHelpAddingGames, 'Help.AddingGames', 'Adding games');
+  MI(MenuHelpHomepage, 'Help.Homepage', 'D-Fend Reloaded homepage');
+  MI(MenuHelpDosBox, 'Help.DOSBox', '&DOSBox');
+  MI(MenuHelpDosBoxManual, 'Help.DOSBox.Readme', 'Manual');
+  MI(MenuHelpDosBoxFAQ, 'Help.DOSBox.FAQ', '&FAQ (Webpage)');
+  MI(MenuHelpDosBoxIntroWeb, 'Help.DOSBox.Intro', 'Introduction (Webpage)');
+  MI(MenuHelpDosBoxIntro, 'Help.DOSBox.Intro.DOSBox', 'Introduction (DOSBox)');
+  MI(MenuHelpDosBoxHotkeysWeb, 'Help.DOSBox.Hotkeys', '&Hotkeys (Webpage)');
+  MI(MenuHelpDosBoxHotkeys, 'Help.DOSBox.Hotkeys.DOSBox', '&Hotkeys (DOSBox)');
+  MI(MenuHelpDosBoxHomepage, 'Help.DOSBox.Homepage', 'DOSBox homepage');
+  MI(MenuHelpDosBoxCompatibility, 'Help.DOSBox.Compatibility', 'Compatibility list (Webpage)');
+  MI(MenuHelpDemoCompatibility, 'Help.DOSBox.DemoCompatibility', 'Demo compatibility list (Webpage)');
+  MI(MenuHelpScummVM, 'Help.ScummVM', 'ScummVM');
+  MI(MenuHelpScummVMManual, 'Help.ScummVM.Readme', 'Manual');
+  MI(MenuHelpScummVMFAQ, 'Help.ScummVM.FAQ', '&FAQ (Webpage)');
+  MI(MenuHelpScummVMHomepage, 'Help.ScummVM.Homepage', 'ScummVM homepage');
+  MI(MenuHelpScummVMCompatibility, 'Help.ScummVM.Compatibility', 'Compatibility list (Webpage)');
+  MI(MenuHelpOperationMode, 'Help.OperationMode', 'Operation mode...');
+  MI(PopupViews, 'View.ShowScreenshots', '&View');
+  MI(PopupViewSimpleListNoIcons, 'View.ListNoIcons', 'List (no icons)');
+  MI(PopupViewSimpleList, 'View.List', 'List');
+  MI(PopupViewListNoIcons, 'View.ReportNoIcons', 'Report (no icons)');
+  MI(PopupViewReport, 'View.Report', 'Report');
+  MI(PopupViewSmallIcons, 'View.SmallIcons', 'Small icons');
+  MI(PopupViewIcons, 'View.Icons', 'Icons');
+  MI(PopupViewScreenshots, 'View.Screenshots', 'Screenshots');
   MI(MenuProfile, 'Profile', '&Profile');
   MI(MenuProfileAdd, 'Profile.Add', '&Add...');
   MI(MenuProfileAddWizard, 'Profile.AddWithWizard', 'Add with &wizard...');
@@ -2170,7 +2294,7 @@ end;
   ili Help/German); mi otvaramo Index.html iz istog izvora u
   defaultnom browseru. Za ostale jezike fallback na English
   (oracle i salje samo English i German help). }
-procedure TMainForm.MenuHelpContentsClick(Sender: TObject);
+procedure TMainForm.OpenHelpPage(const APageFile: string);
 var
   LangBase, HelpFolder, IndexFile: string;
 begin
@@ -2180,7 +2304,7 @@ begin
   else
     HelpFolder := 'English';
   IndexFile := FindProgramDir + 'Help' + PathDelim + HelpFolder +
-    PathDelim + 'Index.html';
+    PathDelim + APageFile;
   if FileExists(IndexFile) then
   begin
     if OpenURL('file://' +
@@ -2189,9 +2313,14 @@ begin
   end;
   ShowMessage('Help files could not be opened.' + LineEnding + LineEnding +
     'The help pages are in the Help folder next to the program' +
-    ' (Help' + PathDelim + HelpFolder + PathDelim + 'Index.html).' +
+    ' (Help' + PathDelim + HelpFolder + PathDelim + APageFile + ').' +
     LineEnding +
     'Open that file in any web browser to read the manual.');
+end;
+
+procedure TMainForm.MenuHelpContentsClick(Sender: TObject);
+begin
+  OpenHelpPage('Index.html');
 end;
 
 procedure TMainForm.StubClick(Sender: TObject);
@@ -4371,16 +4500,273 @@ begin
   CanShow := HintStr <> '';
 end;
 
-procedure TMainForm.ViewReportClick(Sender: TObject);
+procedure TMainForm.ViewModeClick(Sender: TObject);
 begin
-  PrgSetup.ILVS := 'List';
+  if PrgSetup = nil then Exit;
+  case TMenuItem(Sender).Tag of
+    0: PrgSetup.ILVS := 'SimpleListNoIcons';
+    1: PrgSetup.ILVS := 'SimpleList';
+    2: PrgSetup.ILVS := 'ListNoIcons';
+    3: PrgSetup.ILVS := 'List';
+    4: PrgSetup.ILVS := 'SmallIcons';
+    5: PrgSetup.ILVS := 'Icons';
+  else
+    PrgSetup.ILVS := 'Screenshots';
+  end;
   ApplyGamesListAppearance;
 end;
 
-procedure TMainForm.ViewIconsClick(Sender: TObject);
+procedure TMainForm.RefreshViewModeChecks;
+var
+  Cur: string;
+
+  procedure Chk(AItem: TMenuItem; const AMode: string);
+  begin
+    if AItem <> nil then
+      AItem.Checked := SameText(Cur, AMode);
+  end;
+
 begin
-  PrgSetup.ILVS := 'Icons';
-  ApplyGamesListAppearance;
+  if PrgSetup = nil then Exit;
+  Cur := Trim(PrgSetup.ILVS);
+  Chk(MenuViewSimpleListNoIcons, 'SimpleListNoIcons');
+  Chk(MenuViewSimpleList, 'SimpleList');
+  Chk(MenuViewListNoIcons, 'ListNoIcons');
+  Chk(MenuViewReport, 'List');
+  Chk(MenuViewSmallIcons, 'SmallIcons');
+  Chk(MenuViewIcons, 'Icons');
+  Chk(MenuViewScreenshots, 'Screenshots');
+  Chk(PopupViewSimpleListNoIcons, 'SimpleListNoIcons');
+  Chk(PopupViewSimpleList, 'SimpleList');
+  Chk(PopupViewListNoIcons, 'ListNoIcons');
+  Chk(PopupViewReport, 'List');
+  Chk(PopupViewSmallIcons, 'SmallIcons');
+  Chk(PopupViewIcons, 'Icons');
+  Chk(PopupViewScreenshots, 'Screenshots');
+end;
+
+procedure TMainForm.RunDosBoxClick(Sender: TObject);
+var
+  Err: string;
+begin
+  if LaunchDOSBoxPlain([], Err) then
+    SetStatus('DOSBox started')
+  else
+    ShowMessage(Err);
+end;
+
+procedure TMainForm.RunDosBoxKeymapperClick(Sender: TObject);
+var
+  Err: string;
+begin
+  if LaunchDOSBoxPlain(['-startmapper'], Err) then
+    SetStatus('DOSBox keymapper started')
+  else
+    ShowMessage(Err);
+end;
+
+procedure TMainForm.OpenDosBoxConfClick(Sender: TObject);
+var
+  Dir, F: string;
+  i: Integer;
+  Cands: TStringList;
+begin
+  Dir := ExtractFilePath(FindDOSBox);
+  Cands := TStringList.Create;
+  try
+    Cands.Add('DOSBOX.CONF');
+    Cands.Add('dosbox.conf');
+    for i := 0 to Cands.Count - 1 do
+    begin
+      F := Dir + Cands[i];
+      if FileExists(F) then
+      begin
+        if not OpenFileInTextEditor(F) then
+          ShowMessage('Could not open the DOSBox configuration file in a text editor.');
+        Exit;
+      end;
+    end;
+  finally
+    Cands.Free;
+  end;
+  ShowMessage('DOSBox configuration file not found in:' + LineEnding + Dir);
+end;
+
+procedure TMainForm.OpenScummVMConfClick(Sender: TObject);
+var
+  IniFile: string;
+begin
+  IniFile := ScummVMDefaultIniPath;
+  if (IniFile = '') or not FileExists(IniFile) then
+  begin
+    ShowMessage('ScummVM configuration file not found.');
+    Exit;
+  end;
+  if not OpenFileInTextEditor(IniFile) then
+    ShowMessage('Could not open the ScummVM configuration file in a text editor.');
+end;
+
+procedure TMainForm.OpenGamesFolderClick(Sender: TObject);
+begin
+  if PrgSetup = nil then Exit;
+  OpenFolderPath(MakeAbsPath(PrgSetup.GamesDir, PrgSetup.BaseDir));
+end;
+
+procedure TMainForm.MenuHelpIntroductionClick(Sender: TObject);
+begin
+  OpenHelpPage('Introduction.html');
+end;
+
+procedure TMainForm.MenuHelpGetGamesClick(Sender: TObject);
+begin
+  OpenHelpPage('HelpGetGames.html');
+end;
+
+procedure TMainForm.MenuHelpAddingGamesClick(Sender: TObject);
+begin
+  OpenHelpPage('Introduction2.html');
+end;
+
+procedure TMainForm.MenuHelpHomepageClick(Sender: TObject);
+begin
+  if not OpenURL('http://dfendreloaded.sourceforge.net/') then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.HelpOpenURLClick(Sender: TObject);
+var
+  URL: string;
+begin
+  URL := '';
+  case TMenuItem(Sender).Tag of
+    1: URL := 'http://www.dosbox.com/wiki/';
+    2: URL := 'http://www.dosbox.com/wiki/Commands';
+    3: URL := 'http://www.dosbox.com/wiki/Special_Keys';
+    4: URL := 'http://www.dosbox.com/';
+    5: URL := 'http://www.dosbox.com/comp_list.php?letter=a';
+    6: URL := 'http://pain.scene.org/service_dosbox.php';
+  end;
+  if (URL = '') or not OpenURL(URL) then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.HelpDosBoxManualClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := FindProgramDir + 'DOSBoxStaging' + PathDelim + 'README';
+  if FileExists(F) then
+  begin
+    if not OpenFileInTextEditor(F) then
+      ShowMessage('Could not open the DOSBox manual in a text editor.');
+    Exit;
+  end;
+  ShowMessage('DOSBox manual not found:' + LineEnding + F);
+end;
+
+procedure TMainForm.HelpDosBoxIntroClick(Sender: TObject);
+var
+  Err: string;
+  Cmd: string;
+begin
+  Cmd := '-c';
+  if TMenuItem(Sender).Tag = 2 then
+    Cmd := Cmd + ' intro special'
+  else
+    Cmd := Cmd + ' intro';
+  if not LaunchDOSBoxPlain(['-c', Copy(Cmd, 4, MaxInt)], Err) then
+    ShowMessage(Err);
+end;
+
+procedure TMainForm.HelpScummVMManualClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := '';
+  if (PrgSetup <> nil) and (Trim(PrgSetup.ScummVMPath) <> '') then
+    F := IncludeTrailingPathDelimiter(
+      MakeAbsPath(PrgSetup.ScummVMPath, PrgSetup.BaseDir)) + 'Readme.txt';
+  if (F <> '') and FileExists(F) then
+  begin
+    if not OpenFileInTextEditor(F) then
+      ShowMessage('Could not open the ScummVM readme in a text editor.');
+    Exit;
+  end;
+  if not OpenURL('http://www.scummvm.org/documentation.php') then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.HelpScummVMFAQClick(Sender: TObject);
+begin
+  if not OpenURL('http://www.scummvm.org/faq.php') then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.HelpScummVMHomepageClick(Sender: TObject);
+begin
+  if not OpenURL('http://www.scummvm.org/') then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.HelpScummVMCompatClick(Sender: TObject);
+begin
+  if not OpenURL('http://www.scummvm.org/compatibility.php') then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.OperationModeClick(Sender: TObject);
+var
+  F: TForm;
+  Lbl: TLabel;
+  Btn: TBitBtn;
+
+  function MkLbl(const AText: string; ATop, AH: Integer): TLabel;
+  begin
+    Result := TLabel.Create(F);
+    Result.Parent := F;
+    Result.Left := 12;
+    Result.Top := ATop;
+    Result.Width := 456;
+    Result.Height := AH;
+    Result.WordWrap := True;
+    Result.Caption := AText;
+  end;
+
+begin
+  F := TForm.Create(Self);
+  try
+    F.Caption := LangStr('OperationMode', 'Caption', 'D-Fend Reloaded operation mode');
+    F.BorderStyle := bsDialog;
+    F.Position := poScreenCenter;
+    F.Width := 480;
+    F.Height := 252;
+    MkLbl(LangStr('OperationMode', 'TopLabel',
+      'Operation mode chosen during installation:') + ' ' +
+      LangStr('OperationMode', 'OpMode.Portable', 'Portable mode'), 12, 20);
+    MkLbl(LangStr('OperationMode', 'InfoDOSBoxRelative',
+      'DOSBox and games directories are stored relative to the D-Fend Reloaded folder (for portable use)'),
+      40, 52);
+    Lbl := MkLbl('', 100, 20);
+    Lbl.Caption := LangStr('OperationMode', 'PrgDir', 'Directory for D-Fend Reloaded program files') +
+      ': ' + FindProgramDir;
+    Lbl := MkLbl('', 128, 20);
+    if PrgSetup <> nil then
+      Lbl.Caption := LangStr('OperationMode', 'DataDir',
+        'Directory for data files (games, profiles, settings, etc.)') +
+        ': ' + PrgSetup.BaseDir;
+    Btn := TBitBtn.Create(F);
+    Btn.Parent := F;
+    Btn.Left := 364;
+    Btn.Top := 196;
+    Btn.Width := 104;
+    Btn.Height := 30;
+    Btn.Caption := LangStr('Global', 'OK', 'OK');
+    Btn.ModalResult := mrOk;
+    SetBtnGlyph(Btn, 'accept.gif');
+    F.ShowModal;
+  finally
+    F.Free;
+  end;
 end;
 
 end.

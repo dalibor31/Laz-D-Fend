@@ -193,10 +193,49 @@ type
     PopupViewScreenshots: TMenuItem;
     PopupScreenshots: TPopupMenu;
     PopupScrRenameAll: TMenuItem;
+    ScrPopOpen: TMenuItem;
+    ScrPopOpenExternal: TMenuItem;
+    ScrPopOpenCaptureFolder: TMenuItem;
+    SepScr1: TMenuItem;
+    ScrPopRefresh: TMenuItem;
+    SepScr2: TMenuItem;
+    ScrPopImport: TMenuItem;
+    ScrPopCopy: TMenuItem;
+    ScrPopSave: TMenuItem;
+    ScrPopRename: TMenuItem;
+    ScrPopDelete: TMenuItem;
+    ScrPopDeleteAll: TMenuItem;
     PopupSounds: TPopupMenu;
     PopupSndRenameAll: TMenuItem;
+    SndPopOpen: TMenuItem;
+    SndPopOpenExternal: TMenuItem;
+    SndPopOpenCaptureFolder: TMenuItem;
+    SepSnd1: TMenuItem;
+    SndPopRefresh: TMenuItem;
+    SepSnd2: TMenuItem;
+    SndPopImport: TMenuItem;
+    SndPopSave: TMenuItem;
+    SndPopSaveMp3: TMenuItem;
+    SndPopSaveOgg: TMenuItem;
+    SndPopRename: TMenuItem;
+    SndPopDelete: TMenuItem;
+    SndPopDeleteAll: TMenuItem;
+    SepSnd3: TMenuItem;
+    SndPopSaveMp3All: TMenuItem;
+    SndPopSaveOggAll: TMenuItem;
     PopupVideos: TPopupMenu;
     PopupVidRenameAll: TMenuItem;
+    VidPopOpen: TMenuItem;
+    VidPopOpenExternal: TMenuItem;
+    VidPopOpenCaptureFolder: TMenuItem;
+    SepVid1: TMenuItem;
+    VidPopRefresh: TMenuItem;
+    SepVid2: TMenuItem;
+    VidPopImport: TMenuItem;
+    VidPopSave: TMenuItem;
+    VidPopRename: TMenuItem;
+    VidPopDelete: TMenuItem;
+    VidPopDeleteAll: TMenuItem;
     OpenDialogExe: TOpenDialog;
     SelectDirectoryDialog1: TSelectDirectoryDialog;
     procedure FormCreate(Sender: TObject);
@@ -238,6 +277,43 @@ type
     procedure RenameAllScrClick(Sender: TObject);
     procedure RenameAllSndClick(Sender: TObject);
     procedure RenameAllVidClick(Sender: TObject);
+    procedure ScrOpenClick(Sender: TObject);
+    procedure ScrOpenExternalClick(Sender: TObject);
+    procedure ScrImportClick(Sender: TObject);
+    procedure ScrCopyClick(Sender: TObject);
+    procedure ScrSaveClick(Sender: TObject);
+    procedure ScrRenameClick(Sender: TObject);
+    procedure ScrDeleteClick(Sender: TObject);
+    procedure ScrDeleteAllClick(Sender: TObject);
+    procedure SndOpenClick(Sender: TObject);
+    procedure SndOpenExternalClick(Sender: TObject);
+    procedure SndImportClick(Sender: TObject);
+    procedure SndSaveClick(Sender: TObject);
+    procedure SndSaveMp3Click(Sender: TObject);
+    procedure SndSaveOggClick(Sender: TObject);
+    procedure SndRenameClick(Sender: TObject);
+    procedure SndDeleteClick(Sender: TObject);
+    procedure SndDeleteAllClick(Sender: TObject);
+    procedure SndSaveMp3AllClick(Sender: TObject);
+    procedure SndSaveOggAllClick(Sender: TObject);
+    procedure VidOpenClick(Sender: TObject);
+    procedure VidOpenExternalClick(Sender: TObject);
+    procedure VidImportClick(Sender: TObject);
+    procedure VidSaveClick(Sender: TObject);
+    procedure VidRenameClick(Sender: TObject);
+    procedure VidDeleteClick(Sender: TObject);
+    procedure VidDeleteAllClick(Sender: TObject);
+    procedure MediaRefreshClick(Sender: TObject);
+    function SelectedScreenshotIndex: Integer;
+    function SelectedScreenshotFile: string;
+    function SelectedListFile(AList: TListView): string;
+    procedure OpenPathInShell(const APath: string);
+    function DeleteMediaFile(const APath: string): Boolean;
+    procedure RenameMediaFile(const AOldPath: string);
+    procedure ImportMediaFile(const AFilter, ATitle: string);
+    procedure SaveMediaFile(const APath: string; AAsImage: Boolean);
+    procedure EncodeSoundFile(const AWavPath, AOutPath: string; AOgg, AWait: Boolean);
+    procedure OpenScreenshotAt(AIdx: Integer);
     procedure ScrPopupPopup(Sender: TObject);
     procedure SndPopupPopup(Sender: TObject);
     procedure VidPopupPopup(Sender: TObject);
@@ -269,6 +345,7 @@ type
     procedure PlayMediaFile(const AFileName, ASetting, AKind,
       AIniKey: string);
     procedure ScreenshotMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ScreenshotMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
     procedure FirstRunAsync(Data: PtrInt);
@@ -390,7 +467,7 @@ uses
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
-  PackageManagerFormUnit, ShortcutUnit, LclIntf,
+  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -883,6 +960,22 @@ begin
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
   SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
   SetMenuIcon(MenuHelpContents, 'folder_page.gif');
+  SetMenuIcon(ScrPopOpen, 'picture.gif');
+  SetMenuIcon(ScrPopOpenCaptureFolder, 'folder.gif');
+  SetMenuIcon(ScrPopImport, 'page_down.gif');
+  SetMenuIcon(ScrPopCopy, 'page_copy.gif');
+  SetMenuIcon(ScrPopSave, 'page_save.gif');
+  SetMenuIcon(ScrPopDelete, 'delete.gif');
+  SetMenuIcon(SndPopOpen, 'sound.gif');
+  SetMenuIcon(SndPopOpenCaptureFolder, 'folder.gif');
+  SetMenuIcon(SndPopImport, 'page_down.gif');
+  SetMenuIcon(SndPopSave, 'page_save.gif');
+  SetMenuIcon(SndPopDelete, 'delete.gif');
+  SetMenuIcon(VidPopOpen, 'film.gif');
+  SetMenuIcon(VidPopOpenCaptureFolder, 'folder.gif');
+  SetMenuIcon(VidPopImport, 'page_down.gif');
+  SetMenuIcon(VidPopSave, 'page_save.gif');
+  SetMenuIcon(VidPopDelete, 'delete.gif');
   SetMenuIcon(MenuHelpUpdates, 'arrow_refresh.gif');
   SetMenuIcon(PopupRun, 'action_go.gif');
   SetMenuIcon(PopupRunSetup, 'cog.gif');
@@ -1743,6 +1836,38 @@ begin
     PopupSndRenameAll.Caption := LangStr('Menu', 'ScreenshotPopup.RenameAll', 'Rename &all...');
   if PopupVidRenameAll <> nil then
     PopupVidRenameAll.Caption := LangStr('Menu', 'ScreenshotPopup.RenameAll', 'Rename &all...');
+  MI(ScrPopOpen, 'ScreenshotPopup.Open', '&Open...');
+  MI(ScrPopOpenExternal, 'ScreenshotPopup.OpenExternal', 'Open in default viewer');
+  MI(ScrPopOpenCaptureFolder, 'Profile.OpenCaptureFolder', 'Open &capture folder');
+  MI(ScrPopRefresh, 'ScreenshotPopup.Refresh', '&Update');
+  MI(ScrPopImport, 'ScreenshotPopup.Import', 'Import...');
+  MI(ScrPopCopy, 'ScreenshotPopup.Copy', '&Copy');
+  MI(ScrPopSave, 'ScreenshotPopup.Save', '&Save...');
+  MI(ScrPopRename, 'ScreenshotPopup.Rename', '&Rename...');
+  MI(ScrPopDelete, 'ScreenshotPopup.Delete', '&Delete');
+  MI(ScrPopDeleteAll, 'ScreenshotPopup.DeleteAll', 'Delete &all');
+  MI(SndPopOpen, 'ScreenshotPopup.Open', '&Open');
+  MI(SndPopOpenExternal, 'SoundsPopup.OpenExternal', 'Open in default media player');
+  MI(SndPopOpenCaptureFolder, 'Profile.OpenCaptureFolder', 'Open &capture folder');
+  MI(SndPopRefresh, 'ScreenshotPopup.Refresh', '&Update');
+  MI(SndPopImport, 'ScreenshotPopup.Import', 'Import...');
+  MI(SndPopSave, 'ScreenshotPopup.Save', '&Save...');
+  MI(SndPopSaveMp3, 'SoundsPopup.SaveMp3', 'Save as &mp3 file...');
+  MI(SndPopSaveOgg, 'SoundsPopup.SaveOgg', 'Save as &ogg file...');
+  MI(SndPopRename, 'ScreenshotPopup.Rename', '&Rename...');
+  MI(SndPopDelete, 'ScreenshotPopup.Delete', '&Delete');
+  MI(SndPopDeleteAll, 'ScreenshotPopup.DeleteAll', 'Delete &all');
+  MI(SndPopSaveMp3All, 'SoundsPopup.SaveMp3All', 'Save all wave files as mp3 files');
+  MI(SndPopSaveOggAll, 'SoundsPopup.SaveOggAll', 'Save all wave files as ogg files');
+  MI(VidPopOpen, 'ScreenshotPopup.Open', '&Open...');
+  MI(VidPopOpenExternal, 'SoundsPopup.OpenExternal', 'Open in default media player');
+  MI(VidPopOpenCaptureFolder, 'Profile.OpenCaptureFolder', 'Open &capture folder');
+  MI(VidPopRefresh, 'ScreenshotPopup.Refresh', '&Update');
+  MI(VidPopImport, 'ScreenshotPopup.Import', 'Import...');
+  MI(VidPopSave, 'ScreenshotPopup.Save', '&Save...');
+  MI(VidPopRename, 'ScreenshotPopup.Rename', '&Rename...');
+  MI(VidPopDelete, 'ScreenshotPopup.Delete', '&Delete');
+  MI(VidPopDeleteAll, 'ScreenshotPopup.DeleteAll', 'Delete &all');
   if btnRun <> nil then btnRun.Caption := LangStr('Menu', 'Button.Run', 'Run');
   if btnRunSetup <> nil then btnRunSetup.Caption := LangStr('Menu', 'Button.RunSetup', 'Run setup');
   if btnAdd <> nil then btnAdd.Caption := LangStr('Menu', 'Button.Add', 'Add...');
@@ -3246,15 +3371,10 @@ begin
       'Set a text editor path in Program options > Text editor.');
 end;
 
-procedure TMainForm.OpenFolderPath(const APath: string);
+procedure TMainForm.OpenPathInShell(const APath: string);
 var
   Proc: TProcess;
 begin
-  if (APath = '') or not DirectoryExists(APath) then
-  begin
-    ShowMessage('Folder not found:' + LineEnding + APath);
-    Exit;
-  end;
 {$IFDEF UNIX}
   Proc := TProcess.Create(nil);
   try
@@ -3262,13 +3382,23 @@ begin
     Proc.Parameters.Add(APath);
     Proc.Execute;
   except
-    ShowMessage('Opening the folder is not supported on this system.');
+    ShowMessage('Opening the file or folder is not supported on this system.');
   end;
   Proc.Free;
 {$ELSE}
   if ShellExecute(Handle, 'open', PChar(APath), nil, nil, SW_SHOW) <= 32 then
-    ShowMessage('Could not open the folder:' + LineEnding + APath);
+    ShowMessage('Could not open:' + LineEnding + APath);
 {$ENDIF}
+end;
+
+procedure TMainForm.OpenFolderPath(const APath: string);
+begin
+  if (APath = '') or not DirectoryExists(APath) then
+  begin
+    ShowMessage('Folder not found:' + LineEnding + APath);
+    Exit;
+  end;
+  OpenPathInShell(APath);
 end;
 
 procedure TMainForm.OpenProgramFolderClick(Sender: TObject);
@@ -3493,20 +3623,588 @@ begin
   RenameMediaWithDialog(rfVideos);
 end;
 
-procedure TMainForm.ScrPopupPopup(Sender: TObject);
+{ I5 batch 4: media popup helperi i handleri (oracle
+  ScreenshotMenuWork/SoundMenuWork/VideoMenuWork) }
+
+function CopyFileLocal(const ASrc, ADest: string): Boolean;
+var
+  InF, OutF: TFileStream;
+  Buf: array[0..8191] of Byte;
+  N: Integer;
 begin
-  PopupScrRenameAll.Enabled := (FThumbFiles <> nil) and
-    (FThumbFiles.Count > 0);
+  Result := False;
+  try
+    InF := TFileStream.Create(ASrc, fmOpenRead);
+    try
+      OutF := TFileStream.Create(ADest, fmCreate);
+      try
+        repeat
+          N := InF.Read(Buf, SizeOf(Buf));
+          if N > 0 then OutF.Write(Buf, N);
+        until N < SizeOf(Buf);
+        Result := True;
+      finally
+        OutF.Free;
+      end;
+    finally
+      InF.Free;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+function TMainForm.SelectedScreenshotIndex: Integer;
+var
+  Cols, Col, Row: Integer;
+begin
+  Result := -1;
+  if (FThumbs = nil) or (FThumbs.Count = 0) then Exit;
+  Cols := ScreenshotPaint.Width div 176;
+  if Cols < 1 then Cols := 1;
+  Col := (FLastMouseX - 4) div 176;
+  Row := (FLastMouseY - 4) div 140;
+  if (Col < 0) or (Row < 0) then Exit;
+  Result := Row * Cols + Col;
+  if (Result < 0) or (Result >= FThumbs.Count) then Result := -1;
+end;
+
+function TMainForm.SelectedScreenshotFile: string;
+var
+  Idx: Integer;
+begin
+  Result := '';
+  Idx := SelectedScreenshotIndex;
+  if Idx < 0 then Exit;
+  Result := IncludeTrailingPathDelimiter(FCurrentCaptureDir) + FThumbFiles[Idx];
+end;
+
+function TMainForm.SelectedListFile(AList: TListView): string;
+begin
+  Result := '';
+  if (AList = nil) or (AList.Selected = nil) then Exit;
+  Result := IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+    AList.Selected.Caption;
+end;
+
+function TMainForm.DeleteMediaFile(const APath: string): Boolean;
+var
+  S: string;
+  ToTrash: Boolean;
+begin
+  Result := False;
+  if not FileExists(APath) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  { ftMediaViewer=5 -> bit 6 u DeleteToRecycleBin (oracle ExtDeleteFile) }
+  ToTrash := True;
+  if PrgSetup <> nil then
+  begin
+    S := Copy(PrgSetup.DeleteToRecycleBin, 1, 7);
+    S := S + Copy('1011110', Length(S) + 1, MaxInt);
+    ToTrash := S[6] = '1';
+  end;
+  if ToTrash then
+    Result := TrashPath(APath)
+  else
+    Result := SysUtils.DeleteFile(APath);
+  if not Result then
+    ShowMessage('Could not delete the file:' + LineEnding + APath);
+end;
+
+procedure TMainForm.RenameMediaFile(const AOldPath: string);
+var
+  NewBase, NewPath: string;
+begin
+  if AOldPath = '' then Exit;
+  NewBase := ChangeFileExt(ExtractFileName(AOldPath), '');
+  if not InputQuery(LangStr('Menu', 'ScreenshotPopup.Rename.Caption', 'Rename file'),
+      LangStr('Menu', 'ScreenshotPopup.Rename.Label', 'New filename (without Extension)'),
+      NewBase) then Exit;
+  NewPath := ExtractFilePath(AOldPath) + NewBase +
+    ExtractFileExt(AOldPath);
+  if SameText(NewPath, AOldPath) then Exit;
+  if FileExists(NewPath) then
+  begin
+    ShowMessage('A file with that name already exists:' + LineEnding + NewPath);
+    Exit;
+  end;
+  if not RenameFile(AOldPath, NewPath) then
+    ShowMessage('Could not rename the file:' + LineEnding + AOldPath +
+      LineEnding + 'to:' + LineEnding + NewPath)
+  else
+    UpdateCaptureLists;
+end;
+
+procedure TMainForm.ImportMediaFile(const AFilter, ATitle: string);
+var
+  D: TOpenDialog;
+  Dest: string;
+begin
+  if FCurrentCaptureDir = '' then
+  begin
+    ShowMessage('The selected profile has no capture folder.');
+    Exit;
+  end;
+  D := TOpenDialog.Create(Self);
+  try
+    D.Title := ATitle;
+    D.Filter := AFilter;
+    D.Options := D.Options + [ofFileMustExist];
+    if not D.Execute then Exit;
+    Dest := IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+      ExtractFileName(D.FileName);
+    if FileExists(Dest) then
+    begin
+      ShowMessage('A file with that name already exists in the capture folder:' +
+        LineEnding + Dest);
+      Exit;
+    end;
+    if not CopyFileLocal(D.FileName, Dest) then
+      ShowMessage('Could not copy the file:' + LineEnding + D.FileName)
+    else
+      UpdateCaptureLists;
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.SaveMediaFile(const APath: string; AAsImage: Boolean);
+var
+  D: TSaveDialog;
+  Pic: TPicture;
+begin
+  if APath = '' then Exit;
+  D := TSaveDialog.Create(Self);
+  try
+    D.FileName := ExtractFileName(APath);
+    if AAsImage then
+    begin
+      D.Title := LangStr('ViewImageForm', 'SaveDialog.Title', 'Save screenshot');
+      D.Filter := LangStr('ViewImageForm', 'SaveDialog.Filter',
+        'JPEG image (*.jpeg)|*.jpeg;*.jpg|GIF image (*.gif)|*.gif|Windows BMP image (*.bmp)|*.bmp|Portable Network Graphics (*.png)|*.png|All files (*.*)|*.*');
+    end
+    else
+    begin
+      D.Title := LangStr('Capture', 'SaveDialog.Title', 'Save file');
+      D.Filter := 'All files (*.*)|*.*';
+    end;
+    if not D.Execute then Exit;
+    if AAsImage then
+    begin
+      Pic := TPicture.Create;
+      try
+        try
+          Pic.LoadFromFile(APath);
+          Pic.SaveToFile(D.FileName);
+        except
+          if not CopyFileLocal(APath, D.FileName) then
+            ShowMessage('Could not save the file:' + LineEnding + D.FileName);
+        end;
+      finally
+        Pic.Free;
+      end;
+    end
+    else if not CopyFileLocal(APath, D.FileName) then
+      ShowMessage('Could not save the file:' + LineEnding + D.FileName);
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.EncodeSoundFile(const AWavPath, AOutPath: string;
+  AOgg, AWait: Boolean);
+var
+  Enc, Params: string;
+  Parts: TStringList;
+  Proc: TProcess;
+  i, Len, QuoteAt: Integer;
+  Cur: string;
+
+  procedure FlushPart;
+  begin
+    if Cur <> '' then
+    begin
+      Parts.Add(Cur);
+      Cur := '';
+    end;
+  end;
+
+begin
+  if PrgSetup = nil then Exit;
+  if AOgg then
+  begin
+    Enc := Trim(PrgSetup.WaveEncOgg);
+    Params := PrgSetup.WaveEncOggParameters;
+  end
+  else
+  begin
+    Enc := Trim(PrgSetup.WaveEncMp3);
+    Params := PrgSetup.WaveEncMp3Parameters;
+  end;
+  if Enc <> '' then Enc := MakeAbsPath(Enc, PrgSetup.BaseDir);
+  if (Enc = '') or not FileExists(Enc) then
+  begin
+    ShowMessage('Wave encoder not configured or not found. ' +
+      'Set it in Program options > Wave encoder.');
+    Exit;
+  end;
+  Params := StringReplace(Params, '%1', AWavPath, [rfReplaceAll]);
+  Params := StringReplace(Params, '%2', AOutPath, [rfReplaceAll]);
+  Parts := TStringList.Create;
+  try
+    Cur := '';
+    i := 1;
+    while i <= Length(Params) do
+    begin
+      if Params[i] = '"' then
+      begin
+        QuoteAt := Pos('"', Copy(Params, i + 1, MaxInt));
+        if QuoteAt > 0 then
+        begin
+          Cur := Cur + Copy(Params, i + 1, QuoteAt - 1);
+          i := i + QuoteAt + 1;
+        end
+        else
+        begin
+          Cur := Cur + Copy(Params, i + 1, MaxInt);
+          i := Length(Params) + 1;
+        end;
+      end
+      else if Params[i] = ' ' then
+      begin
+        FlushPart;
+        Inc(i);
+      end
+      else
+      begin
+        Cur := Cur + Params[i];
+        Inc(i);
+      end;
+    end;
+    FlushPart;
+    Proc := TProcess.Create(nil);
+    try
+      Proc.Executable := Enc;
+      for i := 0 to Parts.Count - 1 do
+        Proc.Parameters.Add(Parts[i]);
+      if AWait then Proc.Options := [poWaitOnExit];
+      Proc.Execute;
+    except
+      on E: Exception do
+        ShowMessage('Could not start the wave encoder:' + LineEnding + E.Message);
+    end;
+    Proc.Free;
+  finally
+    Parts.Free;
+  end;
+  Len := i;
+end;
+
+procedure TMainForm.ScrOpenClick(Sender: TObject);
+begin
+  OpenScreenshotAt(SelectedScreenshotIndex);
+end;
+
+procedure TMainForm.ScrOpenExternalClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedScreenshotFile;
+  if F <> '' then OpenPathInShell(F);
+end;
+
+procedure TMainForm.ScrImportClick(Sender: TObject);
+begin
+  ImportMediaFile(
+    LangStr('Menu', 'ScreenshotPopup.Import.Filter',
+      'All readable image files|*.png;*.jpeg;*.jpg;*.gif;*.bmp|All files (*.*)|*.*'),
+    LangStr('Menu', 'ScreenshotPopup.Import.Title', 'Import screenshot'));
+end;
+
+procedure TMainForm.ScrCopyClick(Sender: TObject);
+var
+  F: string;
+  Pic: TPicture;
+begin
+  F := SelectedScreenshotFile;
+  if F = '' then Exit;
+  Pic := TPicture.Create;
+  try
+    try
+      Pic.LoadFromFile(F);
+      Clipboard.Assign(Pic);
+    except
+      ShowMessage('Could not copy the image to the clipboard.');
+    end;
+  finally
+    Pic.Free;
+  end;
+end;
+
+procedure TMainForm.ScrSaveClick(Sender: TObject);
+begin
+  SaveMediaFile(SelectedScreenshotFile, True);
+end;
+
+procedure TMainForm.ScrRenameClick(Sender: TObject);
+begin
+  RenameMediaFile(SelectedScreenshotFile);
+end;
+
+procedure TMainForm.ScrDeleteClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedScreenshotFile;
+  if F = '' then Exit;
+  if DeleteMediaFile(F) then UpdateCaptureLists;
+end;
+
+procedure TMainForm.ScrDeleteAllClick(Sender: TObject);
+var
+  i: Integer;
+  F: string;
+begin
+  if FThumbFiles = nil then Exit;
+  for i := FThumbFiles.Count - 1 downto 0 do
+  begin
+    F := IncludeTrailingPathDelimiter(FCurrentCaptureDir) + FThumbFiles[i];
+    DeleteMediaFile(F);
+  end;
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.SndOpenClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(SoundListView);
+  if F <> '' then PlaySoundFile(F);
+end;
+
+procedure TMainForm.SndOpenExternalClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(SoundListView);
+  if F <> '' then OpenPathInShell(F);
+end;
+
+procedure TMainForm.SndImportClick(Sender: TObject);
+begin
+  ImportMediaFile('Sound files (*.wav;*.mp3;*.ogg;*.mid;*.midi)|*.wav;*.mp3;*.ogg;*.mid;*.midi|All files (*.*)|*.*',
+    'Import sound file');
+end;
+
+procedure TMainForm.SndSaveClick(Sender: TObject);
+begin
+  SaveMediaFile(SelectedListFile(SoundListView), False);
+end;
+
+procedure TMainForm.SndSaveMp3Click(Sender: TObject);
+var
+  D: TSaveDialog;
+  F: string;
+begin
+  F := SelectedListFile(SoundListView);
+  if F = '' then Exit;
+  D := TSaveDialog.Create(Self);
+  try
+    D.DefaultExt := 'mp3';
+    D.FileName := ChangeFileExt(ExtractFileName(F), '.mp3');
+    if not D.Execute then Exit;
+    EncodeSoundFile(F, D.FileName, False, False);
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.SndSaveOggClick(Sender: TObject);
+var
+  D: TSaveDialog;
+  F: string;
+begin
+  F := SelectedListFile(SoundListView);
+  if F = '' then Exit;
+  D := TSaveDialog.Create(Self);
+  try
+    D.DefaultExt := 'ogg';
+    D.FileName := ChangeFileExt(ExtractFileName(F), '.ogg');
+    if not D.Execute then Exit;
+    EncodeSoundFile(F, D.FileName, True, False);
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TMainForm.SndRenameClick(Sender: TObject);
+begin
+  RenameMediaFile(SelectedListFile(SoundListView));
+end;
+
+procedure TMainForm.SndDeleteClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(SoundListView);
+  if F = '' then Exit;
+  if DeleteMediaFile(F) then UpdateCaptureLists;
+end;
+
+procedure TMainForm.SndDeleteAllClick(Sender: TObject);
+var
+  i: Integer;
+begin
+  for i := SoundListView.Items.Count - 1 downto 0 do
+    DeleteMediaFile(IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+      SoundListView.Items[i].Caption);
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.SndSaveMp3AllClick(Sender: TObject);
+var
+  i: Integer;
+  F: string;
+begin
+  for i := 0 to SoundListView.Items.Count - 1 do
+  begin
+    F := IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+      SoundListView.Items[i].Caption;
+    EncodeSoundFile(F, ChangeFileExt(F, '.mp3'), False, True);
+  end;
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.SndSaveOggAllClick(Sender: TObject);
+var
+  i: Integer;
+  F: string;
+begin
+  for i := 0 to SoundListView.Items.Count - 1 do
+  begin
+    F := IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+      SoundListView.Items[i].Caption;
+    EncodeSoundFile(F, ChangeFileExt(F, '.ogg'), True, True);
+  end;
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.VidOpenClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(VideoListView);
+  if F <> '' then PlayVideoFile(F);
+end;
+
+procedure TMainForm.VidOpenExternalClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(VideoListView);
+  if F <> '' then OpenPathInShell(F);
+end;
+
+procedure TMainForm.VidImportClick(Sender: TObject);
+begin
+  ImportMediaFile('Video files (*.avi;*.mpg;*.mpeg;*.wmv)|*.avi;*.mpg;*.mpeg;*.wmv|All files (*.*)|*.*',
+    'Import video file');
+end;
+
+procedure TMainForm.VidSaveClick(Sender: TObject);
+begin
+  SaveMediaFile(SelectedListFile(VideoListView), False);
+end;
+
+procedure TMainForm.VidRenameClick(Sender: TObject);
+begin
+  RenameMediaFile(SelectedListFile(VideoListView));
+end;
+
+procedure TMainForm.VidDeleteClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := SelectedListFile(VideoListView);
+  if F = '' then Exit;
+  if DeleteMediaFile(F) then UpdateCaptureLists;
+end;
+
+procedure TMainForm.VidDeleteAllClick(Sender: TObject);
+var
+  i: Integer;
+begin
+  for i := VideoListView.Items.Count - 1 downto 0 do
+    DeleteMediaFile(IncludeTrailingPathDelimiter(FCurrentCaptureDir) +
+      VideoListView.Items[i].Caption);
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.MediaRefreshClick(Sender: TObject);
+begin
+  UpdateCaptureLists;
+end;
+
+procedure TMainForm.ScrPopupPopup(Sender: TObject);
+var
+  HasSel, HasAny: Boolean;
+begin
+  HasAny := (FThumbFiles <> nil) and (FThumbFiles.Count > 0);
+  HasSel := SelectedScreenshotIndex >= 0;
+  ScrPopOpen.Enabled := HasSel;
+  ScrPopOpenExternal.Enabled := HasSel;
+  ScrPopCopy.Enabled := HasSel;
+  ScrPopSave.Enabled := HasSel;
+  ScrPopRename.Enabled := HasSel;
+  ScrPopDelete.Enabled := HasSel;
+  ScrPopOpenCaptureFolder.Enabled := FCurrentCaptureDir <> '';
+  ScrPopRefresh.Enabled := HasAny;
+  ScrPopImport.Enabled := FCurrentCaptureDir <> '';
+  ScrPopDeleteAll.Enabled := HasAny;
+  PopupScrRenameAll.Enabled := HasAny;
 end;
 
 procedure TMainForm.SndPopupPopup(Sender: TObject);
+var
+  HasSel, HasAny: Boolean;
 begin
-  PopupSndRenameAll.Enabled := SoundListView.Items.Count > 0;
+  HasAny := SoundListView.Items.Count > 0;
+  HasSel := SoundListView.Selected <> nil;
+  SndPopOpen.Enabled := HasSel;
+  SndPopOpenExternal.Enabled := HasSel;
+  SndPopSave.Enabled := HasSel;
+  SndPopSaveMp3.Enabled := HasSel;
+  SndPopSaveOgg.Enabled := HasSel;
+  SndPopRename.Enabled := HasSel;
+  SndPopDelete.Enabled := HasSel;
+  SndPopOpenCaptureFolder.Enabled := FCurrentCaptureDir <> '';
+  SndPopRefresh.Enabled := HasAny;
+  SndPopImport.Enabled := FCurrentCaptureDir <> '';
+  SndPopDeleteAll.Enabled := HasAny;
+  SndPopSaveMp3All.Enabled := HasAny;
+  SndPopSaveOggAll.Enabled := HasAny;
+  PopupSndRenameAll.Enabled := HasAny;
 end;
 
 procedure TMainForm.VidPopupPopup(Sender: TObject);
+var
+  HasSel, HasAny: Boolean;
 begin
-  PopupVidRenameAll.Enabled := VideoListView.Items.Count > 0;
+  HasAny := VideoListView.Items.Count > 0;
+  HasSel := VideoListView.Selected <> nil;
+  VidPopOpen.Enabled := HasSel;
+  VidPopOpenExternal.Enabled := HasSel;
+  VidPopSave.Enabled := HasSel;
+  VidPopRename.Enabled := HasSel;
+  VidPopDelete.Enabled := HasSel;
+  VidPopOpenCaptureFolder.Enabled := FCurrentCaptureDir <> '';
+  VidPopRefresh.Enabled := HasAny;
+  VidPopImport.Enabled := FCurrentCaptureDir <> '';
+  VidPopDeleteAll.Enabled := HasAny;
+  PopupVidRenameAll.Enabled := HasAny;
 end;
 
 procedure TMainForm.FavoriteClick(Sender: TObject);
@@ -4088,6 +4786,12 @@ begin
   FLastMouseY := Y;
 end;
 
+procedure TMainForm.ScreenshotMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+begin
+  FLastMouseX := X;
+  FLastMouseY := Y;
+end;
+
 { Oracle ekvivalent: CommonTools.OpenMediaFile + PlayVideoForm.
   Windows kod nas: interni mediaplr.dll + ZMBV codec (InstallVideoCodec.exe)
   postoji samo na Windowsu; na Linuxu "internal" = prvi nadjeni
@@ -4296,17 +5000,26 @@ begin
   if (Col < 0) or (Row < 0) then Exit;
   Idx := Row * Cols + Col;
   if (Idx < 0) or (Idx >= FThumbs.Count) then Exit;
+  OpenScreenshotAt(Idx);
+end;
+
+procedure TMainForm.OpenScreenshotAt(AIdx: Integer);
+var
+  Files: TStringList;
+  i: Integer;
+begin
+  if (AIdx < 0) or (FThumbFiles = nil) or (AIdx >= FThumbFiles.Count) then Exit;
   Files := TStringList.Create;
   try
     for i := 0 to FThumbFiles.Count - 1 do
       Files.Add(IncludeTrailingPathDelimiter(FCurrentCaptureDir) + FThumbFiles[i]);
     if (PrgSetup <> nil) and (Trim(PrgSetup.ImageViewer) <> '') and
        not SameText(Trim(PrgSetup.ImageViewer), 'INTERNAL') then
-      PlayMediaFile(Files[Idx], PrgSetup.ImageViewer, 'Image', 'ImageViewer')
+      PlayMediaFile(Files[AIdx], PrgSetup.ImageViewer, 'Image', 'ImageViewer')
     else if (PrgSetup <> nil) and PrgSetup.NonModalViewer then
-      TViewImageForm.ShowImageModeless(Self, Files, Idx)
+      TViewImageForm.ShowImageModeless(Self, Files, AIdx)
     else
-      TViewImageForm.ShowImage(Self, Files, Idx);
+      TViewImageForm.ShowImage(Self, Files, AIdx);
   finally
     Files.Free;
   end;

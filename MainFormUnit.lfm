@@ -183,6 +183,7 @@ object MainForm: TMainForm
             BevelOuter = bvNone
             OnDblClick = ScreenshotDblClick
             OnMouseDown = ScreenshotMouseDown
+            OnMouseMove = ScreenshotMouseMove
             PopupMenu = PopupScreenshots
           end
         end
@@ -476,6 +477,176 @@ object MainForm: TMainForm
     object PopupOpenInEditor: TMenuItem
       Caption = 'Open in text editor'
       OnClick = PopupOpenInEditorClick
+    end
+  end
+  object PopupScreenshots: TPopupMenu
+    OnPopup = ScrPopupPopup
+    object ScrPopOpen: TMenuItem
+      Caption = '&Open...'
+      OnClick = ScrOpenClick
+    end
+    object ScrPopOpenExternal: TMenuItem
+      Caption = 'Open in default viewer'
+      OnClick = ScrOpenExternalClick
+    end
+    object ScrPopOpenCaptureFolder: TMenuItem
+      Caption = 'Open &capture folder'
+      OnClick = OpenCaptureFolderClick
+    end
+    object SepScr1: TMenuItem
+      Caption = '-'
+    end
+    object ScrPopRefresh: TMenuItem
+      Caption = '&Update'
+      OnClick = MediaRefreshClick
+    end
+    object SepScr2: TMenuItem
+      Caption = '-'
+    end
+    object ScrPopImport: TMenuItem
+      Caption = 'Import...'
+      OnClick = ScrImportClick
+    end
+    object ScrPopCopy: TMenuItem
+      Caption = '&Copy'
+      OnClick = ScrCopyClick
+    end
+    object ScrPopSave: TMenuItem
+      Caption = '&Save...'
+      OnClick = ScrSaveClick
+    end
+    object ScrPopRename: TMenuItem
+      Caption = '&Rename...'
+      OnClick = ScrRenameClick
+    end
+    object PopupScrRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllScrClick
+    end
+    object ScrPopDelete: TMenuItem
+      Caption = '&Delete'
+      OnClick = ScrDeleteClick
+    end
+    object ScrPopDeleteAll: TMenuItem
+      Caption = 'Delete &all'
+      OnClick = ScrDeleteAllClick
+    end
+  end
+  object PopupSounds: TPopupMenu
+    OnPopup = SndPopupPopup
+    object SndPopOpen: TMenuItem
+      Caption = '&Open'
+      OnClick = SndOpenClick
+    end
+    object SndPopOpenExternal: TMenuItem
+      Caption = 'Open in default media player'
+      OnClick = SndOpenExternalClick
+    end
+    object SndPopOpenCaptureFolder: TMenuItem
+      Caption = 'Open &capture folder'
+      OnClick = OpenCaptureFolderClick
+    end
+    object SepSnd1: TMenuItem
+      Caption = '-'
+    end
+    object SndPopRefresh: TMenuItem
+      Caption = '&Update'
+      OnClick = MediaRefreshClick
+    end
+    object SepSnd2: TMenuItem
+      Caption = '-'
+    end
+    object SndPopImport: TMenuItem
+      Caption = 'Import...'
+      OnClick = SndImportClick
+    end
+    object SndPopSave: TMenuItem
+      Caption = '&Save...'
+      OnClick = SndSaveClick
+    end
+    object SndPopSaveMp3: TMenuItem
+      Caption = 'Save as &mp3 file...'
+      OnClick = SndSaveMp3Click
+    end
+    object SndPopSaveOgg: TMenuItem
+      Caption = 'Save as &ogg file...'
+      OnClick = SndSaveOggClick
+    end
+    object SndPopRename: TMenuItem
+      Caption = '&Rename...'
+      OnClick = SndRenameClick
+    end
+    object PopupSndRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllSndClick
+    end
+    object SndPopDelete: TMenuItem
+      Caption = '&Delete'
+      OnClick = SndDeleteClick
+    end
+    object SndPopDeleteAll: TMenuItem
+      Caption = 'Delete &all'
+      OnClick = SndDeleteAllClick
+    end
+    object SepSnd3: TMenuItem
+      Caption = '-'
+    end
+    object SndPopSaveMp3All: TMenuItem
+      Caption = 'Save all wave files as mp3 files'
+      OnClick = SndSaveMp3AllClick
+    end
+    object SndPopSaveOggAll: TMenuItem
+      Caption = 'Save all wave files as ogg files'
+      OnClick = SndSaveOggAllClick
+    end
+  end
+  object PopupVideos: TPopupMenu
+    OnPopup = VidPopupPopup
+    object VidPopOpen: TMenuItem
+      Caption = '&Open...'
+      OnClick = VidOpenClick
+    end
+    object VidPopOpenExternal: TMenuItem
+      Caption = 'Open in default media player'
+      OnClick = VidOpenExternalClick
+    end
+    object VidPopOpenCaptureFolder: TMenuItem
+      Caption = 'Open &capture folder'
+      OnClick = OpenCaptureFolderClick
+    end
+    object SepVid1: TMenuItem
+      Caption = '-'
+    end
+    object VidPopRefresh: TMenuItem
+      Caption = '&Update'
+      OnClick = MediaRefreshClick
+    end
+    object SepVid2: TMenuItem
+      Caption = '-'
+    end
+    object VidPopImport: TMenuItem
+      Caption = 'Import...'
+      OnClick = VidImportClick
+    end
+    object VidPopSave: TMenuItem
+      Caption = '&Save...'
+      OnClick = VidSaveClick
+    end
+    object VidPopRename: TMenuItem
+      Caption = '&Rename...'
+      OnClick = VidRenameClick
+    end
+    object PopupVidRenameAll: TMenuItem
+      Caption = 'Rename &all...'
+      OnClick = RenameAllVidClick
+    end
+    object VidPopDelete: TMenuItem
+      Caption = '&Delete'
+      OnClick = VidDeleteClick
+    end
+    object VidPopDeleteAll: TMenuItem
+      Caption = 'Delete &all'
+      OnClick = VidDeleteAllClick
     end
   end
   object MainMenu1: TMainMenu

@@ -71,6 +71,7 @@ type
     MenuProfileEdit: TMenuItem;
     MenuProfileCopy: TMenuItem;
     MenuProfileDelete: TMenuItem;
+    MenuProfileDeinstall: TMenuItem;
     MenuProfileFavorite: TMenuItem;
     SepProfile3: TMenuItem;
     MenuProfileViewConf: TMenuItem;
@@ -94,6 +95,7 @@ type
     MenuExtrasScan: TMenuItem;
     MenuExtrasOpenGamesFolder: TMenuItem;
     MenuExtrasChangeProfiles: TMenuItem;
+    MenuExtrasDeinstallMultiple: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
     MenuHelpContents: TMenuItem;
@@ -169,6 +171,7 @@ type
     PopupRunSetup: TMenuItem;
     PopupEdit: TMenuItem;
     PopupDelete: TMenuItem;
+    PopupDeinstall: TMenuItem;
     PopupFavorite: TMenuItem;
     PopupOpenInEditor: TMenuItem;
     SepPopup1: TMenuItem;
@@ -272,6 +275,9 @@ type
     procedure EditClick(Sender: TObject);
     procedure EditMultipleClick(Sender: TObject);
     procedure DeleteClick(Sender: TObject);
+    procedure DeleteButtonClick(Sender: TObject);
+    procedure UninstallClick(Sender: TObject);
+    procedure UninstallMultipleClick(Sender: TObject);
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
     procedure PopupOpenInEditorClick(Sender: TObject);
@@ -478,7 +484,7 @@ uses
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
-  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd,
+  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -1770,6 +1776,20 @@ procedure TMainForm.LoadMenuLanguage;
       Item.Caption := LangStr('Menu', AKey, ADefault);
   end;
 
+  procedure SetDelIcon(Item: TMenuItem);
+  var
+    Bmp: Graphics.TBitmap;
+  begin
+    if Item = nil then Exit;
+    Bmp := LoadDialogIconBitmap('delete.gif');
+    if Bmp = nil then Exit;
+    try
+      Item.Bitmap.Assign(Bmp);
+    finally
+      Bmp.Free;
+    end;
+  end;
+
 begin
   LoadLanguage;
   MI(MenuFile, 'File', '&File');
@@ -1848,7 +1868,11 @@ begin
   MI(MenuProfileEdit, 'Profile.Edit', '&Edit...');
   MI(MenuProfileEditMultiple, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
   MI(MenuProfileCopy, 'Profile.Copy', '&Copy...');
-  MI(MenuProfileDelete, 'Profile.Delete', '&Delete');
+  MI(MenuProfileDelete, 'Profile.Delete', '&Delete...');
+  MI(PopupDelete, 'Profile.Delete', '&Delete...');
+  MI(MenuProfileDeinstall, 'Profile.Deinstall', '&Uninstall...');
+  MI(PopupDeinstall, 'Profile.Deinstall', '&Uninstall...');
+  MI(MenuExtrasDeinstallMultiple, 'Extras.DeinstallMultipleGames', 'Uninstall &multiple games...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
   MI(MenuProfileShortcut, 'Profile.CreateShortcut', 'Create &shortcut...');
@@ -1930,6 +1954,37 @@ begin
   if FBtnClose <> nil then FBtnClose.Caption := LangStr('Menu', 'Button.Close', 'Close');
   if lblSearch <> nil then lblSearch.Caption := LangStr('Global', 'Search', 'Search') + ':';
   RelayoutToolbarButtons;
+  { Oracle OldDeleteMenuItem semantika: u modernom rezimu (default)
+    Delete stavka je sakrivena a Uninstall nosi caption 'Delete...'
+    i precicu Del (toolbar dugme Delete tada radi uninstall);
+    u starom rezimu obje stavke su vidljive, Delete=Del,
+    Uninstall=Shift+Del. }
+  if PrgSetup <> nil then
+  begin
+    if PrgSetup.OldDeleteMenuItem then
+    begin
+      MenuProfileDelete.Visible := True;
+      PopupDelete.Visible := True;
+      MenuProfileDelete.ShortCut := ShortCut(46, []);
+      MenuProfileDeinstall.ShortCut := ShortCut(46, [ssShift]);
+      PopupDeinstall.ShortCut := ShortCut(46, [ssShift]);
+    end
+    else
+    begin
+      MenuProfileDelete.Visible := False;
+      PopupDelete.Visible := False;
+      MenuProfileDelete.ShortCut := 0;
+      PopupDelete.ShortCut := 0;
+      MenuProfileDeinstall.Caption :=
+        LangStr('Menu', 'Profile.Delete', '&Delete...');
+      PopupDeinstall.Caption :=
+        LangStr('Menu', 'Profile.Delete', '&Delete...');
+      MenuProfileDeinstall.ShortCut := ShortCut(46, []);
+      PopupDeinstall.ShortCut := ShortCut(46, []);
+      SetDelIcon(MenuProfileDeinstall);
+      SetDelIcon(PopupDeinstall);
+    end;
+  end;
 end;
 
 { Toolbar dugmad prate dužinu caption-a (prijevodi mogu biti duži
@@ -3109,6 +3164,50 @@ begin
 {$ELSE}
   Result := Copy(P, 1, Length(D)) = D;
 {$ENDIF}
+end;
+
+procedure TMainForm.DeleteButtonClick(Sender: TObject);
+begin
+  if (PrgSetup <> nil) and (not PrgSetup.OldDeleteMenuItem) then
+    UninstallClick(Sender)
+  else
+    DeleteClick(Sender);
+end;
+
+procedure TMainForm.UninstallClick(Sender: TObject);
+var
+  P: TGameProfile;
+  Nm: string;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if SameText(Trim(P.ProfileMode), 'Windows') then
+  begin
+    { oracle 4006 Windows grana: samo brisanje zapisa }
+    DeleteClick(Self);
+    Exit;
+  end;
+  Nm := P.Name;
+  if UninstallProfile(Self, FProfiles, P) then
+  begin
+    FProfiles.Remove(P);
+    P.Free;
+    NotesMemo.Text := '';
+    FillTree;
+    RefreshList;
+    SetStatus('Profile uninstalled: ' + Nm);
+  end;
+end;
+
+procedure TMainForm.UninstallMultipleClick(Sender: TObject);
+begin
+  if UninstallMultipleProfiles(Self, FProfiles) then
+  begin
+    NotesMemo.Text := '';
+    FillTree;
+    RefreshList;
+    SetStatus('Profiles uninstalled');
+  end;
 end;
 
 procedure TMainForm.DeleteClick(Sender: TObject);

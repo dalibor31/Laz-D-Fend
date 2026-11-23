@@ -61,7 +61,7 @@ object MainForm: TMainForm
       Width = 75
       Height = 26
       Caption = 'Delete'
-      OnClick = DeleteClick
+      OnClick = DeleteButtonClick
       TabOrder = 4
     end
     object btnSetup: TBitBtn
@@ -381,6 +381,10 @@ object MainForm: TMainForm
     object PopupDelete: TMenuItem
       Caption = 'Delete'
       OnClick = DeleteClick
+    end
+    object PopupDeinstall: TMenuItem
+      Caption = '&Uninstall...'
+      OnClick = UninstallClick
     end
     object PopupFavorite: TMenuItem
       Caption = 'Mark as favorite'
@@ -889,6 +893,10 @@ object MainForm: TMainForm
         Caption = '&Delete'
         OnClick = DeleteClick
       end
+      object MenuProfileDeinstall: TMenuItem
+        Caption = '&Uninstall...'
+        OnClick = UninstallClick
+      end
       object MenuProfileFavorite: TMenuItem
         Caption = 'Mark as &favorite'
         OnClick = FavoriteClick
@@ -960,6 +968,10 @@ object MainForm: TMainForm
       object MenuExtrasChangeProfiles: TMenuItem
         Caption = 'Edit multiple profiles...'
         OnClick = EditMultipleClick
+      end
+      object MenuExtrasDeinstallMultiple: TMenuItem
+        Caption = 'Uninstall &multiple games...'
+        OnClick = UninstallMultipleClick
       end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'

@@ -224,6 +224,13 @@ type
     SndPopSaveMp3All: TMenuItem;
     SndPopSaveOggAll: TMenuItem;
     PopupVideos: TPopupMenu;
+    PopupTreeView: TPopupMenu;
+    TreePopUserFilters: TMenuItem;
+    PopupToolbar: TPopupMenu;
+    ToolbarPopShowMenubar: TMenuItem;
+    SepToolbarPop: TMenuItem;
+    ToolbarPopSetupButtons: TMenuItem;
+    ToolbarPopSetupIconSet: TMenuItem;
     PopupVidRenameAll: TMenuItem;
     VidPopOpen: TMenuItem;
     VidPopOpenExternal: TMenuItem;
@@ -367,6 +374,10 @@ type
     procedure ViewExtraInfoClick(Sender: TObject);
     procedure ViewTooltipsClick(Sender: TObject);
     procedure ViewModeClick(Sender: TObject);
+    procedure TreePopupSetupClick(Sender: TObject);
+    procedure ToolbarPopupPopup(Sender: TObject);
+    procedure ToolbarPopSetupButtonsClick(Sender: TObject);
+    procedure ToolbarPopSetupIconSetClick(Sender: TObject);
     procedure AppShowHint(var HintStr: string; var CanShow: Boolean;
       var HintInfo: THintInfo);
     procedure RefreshViewModeChecks;
@@ -747,6 +758,7 @@ end;
 procedure TMainForm.FormCreate(Sender: TObject);
 var
   Col: TListColumn;
+  i: Integer;
 
   procedure AddTrayItem(const ACaption: string; ATag: Integer);
   var
@@ -762,6 +774,12 @@ var
 begin
   FProfiles := TList.Create;
   FIconCache := TStringList.Create;
+  { Toolbar popup i na djeci panela (GTK2 pozadina panela ne prima
+    desni klik; dugmad/search su windowed kontrole) }
+  if PanelTop <> nil then
+    for i := 0 to PanelTop.ControlCount - 1 do
+      if not (PanelTop.Controls[i] is TEdit) then
+        PanelTop.Controls[i].PopupMenu := PopupToolbar;
   GamesListView.SmallImages := GameIconImageList;
   GamesListView.LargeImages := GameIconImageList;
   FUpdatingNotes := False;
@@ -802,14 +820,16 @@ begin
   { Tray ikona (C1): popup Restore / Recently started / Add / Close }
   FTrayPopup := TPopupMenu.Create(Self);
   FTrayPopup.OnPopup := @TrayMenuPopup;
-  AddTrayItem('Restore', 0);
+  AddTrayItem(LangStr('TrayIconMenu', 'Restore', 'Restore'), 0);
   AddTrayItem('-', 0);
   FTrayRecentItem := TMenuItem.Create(FTrayPopup);
-  FTrayRecentItem.Caption := 'Recently started';
+  FTrayRecentItem.Caption := LangStr('GameSetup', 'RecentlyPlayed', 'Recently started');
   FTrayPopup.Items.Add(FTrayRecentItem);
   AddTrayItem('-', 0);
-  AddTrayItem('Add...', 1);
-  AddTrayItem('Add with wizard...', 3);
+  AddTrayItem(LangStr('TrayIconMenu', 'Add', 'Add...'), 1);
+  AddTrayItem(LangStr('Profile', 'AddScummVM', 'Add ScummVM profile...'), 5);
+  AddTrayItem(LangStr('TrayIconMenu', 'AddFromTemplate', 'Add from template'), 6);
+  AddTrayItem(LangStr('TrayIconMenu', 'AddWithWizard', 'Add with wizard...'), 3);
   AddTrayItem('-', 0);
   AddTrayItem('Close', 4);
   FTrayIcon := TTrayIcon.Create(Self);
@@ -1106,19 +1126,45 @@ begin
          PM := TPopupMenu.Create(Self);
          try
            MI := TMenuItem.Create(PM);
-           MI.Caption := 'Add...';
+           MI.Caption := LangStr('Menu', 'Profile.Add', 'Add...');
            SetItemIcon(MI, 'dosbox.gif');
            MI.OnClick := @AddClick;
            PM.Items.Add(MI);
            MI := TMenuItem.Create(PM);
-           MI.Caption := 'Add with wizard...';
+           MI.Caption := LangStr('Menu', 'Profile.AddScummVM', 'Add &ScummVM profile...');
+           SetItemIcon(MI, 'scummvm.gif');
+           MI.OnClick := @AddScummVMClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := LangStr('Menu', 'Profile.AddWithWizard', 'Add with wizard...');
            SetItemIcon(MI, 'wand.gif');
            MI.OnClick := @AddWizardClick;
            PM.Items.Add(MI);
            MI := TMenuItem.Create(PM);
-           MI.Caption := 'Import conf file(s)...';
+           MI.Caption := '-';
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := LangStr('Menu', 'Profile.AddFromTemplate', 'Add from &template');
+           SetItemIcon(MI, 'page_copy.gif');
+           MI.OnClick := @TemplatesClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := '-';
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := LangStr('Menu', 'File.Import.Conf', 'Import conf file(s)...');
            SetItemIcon(MI, 'page_down.gif');
            MI.OnClick := @MenuFileImportClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := LangStr('Menu', 'File.Import.Prof', 'Import prof file...');
+           SetItemIcon(MI, 'disk.gif');
+           MI.OnClick := @MenuFileImportProfClick;
+           PM.Items.Add(MI);
+           MI := TMenuItem.Create(PM);
+           MI.Caption := LangStr('Menu', 'File.Import.Zip', 'Import archive file...');
+           SetItemIcon(MI, 'compress.gif');
+           MI.OnClick := @InstallPackageClick;
            PM.Items.Add(MI);
            Pt := btnAdd.ClientToScreen(Types.Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
            PM.Popup(Pt.X, Pt.Y);
@@ -1337,6 +1383,8 @@ begin
     0: RestoreFromTray;
     1: begin RestoreFromTray; AddClick(Self); end;
     3: begin RestoreFromTray; AddWizardClick(Self); end;
+    5: begin RestoreFromTray; AddScummVMClick(Self); end;
+    6: begin RestoreFromTray; TemplatesClick(Self); end;
     4: Close;
     10..19:
       begin
@@ -1790,6 +1838,10 @@ begin
   MI(PopupViewSmallIcons, 'View.SmallIcons', 'Small icons');
   MI(PopupViewIcons, 'View.Icons', 'Icons');
   MI(PopupViewScreenshots, 'View.Screenshots', 'Screenshots');
+  MI(TreePopUserFilters, 'TreeViewPopup.UserDefinedCategories', 'Setup user-defined categories...');
+  MI(ToolbarPopShowMenubar, 'View.ShowMenubar', 'Show menubar');
+  MI(ToolbarPopSetupButtons, 'ToolbarPopup.SetupButtons', 'Setup toolbar buttons...');
+  MI(ToolbarPopSetupIconSet, 'ToolbarPopup.SetupIconSet', 'Setup icon set...');
   MI(MenuProfile, 'Profile', '&Profile');
   MI(MenuProfileAdd, 'Profile.Add', '&Add...');
   MI(MenuProfileAddWizard, 'Profile.AddWithWizard', 'Add with &wizard...');
@@ -5211,6 +5263,31 @@ begin
     HintStr := HintStr + LineEnding + LineEnding +
       'This game has a data folder with additional files (manuals etc.).';
   CanShow := HintStr <> '';
+end;
+
+procedure TMainForm.TreePopupSetupClick(Sender: TObject);
+begin
+  FSetupInitialPage := 'Games list tree';
+  SetupClick(Self);
+end;
+
+procedure TMainForm.ToolbarPopupPopup(Sender: TObject);
+begin
+  if ToolbarPopShowMenubar <> nil then
+    ToolbarPopShowMenubar.Checked :=
+      (PrgSetup <> nil) and PrgSetup.ShowMainMenu;
+end;
+
+procedure TMainForm.ToolbarPopSetupButtonsClick(Sender: TObject);
+begin
+  FSetupInitialPage := 'Toolbar';
+  SetupClick(Self);
+end;
+
+procedure TMainForm.ToolbarPopSetupIconSetClick(Sender: TObject);
+begin
+  FSetupInitialPage := 'User interface';
+  SetupClick(Self);
 end;
 
 procedure TMainForm.ViewModeClick(Sender: TObject);

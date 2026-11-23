@@ -114,6 +114,7 @@ object MainForm: TMainForm
       Width = 190
       Height = 638
       Align = alClient
+      PopupMenu = PopupTreeView
       Images = TreeImageList
       ReadOnly = True
       OnChange = TreeChange
@@ -647,6 +648,30 @@ object MainForm: TMainForm
     object VidPopDeleteAll: TMenuItem
       Caption = 'Delete &all'
       OnClick = VidDeleteAllClick
+    end
+  end
+  object PopupTreeView: TPopupMenu
+    object TreePopUserFilters: TMenuItem
+      Caption = 'Setup user-defined categories...'
+      OnClick = TreePopupSetupClick
+    end
+  end
+  object PopupToolbar: TPopupMenu
+    OnPopup = ToolbarPopupPopup
+    object ToolbarPopShowMenubar: TMenuItem
+      Caption = 'Show menubar'
+      OnClick = ViewMenubarClick
+    end
+    object SepToolbarPop: TMenuItem
+      Caption = '-'
+    end
+    object ToolbarPopSetupButtons: TMenuItem
+      Caption = 'Setup toolbar buttons...'
+      OnClick = ToolbarPopSetupButtonsClick
+    end
+    object ToolbarPopSetupIconSet: TMenuItem
+      Caption = 'Setup icon set...'
+      OnClick = ToolbarPopSetupIconSetClick
     end
   end
   object MainMenu1: TMainMenu

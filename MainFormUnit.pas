@@ -96,6 +96,7 @@ type
     MenuExtrasOpenGamesFolder: TMenuItem;
     MenuExtrasChangeProfiles: TMenuItem;
     MenuExtrasDeinstallMultiple: TMenuItem;
+    MenuExtrasCheckProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
     MenuHelpContents: TMenuItem;
@@ -278,6 +279,8 @@ type
     procedure DeleteButtonClick(Sender: TObject);
     procedure UninstallClick(Sender: TObject);
     procedure UninstallMultipleClick(Sender: TObject);
+    procedure CheckProfilesClick(Sender: TObject);
+    procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
     procedure CopyClick(Sender: TObject);
     procedure FavoriteClick(Sender: TObject);
     procedure PopupOpenInEditorClick(Sender: TObject);
@@ -1873,6 +1876,7 @@ begin
   MI(MenuProfileDeinstall, 'Profile.Deinstall', '&Uninstall...');
   MI(PopupDeinstall, 'Profile.Deinstall', '&Uninstall...');
   MI(MenuExtrasDeinstallMultiple, 'Extras.DeinstallMultipleGames', 'Uninstall &multiple games...');
+  MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
   MI(MenuProfileShortcut, 'Profile.CreateShortcut', 'Create &shortcut...');
@@ -2122,6 +2126,7 @@ begin
     end
     else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
     else if Arg = '--test-form=packages' then PackagesClick(Self)
+    else if Arg = '--test-form=checkprofiles' then CheckProfilesClick(Self)
     else if Arg = '--test-form=renameall' then
     begin
       for j := 0 to GamesListView.Items.Count - 1 do
@@ -3208,6 +3213,187 @@ begin
     RefreshList;
     SetStatus('Profiles uninstalled');
   end;
+end;
+
+procedure TMainForm.ShowInfoTextDialog(const ACaption: string;
+  ALines: TStringList);
+var
+  F: TForm;
+  Memo: TMemo;
+  Btn: TBitBtn;
+begin
+  F := TForm.Create(Self);
+  try
+    F.Caption := ACaption;
+    F.BorderStyle := bsDialog;
+    F.Position := poScreenCenter;
+    F.Width := 640;
+    F.Height := 460;
+    Memo := TMemo.Create(F);
+    Memo.Parent := F;
+    Memo.Align := alClient;
+    Memo.ReadOnly := True;
+    Memo.WordWrap := False;
+    Memo.ScrollBars := ssBoth;
+    Memo.Lines.Assign(ALines);
+    Btn := TBitBtn.Create(F);
+    Btn.Parent := F;
+    Btn.Left := 520;
+    Btn.Top := 408;
+    Btn.Width := 104;
+    Btn.Height := 30;
+    Btn.Anchors := [akRight, akBottom];
+    Btn.Caption := LangStr('Global', 'OK', 'OK');
+    Btn.ModalResult := mrOk;
+    Btn.Default := True;
+    SetBtnGlyph(Btn, 'accept.gif');
+    F.ShowModal;
+  finally
+    F.Free;
+  end;
+end;
+
+{ Oracle CheckGameDB (GameDBToolsUnit) pandan: po profilu
+  skuplja greske (prvi naslov pa uvlake), bez progress prozora
+  (status linija se azurira). }
+procedure TMainForm.CheckProfilesClick(Sender: TObject);
+var
+  i, j: Integer;
+  P: TGameProfile;
+  St, Errors: TStringList;
+  FirstError: Boolean;
+  S, Stored, Actual: string;
+
+  procedure Err(const AText: string);
+  begin
+    if FirstError then
+    begin
+      FirstError := False;
+      if Errors.Count > 0 then Errors.Add('');
+      Errors.Add(P.Name);
+    end;
+    Errors.Add('  ' + AText);
+  end;
+
+  function Msg(const AKey, ADef, APath: string): string;
+  begin
+    Result := Format(LangStr('MissingFilesCheck', AKey, ADef), [APath]);
+  end;
+
+begin
+  Errors := TStringList.Create;
+  try
+    for i := 0 to FProfiles.Count - 1 do
+    begin
+      P := TGameProfile(FProfiles[i]);
+      FirstError := True;
+
+      if SameText(Trim(P.ProfileMode), 'ScummVM') then
+      begin
+        S := Trim(P.ScummVMGamePath);
+        if (S <> '') and not DirectoryExists(P.ResolvePath(S)) then
+          Err(Msg('GameDirectory', 'The game directory "%s" does not exist.',
+            IncludeTrailingPathDelimiter(P.ResolvePath(S))));
+      end
+      else
+      begin
+        { DOSBox i Windows profili: exe + setup (oracle DOSBox
+          grana setup provjerava samo za DOSBOX: putanje - izgleda
+          kao oracle greska, ovdje provjeravamo uvijek) }
+        S := Trim(P.GameExe);
+        if (S <> '') and (Copy(UpperCase(S), 1, 7) <> 'DOSBOX:') then
+        begin
+          S := P.ResolvePath(S);
+          if not FileExists(S) then
+            Err(Msg('GameFile', 'The program file "%s" does not exist.', S))
+          else if ProfileChecksumMismatch(P, False, Stored, Actual) then
+            Err(Msg('GameChecksum',
+              'The program file "%s" does not match with the stored program file.', S));
+        end;
+        S := Trim(P.SetupExe);
+        if (S <> '') and (Copy(UpperCase(S), 1, 7) <> 'DOSBOX:') then
+        begin
+          S := P.ResolvePath(S);
+          if not FileExists(S) then
+            Err(Msg('SetupFile', 'The setup file "%s" does not exist.', S))
+          else if ProfileChecksumMismatch(P, True, Stored, Actual) then
+            Err(Msg('SetupChecksum',
+              'The setup file "%s" does not match with the stored program file.', S));
+        end;
+      end;
+
+      S := Trim(P.CaptureDir);
+      if (S <> '') and not DirectoryExists(P.ResolvePath(S)) then
+        Err(Msg('CaptureFolder', 'The capture folder "%s" does not exist.',
+          IncludeTrailingPathDelimiter(P.ResolvePath(S))));
+
+      S := Trim(P.Icon);
+      if S <> '' then
+      begin
+        S := P.ResolvePath(S);
+        if not FileExists(S) and (ExtractFilePath(Trim(P.Icon)) = '') then
+          S := FindProgramDir + 'IconLibrary' + PathDelim + Trim(P.Icon);
+        if not FileExists(S) then
+          Err(Msg('IconFile', 'The icon file "%s" does not exist.', S));
+      end;
+
+      S := Trim(P.DataDir);
+      if (S <> '') and not DirectoryExists(P.ResolvePath(S)) then
+        Err(Msg('DataDirectory', 'The data directory "%s" does not exist.',
+          IncludeTrailingPathDelimiter(P.ResolvePath(S))));
+
+      St := TStringList.Create;
+      try
+        St.Delimiter := ';';
+        St.StrictDelimiter := True;
+        St.DelimitedText := P.IniReadString('Extra', 'ExtraFiles', '');
+        for j := 0 to St.Count - 1 do
+          if Trim(St[j]) <> '' then
+          begin
+            S := P.ResolvePath(Trim(St[j]));
+            if not FileExists(S) then
+              Err(Msg('ExtraFile', 'The extra file "%s" does not exist.', S));
+          end;
+      finally
+        St.Free;
+      end;
+
+      St := TStringList.Create;
+      try
+        St.Delimiter := ';';
+        St.StrictDelimiter := True;
+        St.DelimitedText := P.IniReadString('Extra', 'ExtraDirs', '');
+        for j := 0 to St.Count - 1 do
+          if Trim(St[j]) <> '' then
+          begin
+            S := P.ResolvePath(Trim(St[j]));
+            if not DirectoryExists(S) then
+              Err(Msg('ExtraDirectory',
+                'The extra directory "%s" does not exist.',
+                IncludeTrailingPathDelimiter(S)));
+          end;
+      finally
+        St.Free;
+      end;
+
+      if (i mod 25) = 0 then
+      begin
+        SetStatus('Checking profiles... ' + IntToStr(i + 1) +
+          ' / ' + IntToStr(FProfiles.Count));
+        Application.ProcessMessages;
+      end;
+    end;
+
+    if Errors.Count = 0 then
+      ShowMessage(LangStr('MissingFilesCheck', 'OK',
+        'There are no missing files. All files and directories for all profiles are available.'))
+    else
+      ShowInfoTextDialog(
+        LangStr('MissingFilesCheck', 'Caption', 'Missing files'), Errors);
+  finally
+    Errors.Free;
+  end;
+  SetStatus('Ready');
 end;
 
 procedure TMainForm.DeleteClick(Sender: TObject);

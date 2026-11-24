@@ -969,6 +969,10 @@ object MainForm: TMainForm
         Caption = 'Edit multiple profiles...'
         OnClick = EditMultipleClick
       end
+      object MenuExtrasCheckProfiles: TMenuItem
+        Caption = 'Check profiles for not existing files...'
+        OnClick = CheckProfilesClick
+      end
       object MenuExtrasDeinstallMultiple: TMenuItem
         Caption = 'Uninstall &multiple games...'
         OnClick = UninstallMultipleClick

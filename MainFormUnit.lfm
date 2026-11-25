@@ -1089,6 +1089,10 @@ object MainForm: TMainForm
       object SepHelp3: TMenuItem
         Caption = '-'
       end
+      object MenuHelpStatistics: TMenuItem
+        Caption = 'Statistics...'
+        OnClick = StatisticsClick
+      end
       object MenuHelpOperationMode: TMenuItem
         Caption = 'Operation mode...'
         OnClick = OperationModeClick

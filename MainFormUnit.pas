@@ -126,6 +126,7 @@ type
     MenuHelpScummVMCompatibility: TMenuItem;
     SepHelp3: TMenuItem;
     MenuHelpOperationMode: TMenuItem;
+    MenuHelpStatistics: TMenuItem;
     MenuHelpUpdates: TMenuItem;
     MenuHelpAbout: TMenuItem;
     PanelTop: TPanel;
@@ -408,6 +409,7 @@ type
     procedure HelpScummVMHomepageClick(Sender: TObject);
     procedure HelpScummVMCompatClick(Sender: TObject);
     procedure OperationModeClick(Sender: TObject);
+    procedure StatisticsClick(Sender: TObject);
     procedure GamesListCustomDrawItem(Sender: TCustomListView; Item: TListItem;
       State: TCustomDrawState; var DefaultDraw: Boolean);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -488,6 +490,7 @@ uses
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit,
+  AutoSetupUnit, IconLibraryUnit,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -1853,6 +1856,7 @@ begin
   MI(MenuHelpScummVMHomepage, 'Help.ScummVM.Homepage', 'ScummVM homepage');
   MI(MenuHelpScummVMCompatibility, 'Help.ScummVM.Compatibility', 'Compatibility list (Webpage)');
   MI(MenuHelpOperationMode, 'Help.OperationMode', 'Operation mode...');
+  MI(MenuHelpStatistics, 'Help.Statistics', 'Statistics...');
   MI(PopupViews, 'View.ShowScreenshots', '&View');
   MI(PopupViewSimpleListNoIcons, 'View.ListNoIcons', 'List (no icons)');
   MI(PopupViewSimpleList, 'View.List', 'List');
@@ -2127,6 +2131,7 @@ begin
     else if Arg = '--test-form=shortcuts' then ShortcutsClick(Self)
     else if Arg = '--test-form=packages' then PackagesClick(Self)
     else if Arg = '--test-form=checkprofiles' then CheckProfilesClick(Self)
+    else if Arg = '--test-form=statistics' then StatisticsClick(Self)
     else if Arg = '--test-form=renameall' then
     begin
       for j := 0 to GamesListView.Items.Count - 1 do
@@ -5787,6 +5792,122 @@ procedure TMainForm.HelpScummVMCompatClick(Sender: TObject);
 begin
   if not OpenURL('http://www.scummvm.org/compatibility.php') then
     ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.StatisticsClick(Sender: TObject);
+var
+  St, Names: TStringList;
+  i, Idx, Cnt: Integer;
+  G, Tok, S: string;
+  Rec: TSearchRec;
+  TemplateDir, RootDir: string;
+
+  function CountFiles(const ADir: string): Integer;
+  var
+    R: TSearchRec;
+    E: string;
+  begin
+    Result := 0;
+    if (ADir = '') or not DirectoryExists(ADir) then Exit;
+    if FindFirst(IncludeTrailingPathDelimiter(ADir) + '*', faAnyFile, R) = 0 then
+    try
+      repeat
+        if (R.Name <> '.') and (R.Name <> '..') and
+           ((R.Attr and faDirectory) = 0) then
+        begin
+          E := LowerCase(ExtractFileExt(R.Name));
+          if (E = '.ico') or (E = '.png') or (E = '.jpeg') or
+             (E = '.jpg') or (E = '.gif') or (E = '.bmp') then
+            Inc(Result);
+        end;
+      until FindNext(R) <> 0;
+    finally
+      SysUtils.FindClose(R);
+    end;
+  end;
+
+  function CountProf(const ADir: string): Integer;
+  var
+    R: TSearchRec;
+  begin
+    Result := 0;
+    if (ADir = '') or not DirectoryExists(ADir) then Exit;
+    if FindFirst(IncludeTrailingPathDelimiter(ADir) + '*.prof',
+        faAnyFile, R) = 0 then
+    try
+      repeat
+        if (R.Name <> '.') and (R.Name <> '..') and
+           ((R.Attr and faDirectory) = 0) then Inc(Result);
+      until FindNext(R) <> 0;
+    finally
+      SysUtils.FindClose(R);
+    end;
+  end;
+
+begin
+  St := TStringList.Create;
+  Names := TStringList.Create;
+  try
+    St.Add('Laz-D-Fend ' + LazDFendVersion);
+    St.Add('');
+    St.Add(LangStr('StatisticsForm', 'NumberOfProfiles', 'Profiles') +
+      ': ' + IntToStr(FProfiles.Count));
+    RootDir := ExtractFilePath(ExcludeTrailingPathDelimiter(AutoSetupDir));
+    TemplateDir := RootDir + 'Templates' + PathDelim;
+    St.Add(LangStr('StatisticsForm', 'NumberOfTemplates', 'Templates') +
+      ': ' + IntToStr(CountProf(TemplateDir)));
+    St.Add(LangStr('StatisticsForm', 'NumberOfAutoSetupTemplates',
+      'Auto setup templates') + ': ' + IntToStr(CountProf(AutoSetupDir)));
+    St.Add(LangStr('StatisticsForm', 'NumberOfIcons', 'Icons') +
+      ': ' + IntToStr(CountFiles(IconLibraryDir)));
+    St.Add('');
+    St.Add(LangStr('StatisticsForm', 'NumberOfProfilesByGenre',
+      'Profiles by genre') + ':');
+    for i := 0 to FProfiles.Count - 1 do
+    begin
+      G := Trim(TGameProfile(FProfiles[i]).Genre);
+      if G = '' then Continue;
+      Tok := G;
+      Idx := Pos(';', G);
+      if Idx > 0 then Tok := Trim(Copy(G, 1, Idx - 1));
+      if Tok = '' then Continue;
+      Idx := -1;
+      for Idx := 0 to Names.Count - 1 do
+        if SameText(Names[Idx], Tok) then
+        begin
+          Break;
+        end;
+      if (Idx < 0) or (Idx >= Names.Count) or
+         (not SameText(Names[Idx], Tok)) then
+        Names.AddObject(Tok, TObject(PtrInt(1)))
+      else
+        Names.Objects[Idx] := TObject(PtrInt(PtrInt(Names.Objects[Idx]) + 1));
+    end;
+    { sort imena po abecedi (brojaci prate) }
+    Idx := 0;
+    while Idx < Names.Count - 1 do
+    begin
+      if CompareText(Names[Idx], Names[Idx + 1]) > 0 then
+      begin
+        S := Names[Idx];
+        Names[Idx] := Names[Idx + 1];
+        Names[Idx + 1] := S;
+        Cnt := PtrInt(Names.Objects[Idx]);
+        Names.Objects[Idx] := Names.Objects[Idx + 1];
+        Names.Objects[Idx + 1] := TObject(PtrInt(Cnt));
+        Idx := 0;
+      end
+      else
+        Inc(Idx);
+    end;
+    for i := 0 to Names.Count - 1 do
+      St.Add('  ' + Names[i] + ': ' + IntToStr(PtrInt(Names.Objects[i])));
+    ShowInfoTextDialog(
+      LangStr('StatisticsForm', 'Caption', 'Statistics'), St);
+  finally
+    Names.Free;
+    St.Free;
+  end;
 end;
 
 procedure TMainForm.OperationModeClick(Sender: TObject);

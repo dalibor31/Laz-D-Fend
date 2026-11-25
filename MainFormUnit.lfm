@@ -975,6 +975,10 @@ object MainForm: TMainForm
         Caption = '&Icon manager'
         OnClick = IconsClick
       end
+      object MenuExtrasViewLogs: TMenuItem
+        Caption = 'View &history...'
+        OnClick = ViewHistoryClick
+      end
       object MenuExtrasShortcuts: TMenuItem
         Caption = 'Create &shortcuts...'
         OnClick = ShortcutsClick

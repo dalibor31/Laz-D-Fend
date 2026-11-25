@@ -31,7 +31,7 @@ function LaunchScummVMProfile(AProfile: TGameProfile; out AError: string;
 implementation
 
 uses
-  IniFiles, DosBoxUnit
+  IniFiles, DosBoxUnit, HistoryUnit
 {$IFDEF WINDOWS}
   , Windows
 {$ENDIF}
@@ -502,6 +502,7 @@ begin
       AddAllParams(Proc.Parameters);
 {$ENDIF}
       Proc.Execute;
+      HistoryAdd(AProfile.Name);
 {$IFDEF WINDOWS}
       { Oracle: ako je CenterScummVMWindow i nije fullscreen,
         pauza 1s pa centriranje prozora. Na Linuxu preskoceno

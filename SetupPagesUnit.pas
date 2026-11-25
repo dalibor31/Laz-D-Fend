@@ -371,6 +371,21 @@ type
     procedure BuildPage; override;
   end;
 
+  TDataPrivacyPage = class(TSetupPage)
+  private
+    FStoreChk: TCheckBox;
+    procedure ShowHistoryClick(Sender: TObject);
+    procedure DeleteHistoryClick(Sender: TObject);
+    procedure OpenHistoryFileClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TTextEditorPage = class(TSetupPage)
   private
     FPathEdit: TEdit;
@@ -618,7 +633,8 @@ implementation
 
 uses
   DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit,
-  ProgramUpdateCheckUnit, ConfOptUnit, LanguageSetupUnit;
+  ProgramUpdateCheckUnit, ConfOptUnit, LanguageSetupUnit, HistoryUnit,
+  HistoryFormUnit;
 
 { TSetupPage }
 
@@ -2721,6 +2737,93 @@ procedure TQBasicPage.RestoreDefaults;
 begin
   FPathEdit.Text := '';
   FParamsEdit.Text := '/run %s';
+end;
+
+{ TDataPrivacyPage }
+
+constructor TDataPrivacyPage.Create(AOwner: TComponent);
+begin
+  FTitle := LangStr('SetupForm', 'DataPrivacy', 'Data privacy');
+  FDescription := 'Options for the recorded game start history.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TDataPrivacyPage.BuildPage;
+var
+  B: TBitBtn;
+  Lbl: TLabel;
+begin
+  FStoreChk := AddCheckBox(LangStr('SetupForm', 'DataPrivacy.StoreHistory',
+    'Store history of started games'), 16, 78, 470);
+  FStoreChk.Height := 26;
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 16;
+  B.Top := 112;
+  B.Width := 220;
+  B.Height := 28;
+  B.Caption := LangStr('SetupForm', 'DataPrivacy.ShowHistory', 'Show recorded history');
+  B.OnClick := @ShowHistoryClick;
+  SetBtnGlyph(B, 'folder_page.gif');
+  B := TBitBtn.Create(Self);
+  B.Parent := Self;
+  B.Left := 244;
+  B.Top := 112;
+  B.Width := 220;
+  B.Height := 28;
+  B.Caption := LangStr('SetupForm', 'DataPrivacy.DeleteHistory', 'Delete recorded history');
+  B.OnClick := @DeleteHistoryClick;
+  SetBtnGlyph(B, 'delete.gif');
+  Lbl := AddLabel(LangStr('SetupForm', 'DataPrivacy.OpenHistoryFile',
+    'Open history file in text editor'), 16, 152, 300);
+  Lbl.Cursor := crHandPoint;
+  Lbl.Font.Color := clHighlight;
+  Lbl.OnClick := @OpenHistoryFileClick;
+  AddLabel(LangStr('SetupForm', 'DataPrivacy.Info',
+    'The recorded history information is stored locally only and is shown when opening the "View history" dialog from the "Extras" menu.'),
+    16, 182, 470, True, 52);
+end;
+
+procedure TDataPrivacyPage.ShowHistoryClick(Sender: TObject);
+begin
+  ShowHistoryDialog(Self);
+end;
+
+procedure TDataPrivacyPage.DeleteHistoryClick(Sender: TObject);
+begin
+  if HistoryClear then
+    ShowMessage(LangStr('SetupForm', 'DataPrivacy.DeleteHistory.Done',
+      'All recorded history information have been deleted.'));
+end;
+
+procedure TDataPrivacyPage.OpenHistoryFileClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := HistoryFilePath;
+  if not FileExists(F) then
+  begin
+    ShowMessage('History file not found:' + LineEnding + F);
+    Exit;
+  end;
+  if not OpenFileInTextEditor(F) then
+    ShowMessage('Could not open the history file in a text editor.');
+end;
+
+procedure TDataPrivacyPage.LoadSettings;
+begin
+  FStoreChk.Checked := PrgSetup.StoreHistory;
+end;
+
+procedure TDataPrivacyPage.SaveSettings;
+begin
+  PrgSetup.StoreHistory := FStoreChk.Checked;
+end;
+
+procedure TDataPrivacyPage.RestoreDefaults;
+begin
+  FStoreChk.Checked := True;
 end;
 
 { TTextEditorPage }

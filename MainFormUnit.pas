@@ -97,6 +97,7 @@ type
     MenuExtrasPackages: TMenuItem;
     MenuExtrasScan: TMenuItem;
     MenuExtrasOpenGamesFolder: TMenuItem;
+    MenuExtrasViewLogs: TMenuItem;
     MenuExtrasChangeProfiles: TMenuItem;
     MenuExtrasDeinstallMultiple: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
@@ -408,6 +409,7 @@ type
     procedure OpenDosBoxConfClick(Sender: TObject);
     procedure OpenScummVMConfClick(Sender: TObject);
     procedure OpenGamesFolderClick(Sender: TObject);
+    procedure ViewHistoryClick(Sender: TObject);
     procedure OpenHelpPage(const APageFile: string);
     procedure MenuHelpIntroductionClick(Sender: TObject);
     procedure MenuHelpGetGamesClick(Sender: TObject);
@@ -501,7 +503,7 @@ uses
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
-  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit,
+  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   AutoSetupUnit, IconLibraryUnit,
   FirstRunWizardFormUnit;
 
@@ -1383,19 +1385,26 @@ procedure TMainForm.TrayMenuPopup(Sender: TObject);
 var
   i: Integer;
   M: TMenuItem;
+  Rec: TStringList;
 begin
   if FTrayRecentItem = nil then Exit;
   while FTrayRecentItem.Count > 0 do
     FTrayRecentItem.Items[0].Free;
-  if FRecentGames <> nil then
-    for i := 0 to FRecentGames.Count - 1 do
+  Rec := HistoryGetRecentlyStarted(10);
+  try
+    if (Rec.Count = 0) and (FRecentGames <> nil) then
+      Rec.Assign(FRecentGames);
+    for i := 0 to Rec.Count - 1 do
     begin
       M := TMenuItem.Create(FTrayRecentItem);
-      M.Caption := FRecentGames[i];
+      M.Caption := Rec[i];
       M.Tag := 10 + i;
       M.OnClick := @TrayPopupClick;
       FTrayRecentItem.Add(M);
     end;
+  finally
+    Rec.Free;
+  end;
 end;
 
 procedure TMainForm.TrayPopupClick(Sender: TObject);
@@ -1852,6 +1861,7 @@ begin
   MI(MenuRunOpenDosBoxConf, 'Run.OpenDOSBoxConfig', 'Open DOSBox &configuration file');
   MI(MenuRunOpenScummVMConf, 'Run.OpenScummVMConfig', 'Open ScummVM configuration file');
   MI(MenuExtrasOpenGamesFolder, 'Extras.OpenGamesFolder', '&Open games folder...');
+  MI(MenuExtrasViewLogs, 'Extras.ViewLogs', 'View &history...');
   MI(MenuExtrasChangeProfiles, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
   MI(MenuHelpHelp, 'Help.Help', 'Help');
   MI(MenuHelpIntroduction, 'Help.Introduction', 'Introduction');
@@ -2422,6 +2432,7 @@ end;
 function ProfileColumnValue(P: TGameProfile; const ACaption: string): string;
 var
   S: string;
+  Cnt: Integer;
 begin
   Result := '';
   if P = nil then Exit;
@@ -2445,7 +2456,10 @@ begin
     Result := S;
   end
   else if SameText(ACaption, 'Number of starts') then
-    Result := ''; // history/start-count jos nije pracen (TODO C4b)
+  begin
+    Cnt := HistoryGameStartCount(P.Name);
+    if Cnt > 0 then Result := IntToStr(Cnt);
+  end
 end;
 
 function ProfileEmulationType(P: TGameProfile): string;
@@ -6110,6 +6124,11 @@ begin
   end;
   if not OpenFileInTextEditor(IniFile) then
     ShowMessage('Could not open the ScummVM configuration file in a text editor.');
+end;
+
+procedure TMainForm.ViewHistoryClick(Sender: TObject);
+begin
+  ShowHistoryDialog(Self);
 end;
 
 procedure TMainForm.OpenGamesFolderClick(Sender: TObject);

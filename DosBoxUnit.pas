@@ -78,7 +78,7 @@ function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
 
 implementation
 
-uses md5, LanguageSetupUnit
+uses md5, LanguageSetupUnit, HistoryUnit
 {$IFDEF WINDOWS}
   , Windows, ShellAPI
 {$ENDIF}
@@ -2677,6 +2677,7 @@ begin
     Params.Free;
     Proc.Execute;
     Result := True;
+    HistoryAdd(AProfile.Name);
     RunLog('TProcess.Execute OK (app NE potvrdjuje da je igra pokrenula)');
     { vlasnistvo nad procesom prelazi na LastDOSBoxProc (pracenje
       za restore-on-close); prethodni objekat se oslobadja }

@@ -28,6 +28,7 @@ function UninstallProfile(AOwner: TComponent; AProfiles: TList;
   AProfile: TGameProfile): Boolean;
 { Multiple dijalog; sam mijenja listu AProfiles (brise iz nje
   obrisane profile). Vraca True kad je ikoji profil obrisan. }
+function TrashPathExternal(const APath: string): Boolean;
 function UninstallMultipleProfiles(AOwner: TComponent;
   AProfiles: TList): Boolean;
 

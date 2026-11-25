@@ -206,8 +206,7 @@ begin
   Root := AddPage(nil, TBasePage.Create(Self));
   AddPage(Root, TDirectoriesPage.Create(Self));
   AddPage(Root, TSecurityPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Data privacy',
-    'Data privacy options for statistics, logs and update checks.'));
+  AddPage(Root, TDataPrivacyPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Compression',
     'ZIP/7Z programs and compression level for packages.'));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Wine support',

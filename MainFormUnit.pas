@@ -56,6 +56,7 @@ type
     MenuRunGame: TMenuItem;
     MenuRunSetup: TMenuItem;
     SepRun1: TMenuItem;
+    MenuRunExtraFile: TMenuItem;
     MenuRunDosBox: TMenuItem;
     MenuRunDosBoxKeymapper: TMenuItem;
     MenuRunOpenDosBoxConf: TMenuItem;
@@ -80,6 +81,8 @@ type
     MenuProfileOpenFolder: TMenuItem;
     MenuProfileOpenCaptureFolder: TMenuItem;
     MenuProfileOpenDataFolder: TMenuItem;
+    MenuProfileOpenFileInProgramFolder: TMenuItem;
+    MenuProfileOpenFileInDataFolder: TMenuItem;
     SepProfile2: TMenuItem;
     MenuProfileShortcut: TMenuItem;
     MenuExtras: TMenuItem;
@@ -177,6 +180,7 @@ type
     PopupFavorite: TMenuItem;
     PopupOpenInEditor: TMenuItem;
     SepPopup1: TMenuItem;
+    PopupRunExtraFile: TMenuItem;
     PopupCopy: TMenuItem;
     SepPopup2: TMenuItem;
     PopupCreatePackage: TMenuItem;
@@ -188,6 +192,8 @@ type
     PopupOpenFolder: TMenuItem;
     PopupOpenCaptureFolder: TMenuItem;
     PopupOpenDataFolder: TMenuItem;
+    PopupOpenFileInProgramFolder: TMenuItem;
+    PopupOpenFileInDataFolder: TMenuItem;
     PopupViews: TMenuItem;
     PopupViewSimpleListNoIcons: TMenuItem;
     PopupViewSimpleList: TMenuItem;
@@ -291,6 +297,12 @@ type
     procedure OpenProgramFolderClick(Sender: TObject);
     procedure OpenCaptureFolderClick(Sender: TObject);
     procedure OpenDataFolderClick(Sender: TObject);
+    procedure RebuildExtraFileMenus;
+    procedure ExtraFileClick(Sender: TObject);
+    procedure RebuildFolderFileMenus;
+    function AddDirToMenu(const ADir: string; ADataFolder: Boolean;
+      AMenu1, AMenu2: TMenuItem; ALevel: Integer): Boolean;
+    procedure OpenFolderFileClick(Sender: TObject);
     procedure RenameAllScrClick(Sender: TObject);
     procedure RenameAllSndClick(Sender: TObject);
     procedure RenameAllVidClick(Sender: TObject);
@@ -1829,6 +1841,12 @@ begin
   MI(MenuRunGame, 'Run.Game', 'Run &program');
   MI(MenuRunSetup, 'Run.Setup', 'Run &setup');
   MI(MenuRunDosBox, 'Run.RunDOSBox', 'Run &DOSBox');
+  MI(MenuRunExtraFile, 'Run.ExtraFile', 'Additional program file');
+  MI(PopupRunExtraFile, 'Popup.RunExtraFile', 'Additional program file');
+  MI(MenuProfileOpenFileInProgramFolder, 'Profile.OpenFileInProgramFolder', 'Open file in program folder');
+  MI(MenuProfileOpenFileInDataFolder, 'Profile.OpenFileInDataFolder', 'Open file in data folder');
+  MI(PopupOpenFileInProgramFolder, 'Profile.OpenFileInProgramFolder', 'Open file in program folder');
+  MI(PopupOpenFileInDataFolder, 'Profile.OpenFileInDataFolder', 'Open file in data folder');
   MI(MenuRunScummVM, 'Run.RunScummVM', 'Run &ScummVM');
   MI(MenuRunDosBoxKeymapper, 'Run.RunDOSBoxKeymapper', 'Run DOSBox &keymapper');
   MI(MenuRunOpenDosBoxConf, 'Run.OpenDOSBoxConfig', 'Open DOSBox &configuration file');
@@ -5367,6 +5385,412 @@ begin
   end;
 end;
 
+{ I5 batch 9: dinamički podmeniji (Additional program files,
+  fajlovi u program/data folderu) - oracle MenuWork 3010+ i
+  AddDirToMenu semantika }
+
+function MaskAmp(const S: string): string;
+var
+  J: Integer;
+begin
+  J := Pos('&', S);
+  if J = 0 then
+  begin
+    Result := S;
+    Exit;
+  end;
+  Result := Copy(S, 1, J - 1);
+  for J := J to Length(S) do
+    if S[J] = '&' then
+      Result := Result + '&&'
+    else
+      Result := Result + S[J];
+end;
+
+function UnmaskAmp(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 1;
+  while i <= Length(S) do
+  begin
+    if S[i] = '&' then
+    begin
+      if i = Length(S) then
+        Result := Result + ' '
+      else if S[i + 1] = '&' then
+      begin
+        Result := Result + '&';
+        Inc(i);
+      end;
+    end
+    else
+      Result := Result + S[i];
+    Inc(i);
+  end;
+end;
+
+procedure TMainForm.RebuildExtraFileMenus;
+var
+  P: TGameProfile;
+  i, J: Integer;
+  S: string;
+  M: TMenuItem;
+begin
+  if (MenuRunExtraFile = nil) or (PopupRunExtraFile = nil) then Exit;
+  while MenuRunExtraFile.Count > 0 do
+    MenuRunExtraFile.Items[0].Free;
+  while PopupRunExtraFile.Count > 0 do
+    PopupRunExtraFile.Items[0].Free;
+  MenuRunExtraFile.Visible := False;
+  PopupRunExtraFile.Visible := False;
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if SameText(Trim(P.ProfileMode), 'ScummVM') then Exit;
+  for i := 0 to 49 do
+  begin
+    S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(i), ''));
+    J := Pos(';', S);
+    if (S = '') or (J = 0) then Continue;
+    M := TMenuItem.Create(MenuRunExtraFile);
+    M.Caption := MaskAmp(Copy(S, 1, J - 1));
+    M.Tag := i;
+    M.OnClick := @ExtraFileClick;
+    MenuRunExtraFile.Add(M);
+    M := TMenuItem.Create(PopupRunExtraFile);
+    M.Caption := MaskAmp(Copy(S, 1, J - 1));
+    M.Tag := i;
+    M.OnClick := @ExtraFileClick;
+    PopupRunExtraFile.Add(M);
+    MenuRunExtraFile.Visible := True;
+    PopupRunExtraFile.Visible := True;
+  end;
+end;
+
+procedure TMainForm.ExtraFileClick(Sender: TObject);
+var
+  P: TGameProfile;
+  Idx, J: Integer;
+  S, ExeRel, Params: string;
+  Err: string;
+  Proc: TProcess;
+  ExeAbs: string;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if SameText(Trim(P.ProfileMode), 'ScummVM') then Exit;
+  Idx := TMenuItem(Sender).Tag;
+  S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(Idx), ''));
+  J := Pos(';', S);
+  if J = 0 then Exit;
+  ExeRel := Trim(Copy(S, J + 1, MaxInt));
+  Params := P.IniReadString('Extra', 'ExtraParameter' + IntToStr(Idx), '');
+  if SameText(Trim(P.ProfileMode), 'Windows') then
+  begin
+    ExeAbs := P.ResolvePath(ExeRel);
+    if (ExeAbs = '') or not FileExists(ExeAbs) then
+    begin
+      ShowMessage('Additional program file not found:' + LineEnding + ExeAbs);
+      Exit;
+    end;
+    Proc := TProcess.Create(nil);
+    try
+      Proc.Executable := ExeAbs;
+      if Trim(Params) <> '' then
+        Proc.Parameters.Add(Trim(Params));
+      Proc.CurrentDirectory := ExtractFilePath(ExeAbs);
+      try
+        Proc.Execute;
+      except
+        on E: Exception do
+          ShowMessage('Could not start the additional program:' +
+            LineEnding + E.Message);
+      end;
+    finally
+      Proc.Free;
+    end;
+    Exit;
+  end;
+  if not LaunchExtraFileProfile(P, ExeRel, Params, Err) then
+    ShowMessage(Err);
+end;
+
+function TMainForm.AddDirToMenu(const ADir: string; ADataFolder: Boolean;
+  AMenu1, AMenu2: TMenuItem; ALevel: Integer): Boolean;
+const
+  DataFiles: array[0..14] of string = ('.TXT', '.DIZ', '.1ST', '.NFO',
+    '.PDF', '.INI', '.HTM', '.HTML', '.BMP', '.JPG', '.JPEG', '.PNG',
+    '.GIF', '.TIF', '.TIFF');
+var
+  Rec: TSearchRec;
+  i, Count: Integer;
+  B: Boolean;
+  M1, M2, M: TMenuItem;
+  S: string;
+  DirN: string;
+
+  procedure AddDots(AParent1, AParent2: TMenuItem);
+  var
+    D1, D2: TMenuItem;
+    Bmp: Graphics.TBitmap;
+  begin
+    D1 := TMenuItem.Create(AParent1);
+    D1.Caption := '(...)';
+    D1.Tag := 2;
+    Bmp := LoadDialogIconBitmap('table_multiple.gif');
+    if Bmp <> nil then
+    begin
+      D1.Bitmap.Assign(Bmp);
+      Bmp.Free;
+    end;
+    D1.OnClick := @OpenFolderFileClick;
+    AParent1.Add(D1);
+    D2 := TMenuItem.Create(AParent2);
+    D2.Caption := '(...)';
+    D2.Tag := 2;
+    Bmp := LoadDialogIconBitmap('table_multiple.gif');
+    if Bmp <> nil then
+    begin
+      D2.Bitmap.Assign(Bmp);
+      Bmp.Free;
+    end;
+    D2.OnClick := @OpenFolderFileClick;
+    AParent2.Add(D2);
+  end;
+
+  function NewItem(AParent: TMenuItem; const ACaption: string;
+    ATag: Integer; const AGif: string): TMenuItem;
+  var
+    Bmp: Graphics.TBitmap;
+  begin
+    Result := TMenuItem.Create(AParent);
+    Result.Caption := ACaption;
+    Result.Tag := ATag;
+    Result.OnClick := @OpenFolderFileClick;
+    if AGif <> '' then
+    begin
+      Bmp := LoadDialogIconBitmap(AGif);
+      if Bmp <> nil then
+      begin
+        Result.Bitmap.Assign(Bmp);
+        Bmp.Free;
+      end;
+    end;
+    AParent.Add(Result);
+  end;
+
+begin
+  Result := False;
+  DirN := IncludeTrailingPathDelimiter(ADir);
+
+  { podfolderi (max 20 + '(...)', dubina < 2) }
+  Count := 0;
+  if FindFirst(DirN + '*', faAnyFile, Rec) = 0 then
+  try
+    repeat
+      if ((Rec.Attr and faDirectory) = 0) or (Rec.Name = '.') or
+         (Rec.Name = '..') then Continue;
+      if Count = 20 then
+      begin
+        AddDots(AMenu1, AMenu2);
+        Break;
+      end;
+      M1 := NewItem(AMenu1, MaskAmp(Rec.Name), 1, 'folder.gif');
+      M2 := NewItem(AMenu2, MaskAmp(Rec.Name), 1, 'folder.gif');
+      if ALevel < 2 then
+        Result := Result or
+          AddDirToMenu(DirN + Rec.Name, ADataFolder, M1, M2, ALevel + 1)
+      else
+      begin
+        M := NewItem(M1, '(...)', 2, 'table_multiple.gif');
+        M := NewItem(M2, '(...)', 2, 'table_multiple.gif');
+      end;
+      Inc(Count);
+    until FindNext(Rec) <> 0;
+  finally
+    SysUtils.FindClose(Rec);
+  end;
+
+  { fajlovi: data folder = svi; program folder = samo dokumenti/slike }
+  Count := 0;
+  if FindFirst(DirN + '*', faAnyFile, Rec) = 0 then
+  try
+    repeat
+      if (Rec.Attr and faDirectory) <> 0 then Continue;
+      if ADataFolder then
+        B := True
+      else
+      begin
+        S := UpperCase(ExtractFileExt(Rec.Name));
+        B := False;
+        for i := Low(DataFiles) to High(DataFiles) do
+          if S = DataFiles[i] then
+          begin
+            B := True;
+            Break;
+          end;
+      end;
+      if not B then Continue;
+      Result := True;
+      if Count = 20 then
+      begin
+        AddDots(AMenu1, AMenu2);
+        Break;
+      end;
+      NewItem(AMenu1, MaskAmp(Rec.Name), 1, 'page.gif');
+      NewItem(AMenu2, MaskAmp(Rec.Name), 1, 'page.gif');
+      Inc(Count);
+    until FindNext(Rec) <> 0;
+  finally
+    SysUtils.FindClose(Rec);
+  end;
+end;
+
+procedure TMainForm.RebuildFolderFileMenus;
+var
+  P: TGameProfile;
+  Dir: string;
+  Added: Boolean;
+begin
+  if (MenuProfileOpenFileInProgramFolder = nil) or
+     (PopupOpenFileInProgramFolder = nil) or
+     (MenuProfileOpenFileInDataFolder = nil) or
+     (PopupOpenFileInDataFolder = nil) then Exit;
+  while MenuProfileOpenFileInDataFolder.Count > 0 do
+    MenuProfileOpenFileInDataFolder.Items[0].Free;
+  while PopupOpenFileInDataFolder.Count > 0 do
+    PopupOpenFileInDataFolder.Items[0].Free;
+  while MenuProfileOpenFileInProgramFolder.Count > 0 do
+    MenuProfileOpenFileInProgramFolder.Items[0].Free;
+  while PopupOpenFileInProgramFolder.Count > 0 do
+    PopupOpenFileInProgramFolder.Items[0].Free;
+  MenuProfileOpenFileInDataFolder.Enabled := False;
+  PopupOpenFileInDataFolder.Enabled := False;
+  MenuProfileOpenFileInProgramFolder.Enabled := False;
+  PopupOpenFileInProgramFolder.Enabled := False;
+
+  P := SelectedProfile;
+  if P = nil then Exit;
+
+  Dir := '';
+  if SameText(Trim(P.ProfileMode), 'ScummVM') then
+    Dir := P.ResolvePath(P.ScummVMGamePath)
+  else
+    Dir := ExtractFilePath(P.ResolvePath(P.GameExe));
+  if (Dir <> '') and DirectoryExists(Dir) then
+  begin
+    Added := AddDirToMenu(Dir, False,
+      MenuProfileOpenFileInProgramFolder,
+      PopupOpenFileInProgramFolder, 0);
+    MenuProfileOpenFileInProgramFolder.Enabled := Added;
+    PopupOpenFileInProgramFolder.Enabled := Added;
+  end;
+
+  if Trim(P.DataDir) <> '' then
+  begin
+    Dir := P.ResolvePath(P.DataDir);
+    if DirectoryExists(Dir) then
+    begin
+      Added := AddDirToMenu(Dir, True,
+        MenuProfileOpenFileInDataFolder,
+        PopupOpenFileInDataFolder, 0);
+      MenuProfileOpenFileInDataFolder.Enabled := Added;
+      PopupOpenFileInDataFolder.Enabled := Added;
+    end;
+  end;
+end;
+
+procedure TMainForm.OpenFolderFileClick(Sender: TObject);
+var
+  M, Root: TMenuItem;
+  Rel, Dir, Full, Ext: string;
+  P: TGameProfile;
+  Files: TStringList;
+
+  function IsDataRoot(AItem: TMenuItem): Boolean;
+  begin
+    Result := (AItem = MenuProfileOpenFileInDataFolder) or
+      (AItem = PopupOpenFileInDataFolder);
+  end;
+
+begin
+  M := Sender as TMenuItem;
+  if (M.Tag <> 1) and (M.Tag <> 2) then Exit;
+  Rel := '';
+  if M.Tag = 1 then Rel := UnmaskAmp(M.Caption);
+  Root := M.Parent;
+  while (Root <> nil) and
+        (Root <> MenuProfileOpenFileInDataFolder) and
+        (Root <> PopupOpenFileInDataFolder) and
+        (Root <> MenuProfileOpenFileInProgramFolder) and
+        (Root <> PopupOpenFileInProgramFolder) do
+  begin
+    if Rel = '' then
+      Rel := UnmaskAmp(Root.Caption)
+    else
+      Rel := UnmaskAmp(Root.Caption) + PathDelim + Rel;
+    Root := Root.Parent;
+  end;
+  if Root = nil then Exit;
+
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if IsDataRoot(Root) then
+  begin
+    if Trim(P.DataDir) = '' then Exit;
+    Dir := IncludeTrailingPathDelimiter(P.ResolvePath(P.DataDir));
+  end
+  else
+  begin
+    if SameText(Trim(P.ProfileMode), 'ScummVM') then
+      Dir := IncludeTrailingPathDelimiter(P.ResolvePath(P.ScummVMGamePath))
+    else
+      Dir := IncludeTrailingPathDelimiter(
+        ExtractFilePath(P.ResolvePath(P.GameExe)));
+  end;
+  if not DirectoryExists(Dir) then Exit;
+  Full := Dir + Rel;
+
+  if M.Tag = 2 then
+  begin
+    OpenFolderPath(Full);
+    Exit;
+  end;
+  if DirectoryExists(Full) then
+  begin
+    OpenFolderPath(Full);
+    Exit;
+  end;
+
+  Ext := UpperCase(ExtractFileExt(Full));
+  if (Ext = '.JPG') or (Ext = '.JPEG') or (Ext = '.PNG') or
+     (Ext = '.GIF') or (Ext = '.BMP') then
+  begin
+    Files := TStringList.Create;
+    try
+      Files.Add(Full);
+      TViewImageForm.ShowImage(Self, Files, 0);
+    finally
+      Files.Free;
+    end;
+  end
+  else if (Ext = '.TXT') or (Ext = '.NFO') or (Ext = '.DIZ') or
+          (Ext = '.1ST') or (Ext = '.INI') then
+  begin
+    if not OpenFileInTextEditor(Full) then
+      ShowMessage('Could not open the file in a text editor.');
+  end
+  else if (Ext = '.WAV') or (Ext = '.MP3') or (Ext = '.OGG') or
+          (Ext = '.MID') or (Ext = '.MIDI') then
+    PlaySoundFile(Full)
+  else if (Ext = '.AVI') or (Ext = '.MPG') or (Ext = '.MPEG') or
+          (Ext = '.WMV') or (Ext = '.ASF') then
+    PlayVideoFile(Full)
+  else
+    OpenPathInShell(Full);
+end;
+
 procedure TMainForm.GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
 var
   P: TGameProfile;
@@ -5382,6 +5806,8 @@ begin
     FUpdatingNotes := False;
   end;
   UpdateCaptureLists;
+  RebuildExtraFileMenus;
+  RebuildFolderFileMenus;
 end;
 
 procedure TMainForm.GamesDblClick(Sender: TObject);

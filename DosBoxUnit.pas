@@ -45,6 +45,8 @@ function LaunchDOSBoxPlain(const AParams: array of string; out AError: string): 
   RestoreWhenDOSBoxCloses u glavnoj formi) }
 function DOSBoxProcessActive: Boolean;
 { Pokrece setup exe profila (original: Run setup). }
+function LaunchExtraFileProfile(AProfile: TGameProfile; const AExe,
+  AParams: string; out AError: string): Boolean;
 function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
 { Import DOSBox .conf fajla u profil (oracle ImportConfFileData +
   MakeMountsFromAutoexec): sekcije -> polja, mount linije iz
@@ -3068,6 +3070,27 @@ begin
     (AProfile.SetupExe <> '');
   Result := LaunchExeInternal(AProfile, AProfile.SetupExe, AProfile.SetupParameters,
     'setup-', CloseOnExit, AError);
+end;
+
+{ Oracle RunExtraFile: pokrece dodatni program profila
+  (ExtraExe<I> iz [Extra], putanja iza prve ';') sa njegovim
+  ExtraParameter<I> parametrima. }
+function LaunchExtraFileProfile(AProfile: TGameProfile; const AExe,
+  AParams: string; out AError: string): Boolean;
+var
+  CloseOnExit: Boolean;
+begin
+  Result := False;
+  AError := '';
+  if AProfile = nil then Exit;
+  if Trim(AExe) = '' then
+  begin
+    AError := 'No additional program selected.';
+    Exit;
+  end;
+  CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False);
+  Result := LaunchExeInternal(AProfile, AExe, AParams,
+    'extra-', CloseOnExit, AError);
 end;
 
 finalization

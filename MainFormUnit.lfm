@@ -367,6 +367,9 @@ object MainForm: TMainForm
       Caption = 'Run setup'
       OnClick = RunSetupClick
     end
+    object PopupRunExtraFile: TMenuItem
+      Caption = 'Additional program file'
+    end
     object SepPopup1: TMenuItem
       Caption = '-'
     end
@@ -425,6 +428,12 @@ object MainForm: TMainForm
       object PopupOpenDataFolder: TMenuItem
         Caption = 'Open &data folder'
         OnClick = OpenDataFolderClick
+      end
+      object PopupOpenFileInProgramFolder: TMenuItem
+        Caption = 'Open file in program folder'
+      end
+      object PopupOpenFileInDataFolder: TMenuItem
+        Caption = 'Open file in data folder'
       end
     end
     object PopupViews: TMenuItem
@@ -829,6 +838,9 @@ object MainForm: TMainForm
         Caption = 'Run &setup'
         OnClick = RunSetupClick
       end
+      object MenuRunExtraFile: TMenuItem
+        Caption = 'Additional program file'
+      end
       object SepRun1: TMenuItem
         Caption = '-'
       end
@@ -936,6 +948,12 @@ object MainForm: TMainForm
         object MenuProfileOpenDataFolder: TMenuItem
           Caption = 'Open &data folder'
           OnClick = OpenDataFolderClick
+        end
+        object MenuProfileOpenFileInProgramFolder: TMenuItem
+          Caption = 'Open file in program folder'
+        end
+        object MenuProfileOpenFileInDataFolder: TMenuItem
+          Caption = 'Open file in data folder'
         end
       end
     end

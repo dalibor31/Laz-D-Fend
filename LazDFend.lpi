@@ -219,6 +219,10 @@
         <ResourceBaseClass Value="Form"/>
       </Unit>
       <Unit>
+        <Filename Value="LinkFileUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="HistoryFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

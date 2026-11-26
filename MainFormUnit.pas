@@ -83,6 +83,8 @@ type
     MenuProfileOpenDataFolder: TMenuItem;
     MenuProfileOpenFileInProgramFolder: TMenuItem;
     MenuProfileOpenFileInDataFolder: TMenuItem;
+    MenuProfileWWW: TMenuItem;
+    MenuProfileSearchGame: TMenuItem;
     SepProfile2: TMenuItem;
     MenuProfileShortcut: TMenuItem;
     MenuExtras: TMenuItem;
@@ -195,6 +197,8 @@ type
     PopupOpenDataFolder: TMenuItem;
     PopupOpenFileInProgramFolder: TMenuItem;
     PopupOpenFileInDataFolder: TMenuItem;
+    PopupWWW: TMenuItem;
+    PopupSearchGame: TMenuItem;
     PopupViews: TMenuItem;
     PopupViewSimpleListNoIcons: TMenuItem;
     PopupViewSimpleList: TMenuItem;
@@ -304,6 +308,10 @@ type
     function AddDirToMenu(const ADir: string; ADataFolder: Boolean;
       AMenu1, AMenu2: TMenuItem; ALevel: Integer): Boolean;
     procedure OpenFolderFileClick(Sender: TObject);
+    procedure RebuildWWWMenus;
+    procedure RebuildSearchMenus;
+    procedure WWWLinkClick(Sender: TObject);
+    procedure SearchLinkClick(Sender: TObject);
     procedure RenameAllScrClick(Sender: TObject);
     procedure RenameAllSndClick(Sender: TObject);
     procedure RenameAllVidClick(Sender: TObject);
@@ -441,6 +449,8 @@ type
     FTrayPopup: TPopupMenu;
     FTrayRecentItem: TMenuItem;
     FRecentGames: TStringList;
+    FSearchNames: TStringList;
+    FSearchLinks: TStringList;
     FAppliedIconSize: Integer;
     FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
@@ -504,6 +514,7 @@ uses
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
+  LinkFileUnit,
   AutoSetupUnit, IconLibraryUnit,
   FirstRunWizardFormUnit;
 
@@ -888,7 +899,12 @@ begin
   RefreshList;
   ApplySettingsVisibility;
   ApplyToolbarIcons;
+  FSearchNames := TStringList.Create;
+  FSearchLinks := TStringList.Create;
+  LoadSearchLinks(FSearchNames, FSearchLinks);
   LoadMenuLanguage;
+  RebuildSearchMenus;
+  RebuildWWWMenus;
   RestoreLastSelected;
   SetStatus('Ready');
 end;
@@ -1771,6 +1787,8 @@ procedure TMainForm.FormDestroy(Sender: TObject);
 var
   i: Integer;
 begin
+  FSearchNames.Free;
+  FSearchLinks.Free;
   if FIconCache <> nil then
   begin
     FIconCache.Free;
@@ -1854,6 +1872,10 @@ begin
   MI(PopupRunExtraFile, 'Popup.RunExtraFile', 'Additional program file');
   MI(MenuProfileOpenFileInProgramFolder, 'Profile.OpenFileInProgramFolder', 'Open file in program folder');
   MI(MenuProfileOpenFileInDataFolder, 'Profile.OpenFileInDataFolder', 'Open file in data folder');
+  MI(MenuProfileWWW, 'GameSetup.InternetAddress', 'Internet address');
+  MI(PopupWWW, 'GameSetup.InternetAddress', 'Internet address');
+  MI(MenuProfileSearchGame, 'Profile.SearchGame', 'Search game');
+  MI(PopupSearchGame, 'Popup.SearchGame', 'Search game');
   MI(PopupOpenFileInProgramFolder, 'Profile.OpenFileInProgramFolder', 'Open file in program folder');
   MI(PopupOpenFileInDataFolder, 'Profile.OpenFileInDataFolder', 'Open file in data folder');
   MI(MenuRunScummVM, 'Run.RunScummVM', 'Run &ScummVM');
@@ -5805,6 +5827,117 @@ begin
     OpenPathInShell(Full);
 end;
 
+procedure TMainForm.RebuildWWWMenus;
+var
+  P: TGameProfile;
+  Names, Links: TStringList;
+  i: Integer;
+  EditCap: string;
+begin
+  if (MenuProfileWWW = nil) or (PopupWWW = nil) then Exit;
+  P := SelectedProfile;
+  Names := TStringList.Create;
+  Links := TStringList.Create;
+  try
+    if P <> nil then
+      for i := 1 to 9 do
+      begin
+        Names.Add(P.WWWNames[i]);
+        Links.Add(P.WWWLinks[i]);
+      end;
+    EditCap := LangStr('Menu', 'Profile.SearchGame.EditLinks', 'Edit links');
+    RebuildLinkMenu(MenuProfileWWW, Names, Links, @WWWLinkClick, True,
+      EditCap, 'pencil.gif');
+    RebuildLinkMenu(PopupWWW, Names, Links, @WWWLinkClick, False,
+      EditCap, 'pencil.gif');
+    MenuProfileWWW.Enabled := P <> nil;
+    PopupWWW.Enabled := P <> nil;
+  finally
+    Names.Free;
+    Links.Free;
+  end;
+end;
+
+procedure TMainForm.RebuildSearchMenus;
+var
+  P: TGameProfile;
+  EditCap: string;
+begin
+  if (MenuProfileSearchGame = nil) or (PopupSearchGame = nil) then Exit;
+  if FSearchNames = nil then Exit;
+  P := SelectedProfile;
+  EditCap := LangStr('Menu', 'Profile.SearchGame.EditLinks', 'Edit links');
+  RebuildLinkMenu(MenuProfileSearchGame, FSearchNames, FSearchLinks,
+    @SearchLinkClick, False, EditCap, 'pencil.gif');
+  RebuildLinkMenu(PopupSearchGame, FSearchNames, FSearchLinks,
+    @SearchLinkClick, False, EditCap, 'pencil.gif');
+  MenuProfileSearchGame.Enabled := P <> nil;
+  PopupSearchGame.Enabled := P <> nil;
+end;
+
+procedure TMainForm.WWWLinkClick(Sender: TObject);
+var
+  P: TGameProfile;
+  Nm, Lk: TStringList;
+  i: Integer;
+  S: string;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if TMenuItem(Sender).Tag = 2 then
+  begin
+    Nm := TStringList.Create;
+    Lk := TStringList.Create;
+    try
+      for i := 1 to 9 do
+      begin
+        Nm.Add(P.WWWNames[i]);
+        Lk.Add(P.WWWLinks[i]);
+      end;
+      if EditLinksDialog(Self, Nm, Lk, True) then
+      begin
+        for i := 1 to 9 do
+        begin
+          P.WWWNames[i] := Nm[i - 1];
+          P.WWWLinks[i] := Lk[i - 1];
+        end;
+        SaveProfileQuiet(P);
+        RebuildWWWMenus;
+      end;
+    finally
+      Nm.Free;
+      Lk.Free;
+    end;
+    Exit;
+  end;
+  S := Trim(TMenuItem(Sender).Hint);
+  if S = '' then Exit;
+  if (Copy(UpperCase(S), 1, 7) <> 'HTTP://') and
+     (Copy(UpperCase(S), 1, 8) <> 'HTTPS://') then
+    S := 'http://' + S;
+  if not OpenURL(S) then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.SearchLinkClick(Sender: TObject);
+var
+  P: TGameProfile;
+begin
+  P := SelectedProfile;
+  if P = nil then Exit;
+  if TMenuItem(Sender).Tag = 2 then
+  begin
+    if EditLinksDialog(Self, FSearchNames, FSearchLinks, False) then
+    begin
+      SaveSearchLinks(FSearchNames, FSearchLinks);
+      RebuildSearchMenus;
+    end;
+    Exit;
+  end;
+  if not OpenLinkURL(TMenuItem(Sender).Hint, P.Name) then
+    ShowMessage('Could not open the browser.');
+end;
+
 procedure TMainForm.GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
 var
   P: TGameProfile;
@@ -5822,6 +5955,8 @@ begin
   UpdateCaptureLists;
   RebuildExtraFileMenus;
   RebuildFolderFileMenus;
+  RebuildWWWMenus;
+  RebuildSearchMenus;
 end;
 
 procedure TMainForm.GamesDblClick(Sender: TObject);

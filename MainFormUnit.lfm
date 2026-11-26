@@ -436,6 +436,12 @@ object MainForm: TMainForm
         Caption = 'Open file in data folder'
       end
     end
+    object PopupWWW: TMenuItem
+      Caption = 'Internet address'
+    end
+    object PopupSearchGame: TMenuItem
+      Caption = 'Search game'
+    end
     object PopupViews: TMenuItem
       Caption = '&View'
       object PopupViewSimpleListNoIcons: TMenuItem
@@ -955,6 +961,12 @@ object MainForm: TMainForm
         object MenuProfileOpenFileInDataFolder: TMenuItem
           Caption = 'Open file in data folder'
         end
+      end
+      object MenuProfileWWW: TMenuItem
+        Caption = 'Internet address'
+      end
+      object MenuProfileSearchGame: TMenuItem
+        Caption = 'Search game'
       end
     end
     object MenuExtras: TMenuItem

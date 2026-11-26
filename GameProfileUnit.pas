@@ -74,6 +74,8 @@ type
     Year: Integer;
     Favorite: Boolean;
     Notes: string;
+    WWWNames: array[1..9] of string;  // [ExtraInfo] WWWName..WWW9Name
+    WWWLinks: array[1..9] of string;  // [ExtraInfo] WWW..WWW9
     GameExe: string;
     GameParameters: string;
     GameExeMD5: string;
@@ -452,6 +454,8 @@ begin
   Result.Year := Year;
   Result.Favorite := Favorite;
   Result.Notes := Notes;
+  Result.WWWNames := WWWNames;
+  Result.WWWLinks := WWWLinks;
   Result.GameExe := GameExe;
   Result.GameParameters := GameParameters;
   Result.GameExeMD5 := GameExeMD5;
@@ -691,6 +695,19 @@ begin
   Year := Ini.ReadInteger('ExtraInfo', 'Year', 0);
   Favorite := Ini.ReadBool('ExtraInfo', 'Favorite', False);
   Notes := DecodeMultiline(Ini.ReadString('ExtraInfo', 'Notes', ''));
+  for i := 1 to 9 do
+  begin
+    if i = 1 then
+    begin
+      WWWNames[i] := Ini.ReadString('ExtraInfo', 'WWWName', '');
+      WWWLinks[i] := Ini.ReadString('ExtraInfo', 'WWW', '');
+    end
+    else
+    begin
+      WWWNames[i] := Ini.ReadString('ExtraInfo', 'WWW' + IntToStr(i) + 'Name', '');
+      WWWLinks[i] := Ini.ReadString('ExtraInfo', 'WWW' + IntToStr(i), '');
+    end;
+  end;
   Language := Ini.ReadString('ExtraInfo', 'Language', '');
 
   GameExe := Ini.ReadString('Extra', 'Exe', '');
@@ -833,6 +850,22 @@ begin
   Ini.WriteInteger('ExtraInfo', 'Year', Year);
   Ini.WriteBool('ExtraInfo', 'Favorite', Favorite);
   Ini.WriteString('ExtraInfo', 'Notes', EncodeMultiline(Notes));
+  for i := 1 to 9 do
+  begin
+    if (WWWNames[i] <> '') or (WWWLinks[i] <> '') then
+    begin
+      if i = 1 then
+      begin
+        Ini.WriteString('ExtraInfo', 'WWWName', WWWNames[i]);
+        Ini.WriteString('ExtraInfo', 'WWW', WWWLinks[i]);
+      end
+      else
+      begin
+        Ini.WriteString('ExtraInfo', 'WWW' + IntToStr(i) + 'Name', WWWNames[i]);
+        Ini.WriteString('ExtraInfo', 'WWW' + IntToStr(i), WWWLinks[i]);
+      end;
+    end;
+  end;
   if Language <> '' then
     Ini.WriteString('ExtraInfo', 'Language', Language);
 

@@ -386,6 +386,18 @@ type
     procedure BuildPage; override;
   end;
 
+  TCompressionPage = class(TSetupPage)
+  private
+    FRadioGroup: TRadioGroup;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadSettings; override;
+    procedure SaveSettings; override;
+    procedure RestoreDefaults; override;
+  protected
+    procedure BuildPage; override;
+  end;
+
   TTextEditorPage = class(TSetupPage)
   private
     FPathEdit: TEdit;
@@ -2824,6 +2836,56 @@ end;
 procedure TDataPrivacyPage.RestoreDefaults;
 begin
   FStoreChk.Checked := True;
+end;
+
+{ TCompressionPage }
+
+constructor TCompressionPage.Create(AOwner: TComponent);
+begin
+  FTitle := LangStr('SetupForm', 'Compression', 'Compression');
+  FDescription := 'Compression level for internal ZIP packages.';
+  inherited Create(AOwner);
+  InitializePage;
+end;
+
+procedure TCompressionPage.BuildPage;
+begin
+  FRadioGroup := TRadioGroup.Create(Self);
+  FRadioGroup.Parent := Self;
+  FRadioGroup.Left := 16;
+  FRadioGroup.Top := 78;
+  FRadioGroup.Width := 470;
+  FRadioGroup.Height := 158;
+  FRadioGroup.Caption := LangStr('SetupForm', 'Compression.Info',
+    'Compression level when using archive files as DOSBox drives');
+  FRadioGroup.Items.Add(LangStr('SetupForm', 'Compression.Mode.Store',
+    'Store only, no compression (very fast)'));
+  FRadioGroup.Items.Add(LangStr('SetupForm', 'Compression.Mode.Fast', 'Fast'));
+  FRadioGroup.Items.Add(LangStr('SetupForm', 'Compression.Mode.Normal', 'Normal'));
+  FRadioGroup.Items.Add(LangStr('SetupForm', 'Compression.Mode.Good',
+    'Good compression'));
+  FRadioGroup.Items.Add(LangStr('SetupForm', 'Compression.Mode.Maximum',
+    'Maximum compression level, may be very slow'));
+  AddLabel(LangStr('SetupForm', 'Compression.InfoLabel',
+    'These settings will only apply to the internal packer. For external archiving programs you will have to setup the compression level via the command line parameters.'),
+    16, 248, 470, True, 52);
+end;
+
+procedure TCompressionPage.LoadSettings;
+begin
+  FRadioGroup.ItemIndex := PrgSetup.CompressionLevel;
+  if FRadioGroup.ItemIndex < 0 then FRadioGroup.ItemIndex := 0;
+  if FRadioGroup.ItemIndex > 4 then FRadioGroup.ItemIndex := 4;
+end;
+
+procedure TCompressionPage.SaveSettings;
+begin
+  PrgSetup.CompressionLevel := FRadioGroup.ItemIndex;
+end;
+
+procedure TCompressionPage.RestoreDefaults;
+begin
+  FRadioGroup.ItemIndex := 3;
 end;
 
 { TTextEditorPage }

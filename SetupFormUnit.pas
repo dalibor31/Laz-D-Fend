@@ -207,8 +207,7 @@ begin
   AddPage(Root, TDirectoriesPage.Create(Self));
   AddPage(Root, TSecurityPage.Create(Self));
   AddPage(Root, TDataPrivacyPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Compression',
-    'ZIP/7Z programs and compression level for packages.'));
+  AddPage(Root, TCompressionPage.Create(Self));
   AddPage(Root, TPlaceholderPage.Create(Self, 'Wine support',
     'Wine integration options (Linux shell scripts, mount remapping).'));
   Root.Expanded := True;

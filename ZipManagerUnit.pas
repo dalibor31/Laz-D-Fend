@@ -34,7 +34,7 @@ function ZipArcNameFor(const AFile, ABaseDir: string): string;
 implementation
 
 uses
-  zipper;
+  zipper, zstream, PrgSetupUnit;
 
 function NormSlashes(const S: string): string;
 begin
@@ -77,6 +77,14 @@ begin
       E := TZipFileEntry(Z.Entries.Add);
       E.ArchiveFileName := ZipArcNameFor(AFiles[i], ABaseDir);
       E.DiskFileName := AFiles[i];
+      if PrgSetup <> nil then
+        case PrgSetup.CompressionLevel of
+          0: E.CompressionLevel := clNone;
+          1: E.CompressionLevel := clFastest;
+          4: E.CompressionLevel := clMax;
+        else
+          E.CompressionLevel := clDefault;
+        end;
     end;
     try
       Z.ZipAllFiles;

@@ -104,6 +104,8 @@ type
     MenuExtrasChangeProfiles: TMenuItem;
     MenuExtrasDeinstallMultiple: TMenuItem;
     MenuExtrasTransfer: TMenuItem;
+    MenuExtrasImageFiles: TMenuItem;
+    MenuExtrasCreateImage: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -296,6 +298,7 @@ type
     procedure UninstallClick(Sender: TObject);
     procedure UninstallMultipleClick(Sender: TObject);
     procedure TransferClick(Sender: TObject);
+    procedure CreateImageClick(Sender: TObject);
     procedure CheckProfilesClick(Sender: TObject);
     procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
     procedure CopyClick(Sender: TObject);
@@ -527,7 +530,7 @@ uses
   LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
-  AutoSetupUnit, IconLibraryUnit, TransferFormUnit,
+  AutoSetupUnit, IconLibraryUnit, TransferFormUnit, CreateImageFormUnit,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -1952,6 +1955,8 @@ begin
   MI(PopupDeinstall, 'Profile.Deinstall', '&Uninstall...');
   MI(MenuExtrasDeinstallMultiple, 'Extras.DeinstallMultipleGames', 'Uninstall &multiple games...');
   MI(MenuExtrasTransfer, 'Extras.TransferProfiles', '&Transfer profiles...');
+  MI(MenuExtrasImageFiles, 'Extras.ImageFiles', 'Image files');
+  MI(MenuExtrasCreateImage, 'Extras.CreateImageFile', '&Create image file...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
@@ -3283,6 +3288,15 @@ begin
     RefreshList;
     SetStatus('Profile uninstalled: ' + Nm);
   end;
+end;
+
+procedure TMainForm.CreateImageClick(Sender: TObject);
+var
+  F: string;
+begin
+  F := ShowCreateImageDialog(Self);
+  if F <> '' then
+    SetStatus('Image created: ' + F);
 end;
 
 procedure TMainForm.TransferClick(Sender: TObject);

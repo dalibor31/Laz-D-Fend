@@ -1019,6 +1019,13 @@ object MainForm: TMainForm
         Caption = '&Transfer profiles...'
         OnClick = TransferClick
       end
+      object MenuExtrasImageFiles: TMenuItem
+        Caption = 'Image files'
+        object MenuExtrasCreateImage: TMenuItem
+          Caption = '&Create image file...'
+          OnClick = CreateImageClick
+        end
+      end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'
         OnClick = PackagesClick

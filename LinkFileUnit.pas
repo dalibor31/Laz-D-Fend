@@ -20,7 +20,11 @@ function LinkMaskAmp(const S: string): string;
 function LinkUnmaskAmp(const S: string): string;
 { Prikazno ime za link: zadato ime, inace URL bez http(s):// }
 function LinkDisplayName(const AName, ALink: string): string;
-{ Ucitava SearchLinks parove (Name;URL po liniji, '-'/'---' = separator) }
+{ Ucitava link parove iz fajla (Settings override pa korijen programa) }
+procedure LoadLinkFile(const AFileNameOnly: string;
+  ANames, ALinks: TStringList);
+procedure SaveLinkFile(const AFileNameOnly: string;
+  ANames, ALinks: TStringList);
 procedure LoadSearchLinks(ANames, ALinks: TStringList);
 procedure SaveSearchLinks(ANames, ALinks: TStringList);
 { Gradi stavke menija: za svaki ne-prazan link stavka (Tag 1,
@@ -99,7 +103,8 @@ begin
     Result := Copy(Result, 8, MaxInt);
 end;
 
-procedure LoadSearchLinks(ANames, ALinks: TStringList);
+procedure LoadLinkFile(const AFileNameOnly: string;
+  ANames, ALinks: TStringList);
 var
   Path: string;
   Raw: TStringList;
@@ -108,9 +113,9 @@ var
 begin
   ANames.Clear;
   ALinks.Clear;
-  Path := FindProgramDir + 'Settings' + PathDelim + 'SearchLinks.txt';
+  Path := FindProgramDir + 'Settings' + PathDelim + AFileNameOnly;
   if not FileExists(Path) then
-    Path := FindProgramDir + 'SearchLinks.txt';
+    Path := FindProgramDir + AFileNameOnly;
   if not FileExists(Path) then Exit;
   Raw := TStringList.Create;
   try
@@ -139,7 +144,8 @@ begin
   end;
 end;
 
-procedure SaveSearchLinks(ANames, ALinks: TStringList);
+procedure SaveLinkFile(const AFileNameOnly: string;
+  ANames, ALinks: TStringList);
 var
   St: TStringList;
   i: Integer;
@@ -152,7 +158,7 @@ begin
         St.Add('---')
       else
         St.Add(ANames[i] + ';' + ALinks[i]);
-    Path := FindProgramDir + 'Settings' + PathDelim + 'SearchLinks.txt';
+    Path := FindProgramDir + 'Settings' + PathDelim + AFileNameOnly;
     ForceDirectories(ExtractFilePath(Path));
     try
       St.SaveToFile(Path);
@@ -462,6 +468,17 @@ begin
     S := 'http://' + S;
   U := S;
   Result := OpenURL(U);
+end;
+
+
+procedure LoadSearchLinks(ANames, ALinks: TStringList);
+begin
+  LoadLinkFile('SearchLinks.txt', ANames, ALinks);
+end;
+
+procedure SaveSearchLinks(ANames, ALinks: TStringList);
+begin
+  SaveLinkFile('SearchLinks.txt', ANames, ALinks);
 end;
 
 end.

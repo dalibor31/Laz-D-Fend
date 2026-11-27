@@ -862,6 +862,10 @@ object MainForm: TMainForm
         Caption = 'Open DOSBox &configuration file'
         OnClick = OpenDosBoxConfClick
       end
+      object MenuRunDosBoxOutputTest: TMenuItem
+        Caption = 'Test DOSBox output methods'
+        OnClick = DosBoxOutputTestClick
+      end
       object SepRun2: TMenuItem
         Caption = '-'
       end
@@ -1119,6 +1123,13 @@ object MainForm: TMainForm
           Caption = 'Compatibility list (Webpage)'
           OnClick = HelpScummVMCompatClick
         end
+        object MenuHelpScummVMCompatibilityIntern: TMenuItem
+          Caption = 'Compatibility list (from installed ScummVM)'
+          OnClick = ScummVMGamesListClick
+        end
+      end
+      object MenuHelpAbandonware: TMenuItem
+        Caption = 'Old &games'
       end
       object SepHelp3: TMenuItem
         Caption = '-'

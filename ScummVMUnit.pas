@@ -23,6 +23,10 @@ uses
 
 function ProfileIsScummVM(AProfile: TGameProfile): Boolean;
 function ScummVMDefaultIniPath: string;
+function ParseScummVMGamesList(AStrings: TStringList;
+  ADescriptions: TStringList): Boolean;
+function GetScummVMGamesDescriptions(ADescriptions: TStringList;
+  out AError: string): Boolean;
 function FindScummVMExe(out AError: string): string;
 function BuildScummVMIni(AProfile: TGameProfile): TStringList;
 function LaunchScummVMProfile(AProfile: TGameProfile; out AError: string;
@@ -237,6 +241,81 @@ var
 begin
   Exe := FindScummVMExe(Err);
   Result := FindDefaultScummVMIni(Exe);
+end;
+
+{ Oracle ScummVMToolsUnit.LoadListFromScummVMStringList pandan:
+  linije izlaza `scummvm -z`, poslije '---' separatora parovi
+  id/opis; J = pozicija prve praznine u separatoru. }
+function ParseScummVMGamesList(AStrings: TStringList;
+  ADescriptions: TStringList): Boolean;
+var
+  Mode, i, J: Integer;
+  Line: string;
+begin
+  Result := False;
+  Mode := 0;
+  J := 10;
+  ADescriptions.Clear;
+  for i := 0 to AStrings.Count - 1 do
+  begin
+    Line := AStrings[i];
+    case Mode of
+      0:
+        if Copy(Line, 1, 3) = '---' then
+        begin
+          J := Pos(' ', Line);
+          Mode := 1;
+        end;
+      1:
+        ADescriptions.Add(Trim(Copy(Line, J + 1, MaxInt)));
+    end;
+  end;
+  Result := (Mode = 1);
+end;
+
+function GetScummVMGamesDescriptions(ADescriptions: TStringList;
+  out AError: string): Boolean;
+var
+  Exe: string;
+  Proc: TProcess;
+  OutLines: TStringList;
+  SL: TStringList;
+  i: Integer;
+begin
+  Result := False;
+  AError := '';
+  Exe := FindScummVMExe(AError);
+  if Exe = '' then Exit;
+  Proc := TProcess.Create(nil);
+  OutLines := TStringList.Create;
+  try
+    Proc.Executable := Exe;
+    Proc.Parameters.Add('-z');
+    Proc.Options := [poUsePipes, poWaitOnExit];
+    try
+      Proc.Execute;
+    except
+      on E: Exception do
+      begin
+        AError := E.Message;
+        Exit;
+      end;
+    end;
+    SL := TStringList.Create;
+    try
+      SL.LoadFromStream(Proc.Output);
+    finally
+      SL.Free;
+    end;
+    for i := 0 to SL.Count - 1 do
+      OutLines.Add(SL[i]);
+    Result := ParseScummVMGamesList(OutLines, ADescriptions);
+    if not Result then
+      AError := 'Could not read the ScummVM games list.';
+  finally
+    OutLines.Free;
+    Proc.Free;
+  end;
 end;
 
 function B2S(B: Boolean): string;

@@ -60,6 +60,7 @@ type
     MenuRunDosBox: TMenuItem;
     MenuRunDosBoxKeymapper: TMenuItem;
     MenuRunOpenDosBoxConf: TMenuItem;
+    MenuRunDosBoxOutputTest: TMenuItem;
     SepRun2: TMenuItem;
     MenuRunScummVM: TMenuItem;
     MenuRunOpenScummVMConf: TMenuItem;
@@ -130,7 +131,9 @@ type
     SepHelpScummVM1: TMenuItem;
     MenuHelpScummVMHomepage: TMenuItem;
     MenuHelpScummVMCompatibility: TMenuItem;
+    MenuHelpScummVMCompatibilityIntern: TMenuItem;
     SepHelp3: TMenuItem;
+    MenuHelpAbandonware: TMenuItem;
     MenuHelpOperationMode: TMenuItem;
     MenuHelpStatistics: TMenuItem;
     MenuHelpUpdates: TMenuItem;
@@ -312,6 +315,10 @@ type
     procedure RebuildSearchMenus;
     procedure WWWLinkClick(Sender: TObject);
     procedure SearchLinkClick(Sender: TObject);
+    procedure RebuildOldGamesMenu;
+    procedure OldGamesLinkClick(Sender: TObject);
+    procedure ScummVMGamesListClick(Sender: TObject);
+    procedure DosBoxOutputTestClick(Sender: TObject);
     procedure RenameAllScrClick(Sender: TObject);
     procedure RenameAllSndClick(Sender: TObject);
     procedure RenameAllVidClick(Sender: TObject);
@@ -451,6 +458,9 @@ type
     FRecentGames: TStringList;
     FSearchNames: TStringList;
     FSearchLinks: TStringList;
+    FOldNames: TStringList;
+    FOldLinks: TStringList;
+    FOldGamesInfoShown: Boolean;
     FAppliedIconSize: Integer;
     FScummMinimizedByUs: Boolean;
     FSetupInitialCategory: Integer;
@@ -514,7 +524,7 @@ uses
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
-  LinkFileUnit,
+  LinkFileUnit, ConfOptUnit, Grids,
   AutoSetupUnit, IconLibraryUnit,
   FirstRunWizardFormUnit;
 
@@ -905,6 +915,10 @@ begin
   LoadMenuLanguage;
   RebuildSearchMenus;
   RebuildWWWMenus;
+  FOldNames := TStringList.Create;
+  FOldLinks := TStringList.Create;
+  LoadLinkFile('Links.txt', FOldNames, FOldLinks);
+  RebuildOldGamesMenu;
   RestoreLastSelected;
   SetStatus('Ready');
 end;
@@ -1789,6 +1803,8 @@ var
 begin
   FSearchNames.Free;
   FSearchLinks.Free;
+  FOldNames.Free;
+  FOldLinks.Free;
   if FIconCache <> nil then
   begin
     FIconCache.Free;
@@ -1882,6 +1898,9 @@ begin
   MI(MenuRunDosBoxKeymapper, 'Run.RunDOSBoxKeymapper', 'Run DOSBox &keymapper');
   MI(MenuRunOpenDosBoxConf, 'Run.OpenDOSBoxConfig', 'Open DOSBox &configuration file');
   MI(MenuRunOpenScummVMConf, 'Run.OpenScummVMConfig', 'Open ScummVM configuration file');
+  MI(MenuRunDosBoxOutputTest, 'Run.DOSBoxOutputTest', 'Test DOSBox output methods');
+  MI(MenuHelpScummVMCompatibilityIntern, 'Help.ScummVM.GamesList', 'Compatibility list (from installed ScummVM)');
+  MI(MenuHelpAbandonware, 'Help.Abandonware', 'Old &games');
   MI(MenuExtrasOpenGamesFolder, 'Extras.OpenGamesFolder', '&Open games folder...');
   MI(MenuExtrasViewLogs, 'Extras.ViewLogs', 'View &history...');
   MI(MenuExtrasChangeProfiles, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
@@ -5936,6 +5955,302 @@ begin
   end;
   if not OpenLinkURL(TMenuItem(Sender).Hint, P.Name) then
     ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.RebuildOldGamesMenu;
+begin
+  if MenuHelpAbandonware = nil then Exit;
+  if FOldNames = nil then Exit;
+  RebuildLinkMenu(MenuHelpAbandonware, FOldNames, FOldLinks,
+    @OldGamesLinkClick, False,
+    LangStr('Menu', 'Profile.SearchGame.EditLinks', 'Edit links'),
+    'pencil.gif');
+end;
+
+procedure TMainForm.OldGamesLinkClick(Sender: TObject);
+var
+  S: string;
+begin
+  if TMenuItem(Sender).Tag = 2 then
+  begin
+    if EditLinksDialog(Self, FOldNames, FOldLinks, False) then
+    begin
+      SaveLinkFile('Links.txt', FOldNames, FOldLinks);
+      RebuildOldGamesMenu;
+    end;
+    Exit;
+  end;
+  S := Trim(TMenuItem(Sender).Hint);
+  if S = '' then Exit;
+  if not FOldGamesInfoShown then
+  begin
+    FOldGamesInfoShown := True;
+    ShowMessage(LangStr('Messages', 'AbandonwareInfo',
+      'The website you want to open does not belong to the D-Fend Reloaded project.'));
+  end;
+  if (Copy(UpperCase(S), 1, 7) <> 'HTTP://') and
+     (Copy(UpperCase(S), 1, 8) <> 'HTTPS://') then
+    S := 'http://' + S;
+  if not OpenURL(S) then
+    ShowMessage('Could not open the browser.');
+end;
+
+procedure TMainForm.ScummVMGamesListClick(Sender: TObject);
+var
+  Descs: TStringList;
+  Err: string;
+  F: TForm;
+  Lst: TListBox;
+  Btn: TBitBtn;
+begin
+  Descs := TStringList.Create;
+  try
+    if not GetScummVMGamesDescriptions(Descs, Err) then
+    begin
+      ShowMessage(Err);
+      Exit;
+    end;
+    Descs.Sort;
+    F := TForm.Create(Self);
+    try
+      F.Caption := LangStr('Menu', 'Help.ScummVM.GamesList.Caption',
+        'List of supported games');
+      F.BorderStyle := bsDialog;
+      F.Position := poScreenCenter;
+      F.Width := 560;
+      F.Height := 420;
+      Lst := TListBox.Create(F);
+      Lst.Parent := F;
+      Lst.Align := alClient;
+      Lst.Items.Assign(Descs);
+      Btn := TBitBtn.Create(F);
+      Btn.Parent := F;
+      Btn.Left := 448;
+      Btn.Top := 378;
+      Btn.Width := 104;
+      Btn.Height := 30;
+      Btn.Caption := LangStr('Global', 'Close', 'Close');
+      Btn.ModalResult := mrOk;
+      SetBtnGlyph(Btn, 'door_in.gif');
+      F.ShowModal;
+    finally
+      F.Free;
+    end;
+  finally
+    Descs.Free;
+  end;
+end;
+
+type
+  TDOSBoxOutputTestForm = class(TForm)
+  private
+    FGrid: TStringGrid;
+    FBtnTest: TBitBtn;
+    FTempDir: string;
+    FProfilesParent: string;
+    procedure TestClick(Sender: TObject);
+    procedure HelpClick(Sender: TObject);
+    function SingleCheckImpl(const ARenderer: string;
+      AFullscreen: Boolean): Boolean;
+  public
+    procedure BuildUI(ARenderers: TStringList);
+  end;
+
+function TDOSBoxOutputTestForm.SingleCheckImpl(const ARenderer: string;
+  AFullscreen: Boolean): Boolean;
+var
+  P: TGameProfile;
+  Err, OutFile, FoundFile: string;
+  Waited: Integer;
+  FS: TFileStream;
+  Rec: TSearchRec;
+begin
+  Result := False;
+  OutFile := FTempDir + 'Output.txt';
+  SysUtils.DeleteFile(OutFile);
+  P := TGameProfile.Create;
+  try
+    P.BaseDir := FProfilesParent;
+    P.Output := ARenderer;
+    P.Fullscreen := AFullscreen;
+    P.Mounts.Add(IncludeTrailingPathDelimiter(FTempDir) + ';Drive;C;false');
+    P.Autoexec := 'dir' + LineEnding + 'dir > C:\\Output.txt' +
+      LineEnding + 'exit';
+    if not LaunchProfile(P, Err) then Exit;
+    Waited := 0;
+    while DOSBoxProcessActive and (Waited < 10000) do
+    begin
+      Sleep(100);
+      Application.ProcessMessages;
+      Inc(Waited, 100);
+    end;
+    if DOSBoxProcessActive then
+    begin
+      TerminateLastDOSBoxProcess;
+      Sleep(300);
+    end
+    else
+    begin
+      { DOSBox pravi OUTPUT.TXT (velika slova) - na Linuxu je to
+        razlicit fajl od Output.txt, pa trazimo case-insensitive }
+      FoundFile := '';
+      if FindFirst(IncludeTrailingPathDelimiter(FTempDir) + '*',
+          faAnyFile, Rec) = 0 then
+      try
+        repeat
+          if SameText(Rec.Name, 'Output.txt') then
+          begin
+            FoundFile := IncludeTrailingPathDelimiter(FTempDir) + Rec.Name;
+            Break;
+          end;
+        until FindNext(Rec) <> 0;
+      finally
+        SysUtils.FindClose(Rec);
+      end;
+      Result := FoundFile <> '';
+      if Result then
+        OutFile := FoundFile;
+    end;
+    if Result then
+    begin
+      FS := TFileStream.Create(OutFile, fmOpenRead);
+      try
+        Result := FS.Size > 0;
+      finally
+        FS.Free;
+      end;
+    end;
+    SysUtils.DeleteFile(OutFile);
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TDOSBoxOutputTestForm.TestClick(Sender: TObject);
+var
+  r: Integer;
+  B1, B2: Boolean;
+begin
+  FBtnTest.Enabled := False;
+  try
+    for r := 1 to FGrid.RowCount - 1 do
+    begin
+      B1 := SingleCheckImpl(FGrid.Cells[0, r], False);
+      if B1 then
+        FGrid.Cells[1, r] := LangStr('DOSBoxOutputTest', 'Test.Passed', 'working')
+      else
+        FGrid.Cells[1, r] := LangStr('DOSBoxOutputTest', 'Test.Failed', 'failed');
+      B2 := SingleCheckImpl(FGrid.Cells[0, r], True);
+      if B2 then
+        FGrid.Cells[2, r] := LangStr('DOSBoxOutputTest', 'Test.Passed', 'working')
+      else
+        FGrid.Cells[2, r] := LangStr('DOSBoxOutputTest', 'Test.Failed', 'failed');
+      Application.ProcessMessages;
+    end;
+  finally
+    FBtnTest.Enabled := True;
+  end;
+end;
+
+procedure TDOSBoxOutputTestForm.HelpClick(Sender: TObject);
+begin
+  if Owner is TMainForm then
+    TMainForm(Owner).OpenHelpPage('RunDOSBoxOutputTest.html');
+end;
+
+procedure TDOSBoxOutputTestForm.BuildUI(ARenderers: TStringList);
+var
+  Btn: TBitBtn;
+  i: Integer;
+begin
+  Caption := LangStr('DOSBoxOutputTest', 'Caption', 'DOSBox output methods test');
+  BorderStyle := bsDialog;
+  Position := poScreenCenter;
+  Width := 560;
+  Height := 380;
+  FTempDir := GetTempDir;
+  with TLabel.Create(Self) do
+  begin
+    Parent := Self;
+    Left := 12;
+    Top := 10;
+    Width := 532;
+    Height := 36;
+    WordWrap := True;
+    Caption := LangStr('DOSBoxOutputTest', 'Info',
+      'Using this function you can check which DOSBox output methods are supported by your graphics driver.');
+  end;
+  FGrid := TStringGrid.Create(Self);
+  FGrid.Parent := Self;
+  FGrid.Left := 12;
+  FGrid.Top := 54;
+  FGrid.Width := 532;
+  FGrid.Height := 240;
+  FGrid.ColCount := 3;
+  FGrid.RowCount := ARenderers.Count + 1;
+  FGrid.FixedRows := 1;
+  FGrid.Columns[0].Width := 140;
+  FGrid.Columns[1].Width := 190;
+  FGrid.Columns[2].Width := 190;
+  FGrid.Cells[0, 0] := LangStr('GameSetup', 'Render', 'Render');
+  FGrid.Cells[1, 0] := LangStr('DOSBoxOutputTest', 'Window', 'Window');
+  FGrid.Cells[2, 0] := LangStr('DOSBoxOutputTest', 'Fullscreen', 'Fullscreen');
+  for i := 0 to ARenderers.Count - 1 do
+  begin
+    FGrid.Cells[0, i + 1] := ARenderers[i];
+    FGrid.Cells[1, i + 1] := LangStr('DOSBoxOutputTest', 'Test.NotChecked', 'not checked');
+    FGrid.Cells[2, i + 1] := LangStr('DOSBoxOutputTest', 'Test.NotChecked', 'not checked');
+  end;
+  FBtnTest := TBitBtn.Create(Self);
+  FBtnTest.Parent := Self;
+  FBtnTest.Left := 12;
+  FBtnTest.Top := 306;
+  FBtnTest.Width := 140;
+  FBtnTest.Height := 30;
+  FBtnTest.Caption := LangStr('DOSBoxOutputTest', 'Test.Start', 'Start test');
+  FBtnTest.OnClick := @TestClick;
+  SetBtnGlyph(FBtnTest, 'accept.gif');
+  Btn := TBitBtn.Create(Self);
+  Btn.Parent := Self;
+  Btn.Left := 252;
+  Btn.Top := 306;
+  Btn.Width := 100;
+  Btn.Height := 30;
+  Btn.Caption := LangStr('Global', 'Help', 'Help');
+  Btn.OnClick := @HelpClick;
+  SetBtnGlyph(Btn, 'icon_info.gif');
+  Btn := TBitBtn.Create(Self);
+  Btn.Parent := Self;
+  Btn.Left := 440;
+  Btn.Top := 306;
+  Btn.Width := 104;
+  Btn.Height := 30;
+  Btn.Caption := LangStr('Global', 'Close', 'Close');
+  Btn.ModalResult := mrOk;
+  SetBtnGlyph(Btn, 'door_in.gif');
+end;
+
+procedure TMainForm.DosBoxOutputTestClick(Sender: TObject);
+var
+  F: TDOSBoxOutputTestForm;
+  Renderers: TStringList;
+begin
+  EnsureConfOpt;
+  Renderers := TStringList.Create;
+  try
+    SplitCommaList(ConfOpt.GetList('Render'), Renderers);
+    F := TDOSBoxOutputTestForm.CreateNew(Self);
+    try
+      F.FProfilesParent :=
+        ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+      F.BuildUI(Renderers);
+      F.ShowModal;
+    finally
+      F.Free;
+    end;
+  finally
+    Renderers.Free;
+  end;
 end;
 
 procedure TMainForm.GamesSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);

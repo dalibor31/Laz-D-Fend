@@ -44,6 +44,7 @@ function LaunchDOSBoxPlain(const AParams: array of string; out AError: string): 
 { Posljednji pokrenuti DOSBox proces (za MinimizeOnDosBoxStart /
   RestoreWhenDOSBoxCloses u glavnoj formi) }
 function DOSBoxProcessActive: Boolean;
+function TerminateLastDOSBoxProcess: Boolean;
 { Pokrece setup exe profila (original: Run setup). }
 function LaunchExtraFileProfile(AProfile: TGameProfile; const AExe,
   AParams: string; out AError: string): Boolean;
@@ -2541,9 +2542,14 @@ begin
     ' params=' + AParams + ' confprefix=' + AConfPrefix + ' addexit=' + BoolStr(AAddExit));
   if Trim(CleanExe) = '' then
   begin
-    AError := 'No executable set for profile: ' + AProfile.Name;
-    RunLog('FAIL: ' + AError);
-    Exit;
+    { autoexec-only lansiranje (npr. DOSBox output test):
+      bez exe-a ali sa autoexec komandama je dozvoljeno }
+    if Trim(AProfile.Autoexec) = '' then
+    begin
+      AError := 'No executable set for profile: ' + AProfile.Name;
+      RunLog('FAIL: ' + AError);
+      Exit;
+    end;
   end;
   Emulator := FindDOSBoxForProfile(AProfile);
   RunLog('emulator=' + Emulator);
@@ -2569,7 +2575,8 @@ begin
   ExeAbs := AProfile.ResolvePath(CleanExe);
   RunLog('exeAbs=' + ExeAbs + ' driveLetter=' + BoolStr(IsDriveLetterPath(ExeAbs)) +
     ' exists=' + BoolStr(FileExists(ExeAbs)));
-  if (not IsDriveLetterPath(ExeAbs)) and (not FileExists(ExeAbs)) then
+  if (CleanExe <> '') and (not IsDriveLetterPath(ExeAbs)) and
+     (not FileExists(ExeAbs)) then
   begin
     AError := 'Executable not found:' + LineEnding + ExeAbs + LineEnding +
       'Profile: ' + AProfile.Name + LineEnding +
@@ -2699,6 +2706,16 @@ end;
 function DOSBoxProcessActive: Boolean;
 begin
   Result := (LastDOSBoxProc <> nil) and LastDOSBoxProc.Active;
+end;
+
+function TerminateLastDOSBoxProcess: Boolean;
+begin
+  Result := False;
+  if (LastDOSBoxProc <> nil) and LastDOSBoxProc.Active then
+  begin
+    LastDOSBoxProc.Terminate(0);
+    Result := True;
+  end;
 end;
 
 { --- S5: TestAndFixLineWrap / OpenFileInTextEditor (oracle CommonTools) --- }

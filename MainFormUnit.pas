@@ -103,6 +103,7 @@ type
     MenuExtrasViewLogs: TMenuItem;
     MenuExtrasChangeProfiles: TMenuItem;
     MenuExtrasDeinstallMultiple: TMenuItem;
+    MenuExtrasTransfer: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -294,6 +295,7 @@ type
     procedure DeleteButtonClick(Sender: TObject);
     procedure UninstallClick(Sender: TObject);
     procedure UninstallMultipleClick(Sender: TObject);
+    procedure TransferClick(Sender: TObject);
     procedure CheckProfilesClick(Sender: TObject);
     procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
     procedure CopyClick(Sender: TObject);
@@ -525,7 +527,7 @@ uses
   LanguageSetupUnit,
   PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
-  AutoSetupUnit, IconLibraryUnit,
+  AutoSetupUnit, IconLibraryUnit, TransferFormUnit,
   FirstRunWizardFormUnit;
 
 {$R *.lfm}
@@ -1949,6 +1951,7 @@ begin
   MI(MenuProfileDeinstall, 'Profile.Deinstall', '&Uninstall...');
   MI(PopupDeinstall, 'Profile.Deinstall', '&Uninstall...');
   MI(MenuExtrasDeinstallMultiple, 'Extras.DeinstallMultipleGames', 'Uninstall &multiple games...');
+  MI(MenuExtrasTransfer, 'Extras.TransferProfiles', '&Transfer profiles...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
@@ -3280,6 +3283,11 @@ begin
     RefreshList;
     SetStatus('Profile uninstalled: ' + Nm);
   end;
+end;
+
+procedure TMainForm.TransferClick(Sender: TObject);
+begin
+  TransferGames(Self, FProfiles);
 end;
 
 procedure TMainForm.UninstallMultipleClick(Sender: TObject);

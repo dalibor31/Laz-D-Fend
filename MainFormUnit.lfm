@@ -1015,6 +1015,10 @@ object MainForm: TMainForm
         Caption = 'Uninstall &multiple games...'
         OnClick = UninstallMultipleClick
       end
+      object MenuExtrasTransfer: TMenuItem
+        Caption = '&Transfer profiles...'
+        OnClick = TransferClick
+      end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'
         OnClick = PackagesClick

@@ -12,8 +12,11 @@
       <Item1 Name="Default" Default="True">
         <CompilerOptions>
           <Version Value="11"/>
+          <Target>
+            <Filename Value="bin/Linux/LazDFend"/>
+          </Target>
           <SearchPaths>
-            <UnitOutputDirectory Value="bin/Linux"/>
+            <UnitOutputDirectory Value="build/Linux"/>
           </SearchPaths>
           <CodeGeneration>
             <SmartLinkUnit Value="True"/>
@@ -36,8 +39,11 @@
       <Item2 Name="Win64">
         <CompilerOptions>
           <Version Value="11"/>
+          <Target>
+            <Filename Value="bin/Win64/LazDFend.exe"/>
+          </Target>
           <SearchPaths>
-            <UnitOutputDirectory Value="bin/Win64"/>
+            <UnitOutputDirectory Value="build/Win64"/>
             <OtherUnitFiles Value="cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/bzip2;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/cairo;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/cdrom;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/chm;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/dblib;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fastcgi;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-base;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-db;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-extra;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-fpcunit;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-image;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-js;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-json;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-net;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-passrc;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-pdf;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-process;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-registry;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-report;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-res;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-sdo;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-sound;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-stl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-web;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fcl-xml;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fftw;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fpindexer;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fpmkunit;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/fppkg;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/gdbint;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/gnutls;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/googleapi;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/graph;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/gtk2;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/hash;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/hermes;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/httpd22;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/httpd24;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/ibase;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/imagemagick;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/jni;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libcurl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libenet;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libffi;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libgd;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libmicrohttpd;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libtar;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libusb;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/libvlc;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/mad;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/mysql;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/numlib;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/odata;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/odbc;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/opencl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/opengl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/opengles;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/openssl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/oracle;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/pasjpeg;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/paszlib;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/postgres;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/ptc;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/regexpr;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rsvg;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl-console;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl-extra;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl-generics;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl-objpas;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/rtl-unicode;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/sdl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/sqlite;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/symbolic;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/tcl;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/tplylib;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/unzip;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/vcl-compat;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/winunits-base;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/winunits-jedi;cross-win64/winx/usr/lib/x86_64-linux-gnu/fpc/3.2.2/units/x86_64-win64/zlib"/>
           </SearchPaths>
           <CodeGeneration>
@@ -274,8 +280,11 @@
   </ProjectOptions>
   <CompilerOptions>
     <Version Value="11"/>
+    <Target>
+      <Filename Value="bin/Linux/LazDFend"/>
+    </Target>
     <SearchPaths>
-      <UnitOutputDirectory Value="bin/Linux"/>
+      <UnitOutputDirectory Value="build/Linux"/>
     </SearchPaths>
     <CodeGeneration>
       <SmartLinkUnit Value="True"/>

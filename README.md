@@ -12,7 +12,9 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 
 Build mode-ovi: `Default` = Linux (`bin/Linux/LazDFend`), `Win64`
 (`bin/Win64/LazDFend.exe`) — oba su release (optimizacija 2, bez
-debug info, strip; ~3 MB umjesto ~28 MB debug builda).
+debug info, strip; ~3 MB umjesto ~28 MB debug builda). Međufajlovi
+(`.o`, `.ppu`, `.lfm`) idu u `build/Linux` i `build/Win64`, pa `bin/`
+sadrži samo finalne programe.
 
 ```
 lazbuild LazDFend.lpi                       # Linux -> bin/Linux/LazDFend
@@ -43,9 +45,10 @@ lazbuild --lazarusdir=/tmp/opencode/lazwin/lazarus \
 Na Windows računaru je dovoljno otvoriti projekat u Lazarusu,
 izabrati Win64 build mode i Build.
 
-Portable pakovanje: `bin/Win64/Laz-D-Fend-Win64-Portable.zip`
+Portable pakovanje: `dist/Win64/Laz-D-Fend-Win64-Portable.zip`
 sadrži `LazDFend.exe` + Windows DOSBox Staging u `DOSBoxStaging/`
-(isti folder uz exe, traži se automatski). Provjereno pod Wine-om
+(isti folder uz exe, traži se automatski). Windows runtime je u
+`dist/Win64/DOSBoxStaging/` (gitignore). Provjereno pod Wine-om
 (aplikacija se otvara i pokreće bundlovani Staging sa generisanim
 conf-om; snimak `screenshots/windows-wine.png`).
 

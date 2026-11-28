@@ -5,8 +5,9 @@
 *.tar.gz
 *.zip
 
-# Lazarus/FPC build artefakti
+# Lazarus/FPC build artefakti (bin/ je samo za finalne programe)
 lib/
+build/
 bin/
 backup/
 *.o
@@ -21,6 +22,9 @@ LazDFend.exe
 
 # Lokalna podesavanja programa (prave se pri prvom Save-u)
 LazDFend.ini
+
+# Runtime pakovanje za Windows (DOSBox Staging + portable zip)
+dist/
 
 # Win64 cross paketi (Debian fp-units-win-*, ~400MB; rekonstrukcija:
 # tools/setup-win64-cross.sh) - NE u /tmp, nestaje pri ciscenju

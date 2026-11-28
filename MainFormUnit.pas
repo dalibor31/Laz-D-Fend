@@ -118,6 +118,7 @@ type
     MenuHelpAddingGames: TMenuItem;
     SepHelp1: TMenuItem;
     MenuHelpHomepage: TMenuItem;
+    MenuHelpForum: TMenuItem;
     SepHelp2: TMenuItem;
     MenuHelpDosBox: TMenuItem;
     MenuHelpDosBoxManual: TMenuItem;
@@ -439,6 +440,7 @@ type
     procedure MenuHelpGetGamesClick(Sender: TObject);
     procedure MenuHelpAddingGamesClick(Sender: TObject);
     procedure MenuHelpHomepageClick(Sender: TObject);
+    procedure MenuHelpForumClick(Sender: TObject);
     procedure HelpOpenURLClick(Sender: TObject);
     procedure HelpDosBoxManualClick(Sender: TObject);
     procedure HelpDosBoxIntroClick(Sender: TObject);
@@ -1011,6 +1013,7 @@ begin
   SetMenuIcon(MenuRunOpenDosBoxConf, 'tag.gif');
   SetMenuIcon(MenuRunOpenScummVMConf, 'tag.gif');
   SetMenuIcon(MenuHelpHomepage, 'page_world.gif');
+  SetMenuIcon(MenuHelpForum, 'comment.gif');
   SetMenuIcon(MenuHelpDosBox, 'dosbox.gif');
   SetMenuIcon(MenuHelpScummVM, 'scummvm.gif');
   SetMenuIcon(MenuHelpDosBoxManual, 'folder_page.gif');
@@ -1918,6 +1921,7 @@ begin
   MI(MenuHelpGetGames, 'Help.GetGames', 'How to get games');
   MI(MenuHelpAddingGames, 'Help.AddingGames', 'Adding games');
   MI(MenuHelpHomepage, 'Help.Homepage', 'D-Fend Reloaded homepage');
+  MI(MenuHelpForum, 'Help.Forum', '&Forum');
   MI(MenuHelpDosBox, 'Help.DOSBox', '&DOSBox');
   MI(MenuHelpDosBoxManual, 'Help.DOSBox.Readme', 'Manual');
   MI(MenuHelpDosBoxFAQ, 'Help.DOSBox.FAQ', '&FAQ (Webpage)');
@@ -6648,6 +6652,14 @@ procedure TMainForm.MenuHelpHomepageClick(Sender: TObject);
 begin
   if not OpenURL('http://dfendreloaded.sourceforge.net/') then
     ShowMessage('Could not open the browser.');
+end;
+
+{ Oracle Help > Forum (MenuWork 6009): otvara lokalnu help
+  stranicu HelpForum.html (sadrzi link na Vogons temu), kao i
+  ostale Help stavke preko OpenHelpPage. }
+procedure TMainForm.MenuHelpForumClick(Sender: TObject);
+begin
+  OpenHelpPage('HelpForum.html');
 end;
 
 procedure TMainForm.HelpOpenURLClick(Sender: TObject);

@@ -1025,6 +1025,14 @@ object MainForm: TMainForm
           Caption = '&Create image file...'
           OnClick = CreateImageClick
         end
+        object MenuExtrasImageFromFolder: TMenuItem
+          Caption = 'Create image file from folder content...'
+          OnClick = ImageFromFolderClick
+        end
+        object MenuExtrasExtractImage: TMenuItem
+          Caption = 'Extract image file to folder...'
+          OnClick = ExtractImageClick
+        end
       end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'

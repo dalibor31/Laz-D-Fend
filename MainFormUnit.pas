@@ -106,6 +106,8 @@ type
     MenuExtrasTransfer: TMenuItem;
     MenuExtrasImageFiles: TMenuItem;
     MenuExtrasCreateImage: TMenuItem;
+    MenuExtrasImageFromFolder: TMenuItem;
+    MenuExtrasExtractImage: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -299,6 +301,8 @@ type
     procedure UninstallMultipleClick(Sender: TObject);
     procedure TransferClick(Sender: TObject);
     procedure CreateImageClick(Sender: TObject);
+    procedure ImageFromFolderClick(Sender: TObject);
+    procedure ExtractImageClick(Sender: TObject);
     procedure CheckProfilesClick(Sender: TObject);
     procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
     procedure CopyClick(Sender: TObject);
@@ -1957,6 +1961,10 @@ begin
   MI(MenuExtrasTransfer, 'Extras.TransferProfiles', '&Transfer profiles...');
   MI(MenuExtrasImageFiles, 'Extras.ImageFiles', 'Image files');
   MI(MenuExtrasCreateImage, 'Extras.CreateImageFile', '&Create image file...');
+  MI(MenuExtrasImageFromFolder, 'Extras.ImageFromFolder',
+    'Create image file from folder content...');
+  MI(MenuExtrasExtractImage, 'Extras.ExtractImage',
+    'Extract image file to folder...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
@@ -3297,6 +3305,18 @@ begin
   F := ShowCreateImageDialog(Self);
   if F <> '' then
     SetStatus('Image created: ' + F);
+end;
+
+procedure TMainForm.ImageFromFolderClick(Sender: TObject);
+begin
+  if ShowImageFromFolderDialog(Self) then
+    SetStatus('Image created.');
+end;
+
+procedure TMainForm.ExtractImageClick(Sender: TObject);
+begin
+  if ShowExtractImageDialog(Self) then
+    SetStatus('Image extracted.');
 end;
 
 procedure TMainForm.TransferClick(Sender: TObject);

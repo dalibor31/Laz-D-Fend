@@ -13,10 +13,16 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Buttons, ComCtrls;
+  Buttons, ComCtrls, Spin;
 
 { Prikazuje dijalog; vraca putanju kreiranog fajla ili ''. }
 function ShowCreateImageDialog(AOwner: TComponent): string;
+{ I5 batch 15b: slika iz foldera / ekstrakcija slike u folder.
+  Bootable/FreeDOS opcije i WriteToFloppy iz oracle dijaloga
+  nisu portovane (odlozeno u TODO); jezgro ide preko
+  ImageFromFolder/ExtractImageToFolder iz CreateImageToolsUnit. }
+function ShowImageFromFolderDialog(AOwner: TComponent): Boolean;
+function ShowExtractImageDialog(AOwner: TComponent): Boolean;
 
 implementation
 
@@ -373,6 +379,475 @@ var
   F: TCreateImageForm;
 begin
   F := TCreateImageForm.Create(AOwner);
+  try
+    Result := F.Execute;
+  finally
+    F.Free;
+  end;
+end;
+
+{ --- I5 batch 15b: slika iz foldera / ekstrakcija slike --- }
+
+procedure ImgOpenHelp(const APageFile: string);
+var
+  LangBase, HelpFolder, IndexFile: string;
+begin
+  LangBase := ChangeFileExt(ExtractFileName(LangCurrentFile), '');
+  if LangBase = 'German' then
+    HelpFolder := 'German'
+  else
+    HelpFolder := 'English';
+  IndexFile := FindProgramDir + 'Help' + PathDelim + HelpFolder +
+    PathDelim + APageFile;
+  if FileExists(IndexFile) then
+    if OpenURL('file://' +
+        StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then Exit;
+  ShowMessage('Help files could not be opened.');
+end;
+
+function ImgMkLabel(AParent: TWinControl; const ACaption: string;
+  ALeft, ATop, AWidth: Integer): TLabel;
+begin
+  Result := TLabel.Create(AParent);
+  Result.Parent := AParent;
+  Result.Left := ALeft;
+  Result.Top := ATop;
+  Result.Width := AWidth;
+  Result.Height := 20;
+  Result.Caption := ACaption;
+end;
+
+procedure ImgMkEditBrowse(AParent: TWinControl; ALeft, ATop: Integer;
+  var AEdit: TEdit; AHandler: TNotifyEvent);
+var
+  Btn: TBitBtn;
+begin
+  AEdit := TEdit.Create(AParent);
+  AEdit.Parent := AParent;
+  AEdit.Left := ALeft;
+  AEdit.Top := ATop;
+  AEdit.Width := 440;
+  AEdit.Height := 26;
+  Btn := TBitBtn.Create(AParent);
+  Btn.Parent := AParent;
+  Btn.Left := ALeft + 448;
+  Btn.Top := ATop;
+  Btn.Width := 84;
+  Btn.Height := 26;
+  Btn.Caption := '...';
+  Btn.OnClick := AHandler;
+  SetBtnGlyph(Btn, 'folder_page.gif');
+end;
+
+procedure ImgMkBottomButtons(AForm: TForm; ATop: Integer;
+  AHelpClick, AOkClick: TNotifyEvent);
+var
+  Btn: TBitBtn;
+begin
+  Btn := TBitBtn.Create(AForm);
+  Btn.Parent := AForm;
+  Btn.Left := 12;
+  Btn.Top := ATop;
+  Btn.Width := 90;
+  Btn.Height := 30;
+  Btn.Caption := LangStr('Global', 'Help', 'Help');
+  Btn.OnClick := AHelpClick;
+  SetBtnGlyph(Btn, 'icon_info.gif');
+
+  Btn := TBitBtn.Create(AForm);
+  Btn.Parent := AForm;
+  Btn.Left := AForm.Width - 220;
+  Btn.Top := ATop;
+  Btn.Width := 100;
+  Btn.Height := 30;
+  Btn.Caption := LangStr('Global', 'OK', 'OK');
+  Btn.OnClick := AOkClick;
+  SetBtnGlyph(Btn, 'accept.gif');
+
+  Btn := TBitBtn.Create(AForm);
+  Btn.Parent := AForm;
+  Btn.Left := AForm.Width - 112;
+  Btn.Top := ATop;
+  Btn.Width := 100;
+  Btn.Height := 30;
+  Btn.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  Btn.ModalResult := mrCancel;
+  SetBtnGlyph(Btn, 'door_in.gif');
+end;
+
+function ImgBaseDir: string;
+begin
+  Result := '';
+  if PrgSetup <> nil then
+    Result := PrgSetup.BaseDir;
+end;
+
+procedure ImgBrowseFolder(AEdit: TEdit; const ATitle: string);
+var
+  D: TSelectDirectoryDialog;
+  S: string;
+begin
+  S := Trim(AEdit.Text);
+  if S = '' then
+    S := ImgBaseDir
+  else
+    S := MakeAbsPath(S, ImgBaseDir);
+  D := TSelectDirectoryDialog.Create(AEdit);
+  try
+    D.Title := ATitle;
+    D.InitialDir := S;
+    if D.Execute then
+      AEdit.Text := D.FileName;
+  finally
+    D.Free;
+  end;
+end;
+
+type
+  TImageFromFolderForm = class(TForm)
+  private
+    FFolderEdit, FFileEdit: TEdit;
+    FTypeGroup: TRadioGroup;
+    FFreeLabel: TLabel;
+    FFreeEdit: TSpinEdit;
+    procedure FolderBrowse(Sender: TObject);
+    procedure FileBrowse(Sender: TObject);
+    procedure TypeChange(Sender: TObject);
+    procedure HelpClick(Sender: TObject);
+    procedure OkClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent);
+    function Execute: Boolean;
+  end;
+
+procedure TImageFromFolderForm.FolderBrowse(Sender: TObject);
+begin
+  ImgBrowseFolder(FFolderEdit,
+    LangStr('ExtractImage', 'DestinationFolder.DialogTitle',
+      'Choose a destination folder'));
+end;
+
+procedure TImageFromFolderForm.FileBrowse(Sender: TObject);
+var
+  D: TSaveDialog;
+begin
+  D := TSaveDialog.Create(Self);
+  try
+    D.Title := LangStr('ImageFromFolder', 'SaveDialogTitle',
+      'Image file to create');
+    D.Filter := LangStr('ImageFromFolder', 'SaveDialogFilter',
+      'Image files (*.img)|*.img|All files (*.*)|*.*');
+    D.FileName := Trim(FFileEdit.Text);
+    if D.Execute then
+      FFileEdit.Text := D.FileName;
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TImageFromFolderForm.TypeChange(Sender: TObject);
+var
+  IsHD: Boolean;
+begin
+  IsHD := FTypeGroup.ItemIndex = 1;
+  FFreeLabel.Visible := IsHD;
+  FFreeEdit.Visible := IsHD;
+end;
+
+procedure TImageFromFolderForm.HelpClick(Sender: TObject);
+begin
+  ImgOpenHelp('ExtrasImagesCreateFromFolder.html');
+end;
+
+procedure TImageFromFolderForm.OkClick(Sender: TObject);
+var
+  Dir, FileName, Err: string;
+begin
+  Dir := Trim(FFolderEdit.Text);
+  if Dir = '' then
+  begin
+    ShowMessage(LangStr('Messages', 'NoFolderName',
+      'No folder name was given.'));
+    Exit;
+  end;
+  Dir := IncludeTrailingPathDelimiter(MakeAbsPath(Dir, ImgBaseDir));
+  if not DirectoryExists(Dir) then
+  begin
+    ShowMessage(Format(LangStr('Messages', 'MessageDirectoryNotFound',
+      'The directory %s does not exist.'), [Dir]));
+    Exit;
+  end;
+  FileName := Trim(FFileEdit.Text);
+  if FileName = '' then
+  begin
+    ShowMessage(LangStr('Messages', 'NoFileName',
+      'No filename was given.'));
+    Exit;
+  end;
+  if ExtractFileExt(FileName) = '' then
+    FileName := FileName + '.img';
+  FileName := MakeAbsPath(FileName, ImgBaseDir);
+  if not ImageFromFolder(Dir, FileName, FTypeGroup.ItemIndex = 1,
+      FFreeEdit.Value, Err) then
+  begin
+    if Err = '' then
+      Err := 'Could not create the image file.';
+    ShowMessage(Err);
+    Exit;
+  end;
+  ModalResult := mrOk;
+end;
+
+constructor TImageFromFolderForm.Create(AOwner: TComponent);
+begin
+  inherited CreateNew(AOwner);
+  Caption := LangStr('ImageFromFolder', 'Caption',
+    'Create image file from folder content');
+  BorderStyle := bsDialog;
+  Position := poScreenCenter;
+  Width := 560;
+  Height := 360;
+
+  ImgMkLabel(Self,
+    LangStr('ImageFromFolder', 'SourceFolder', 'Source folder') + ':',
+    12, 12, 300);
+  ImgMkEditBrowse(Self, 12, 32, FFolderEdit, @FolderBrowse);
+
+  ImgMkLabel(Self,
+    LangStr('ImageFromFolder', 'ImageFile', 'Image file') + ':',
+    12, 68, 300);
+  ImgMkEditBrowse(Self, 12, 88, FFileEdit, @FileBrowse);
+
+  FTypeGroup := TRadioGroup.Create(Self);
+  FTypeGroup.Parent := Self;
+  FTypeGroup.Left := 12;
+  FTypeGroup.Top := 128;
+  FTypeGroup.Width := 260;
+  FTypeGroup.Height := 84;
+  FTypeGroup.Caption := LangStr('ImageFromFolder', 'ImageType',
+    'Image type');
+  FTypeGroup.Items.Add(LangStr('ImageFromFolder', 'ImageType.Floppy',
+    'Floppy disk image'));
+  FTypeGroup.Items.Add(LangStr('ImageFromFolder', 'ImageType.Harddisk',
+    'Harddisk image'));
+  FTypeGroup.ItemIndex := 0;
+  FTypeGroup.OnClick := @TypeChange;
+
+  FFreeLabel := ImgMkLabel(Self,
+    LangStr('ImageFromFolder', 'AdditionalFreeSpace',
+      'Additional free space (in MB)') + ':',
+    290, 136, 250);
+  FFreeEdit := TSpinEdit.Create(Self);
+  FFreeEdit.Parent := Self;
+  FFreeEdit.Left := 290;
+  FFreeEdit.Top := 160;
+  FFreeEdit.Width := 120;
+  FFreeEdit.Height := 26;
+  FFreeEdit.MinValue := 0;
+  FFreeEdit.MaxValue := 500;
+  FFreeEdit.Value := 5;
+
+  ImgMkBottomButtons(Self, 312, @HelpClick, @OkClick);
+  TypeChange(Self);
+end;
+
+function TImageFromFolderForm.Execute: Boolean;
+begin
+  Result := ShowModal = mrOk;
+end;
+
+type
+  TExtractImageForm = class(TForm)
+  private
+    FFileEdit, FFolderEdit: TEdit;
+    FTypeGroup: TRadioGroup;
+    FOpenChk: TCheckBox;
+    procedure FileBrowse(Sender: TObject);
+    procedure FolderBrowse(Sender: TObject);
+    procedure HelpClick(Sender: TObject);
+    procedure OkClick(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent);
+    function Execute: Boolean;
+  end;
+
+procedure TExtractImageForm.FileBrowse(Sender: TObject);
+var
+  D: TOpenDialog;
+  Ext: string;
+  Sz: Int64;
+  FS: TFileStream;
+begin
+  D := TOpenDialog.Create(Self);
+  try
+    D.Title := LangStr('ExtractImage', 'ImageFile.DialogTitle',
+      'Select a image file');
+    D.Filter := LangStr('ExtractImage', 'ImageFile.DialogFilter',
+      'All images (*.img,*.ima,*.iso,*.cue)|*.img;*.ima;*.iso;*.cue|All files (*.*)|*.*');
+    D.FileName := Trim(FFileEdit.Text);
+    if D.Execute then
+    begin
+      FFileEdit.Text := D.FileName;
+      Ext := UpperCase(ExtractFileExt(D.FileName));
+      if (Ext = '.ISO') or (Ext = '.CUE') or (Ext = '.BIN') then
+        FTypeGroup.ItemIndex := 2
+      else
+      begin
+        Sz := 0;
+        FS := nil;
+        try
+          FS := TFileStream.Create(D.FileName, fmOpenRead);
+          Sz := FS.Size;
+        except
+          Sz := 0;
+        end;
+        FS.Free;
+        if Sz >= 5 * 1024 * 1024 then
+          FTypeGroup.ItemIndex := 1
+        else
+          FTypeGroup.ItemIndex := 0;
+      end;
+    end;
+  finally
+    D.Free;
+  end;
+end;
+
+procedure TExtractImageForm.FolderBrowse(Sender: TObject);
+begin
+  ImgBrowseFolder(FFolderEdit,
+    LangStr('ExtractImage', 'DestinationFolder.DialogTitle',
+      'Choose a destination folder'));
+end;
+
+procedure TExtractImageForm.HelpClick(Sender: TObject);
+begin
+  ImgOpenHelp('ExtrasImagesExtractToFolder.html');
+end;
+
+procedure TExtractImageForm.OkClick(Sender: TObject);
+var
+  FileName, Dir, Err: string;
+begin
+  FileName := Trim(FFileEdit.Text);
+  if FileName = '' then
+  begin
+    ShowMessage(LangStr('Messages', 'NoFileName',
+      'No filename was given.'));
+    Exit;
+  end;
+  FileName := MakeAbsPath(FileName, ImgBaseDir);
+  if not FileExists(FileName) then
+  begin
+    ShowMessage(Format(LangStr('Messages', 'FileNotFound',
+      'The file %s does not exist.'), [FileName]));
+    Exit;
+  end;
+  Dir := Trim(FFolderEdit.Text);
+  if Dir = '' then
+  begin
+    ShowMessage(LangStr('Messages', 'NoFolderName',
+      'No folder name was given.'));
+    Exit;
+  end;
+  Dir := IncludeTrailingPathDelimiter(MakeAbsPath(Dir, ImgBaseDir));
+  if not ForceDirectories(Dir) then
+  begin
+    ShowMessage(Format(LangStr('Messages', 'CouldNotCreateDir',
+      'Could not create folder %s.'), [Dir]));
+    Exit;
+  end;
+  if not ExtractImageToFolder(FileName, Dir, FTypeGroup.ItemIndex, Err) then
+  begin
+    if Err = '' then
+      Err := 'Could not extract the image contents.';
+    ShowMessage(Err);
+    Exit;
+  end;
+  ModalResult := mrOk;
+end;
+
+constructor TExtractImageForm.Create(AOwner: TComponent);
+begin
+  inherited CreateNew(AOwner);
+  Caption := LangStr('ExtractImage', 'Caption',
+    'Extract image file to folder');
+  BorderStyle := bsDialog;
+  Position := poScreenCenter;
+  Width := 560;
+  Height := 380;
+
+  ImgMkLabel(Self,
+    LangStr('ExtractImage', 'ImageFile', 'Image file') + ':',
+    12, 12, 300);
+  ImgMkEditBrowse(Self, 12, 32, FFileEdit, @FileBrowse);
+
+  ImgMkLabel(Self,
+    LangStr('ExtractImage', 'DestinationFolder',
+      'Destination folder') + ':',
+    12, 68, 300);
+  ImgMkEditBrowse(Self, 12, 88, FFolderEdit, @FolderBrowse);
+
+  FTypeGroup := TRadioGroup.Create(Self);
+  FTypeGroup.Parent := Self;
+  FTypeGroup.Left := 12;
+  FTypeGroup.Top := 128;
+  FTypeGroup.Width := 260;
+  FTypeGroup.Height := 104;
+  FTypeGroup.Caption := LangStr('ExtractImage', 'ImageType',
+    'Image type');
+  FTypeGroup.Items.Add(LangStr('ExtractImage', 'ImageType.Floppy',
+    'floppy image'));
+  FTypeGroup.Items.Add(LangStr('ExtractImage', 'ImageType.HD',
+    'harddisk image'));
+  FTypeGroup.Items.Add(LangStr('ExtractImage', 'ImageType.CD',
+    'CD image'));
+  FTypeGroup.ItemIndex := 0;
+
+  FOpenChk := TCheckBox.Create(Self);
+  FOpenChk.Parent := Self;
+  FOpenChk.Left := 290;
+  FOpenChk.Top := 136;
+  FOpenChk.Width := 254;
+  FOpenChk.Height := 40;
+  FOpenChk.Caption := LangStr('ExtractImage',
+    'OpenDestinationFolderAfterUnpacking',
+    'Open destination folder after unpacking files');
+
+  ImgMkBottomButtons(Self, 332, @HelpClick, @OkClick);
+end;
+
+function TExtractImageForm.Execute: Boolean;
+var
+  Dir: string;
+begin
+  Result := ShowModal = mrOk;
+  if Result and FOpenChk.Checked then
+  begin
+    Dir := IncludeTrailingPathDelimiter(
+      MakeAbsPath(Trim(FFolderEdit.Text), ImgBaseDir));
+    OpenURL('file://' +
+      StringReplace(Dir, ' ', '%20', [rfReplaceAll]));
+  end;
+end;
+
+function ShowImageFromFolderDialog(AOwner: TComponent): Boolean;
+var
+  F: TImageFromFolderForm;
+begin
+  F := TImageFromFolderForm.Create(AOwner);
+  try
+    Result := F.Execute;
+  finally
+    F.Free;
+  end;
+end;
+
+function ShowExtractImageDialog(AOwner: TComponent): Boolean;
+var
+  F: TExtractImageForm;
+begin
+  F := TExtractImageForm.Create(AOwner);
   try
     Result := F.Execute;
   finally

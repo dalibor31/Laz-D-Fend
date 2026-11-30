@@ -58,7 +58,12 @@ function ImportConfFileToProfile(const AConfFile: string;
   True ako je checksum OK ili se ne provjerava. }
 { Razdvaja command line parametre poštujući navodnike }
 procedure AddCommandLineParams(Params: TStrings; const S: string);
+{ ValueToList iz originala: split po ';', trim, <semicolon> -> ';' }
+function ValueToList(const Value: string): TStringList;
 function FileMD5Hex(const AFileName: string): string;
+{ Oracle DosBoxUnit.IsDOSExe: True za DOS .EXE (MZ header bez PE potpisa).
+  Koristi se kao upozorenje pri direktnom Windows pokretanju. }
+function IsDOSExe(const FileName: string): Boolean;
 { S5 (oracle CommonTools): ako fajl (.bat/.txt/.nfo/.diz/.1st/.ini/
   .prof/.conf) ima LF bez CR, prepisuje ga sa CRLF zavrsetcima. }
 procedure TestAndFixLineWrap(const FileName: string);
@@ -2481,6 +2486,44 @@ begin
     Result := MD5Print(MD5File(AFileName));
   except
     Result := '';
+  end;
+end;
+
+function IsDOSExe(const FileName: string): Boolean;
+var
+  FSt: TFileStream;
+  I: LongWord;
+  C: array[0..3] of Char;
+begin
+  Result := False;
+  if not FileExists(FileName) then Exit;
+  if not SameText(Trim(ExtractFileExt(FileName)), '.EXE') then Exit;
+  try
+    FSt := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+  except
+    Exit;
+  end;
+  try
+    try
+      if FSt.Size < 4 then Exit;
+      FSt.Read(C, 4);
+      if (C[0] <> 'M') or (C[1] <> 'Z') then Exit;
+      if $3C > FSt.Size - 4 then Exit;
+      FSt.Seek($3C, soBeginning);
+      FSt.Read(I, 4);
+      if (I > FSt.Size - 4) then
+      begin
+        Result := True;
+        Exit;
+      end;
+      FSt.Seek(I, soBeginning);
+      FSt.Read(C, 4);
+      Result := not ((C[0] = 'P') and (C[1] = 'E') and (C[2] = #0) and (C[3] = #0));
+    finally
+      FSt.Free;
+    end;
+  except
+    Result := False;
   end;
 end;
 

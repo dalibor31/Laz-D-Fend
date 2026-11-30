@@ -65,10 +65,17 @@ type
     MenuRunScummVM: TMenuItem;
     MenuRunOpenScummVMConf: TMenuItem;
     MenuProfile: TMenuItem;
+    MenuProfileAddManually: TMenuItem;
     MenuProfileAdd: TMenuItem;
     MenuProfileAddWizard: TMenuItem;
     MenuProfileAddScummVM: TMenuItem;
+    MenuProfileAddWindows: TMenuItem;
+    MenuProfileAddOther: TMenuItem;
     MenuProfileAddFromTemplate: TMenuItem;
+    MenuProfileImportZip: TMenuItem;
+    MenuProfileAddInstallationSupport: TMenuItem;
+    MenuProfileDownloadPackages: TMenuItem;
+    SepProfileAdd1: TMenuItem;
     SepProfile1: TMenuItem;
     MenuProfileEdit: TMenuItem;
     MenuProfileCopy: TMenuItem;
@@ -294,6 +301,17 @@ type
     procedure MenuHelpUpdatesClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
     procedure AddWizardClick(Sender: TObject);
+    procedure ProfileAddMenuWork(Sender: TObject);
+    procedure AddProfile(const ExeFile, Mode: string; TemplateNr: Integer);
+    procedure AddProfileForWindowsEmulator(Nr: Integer);
+    function SelectProgramFile(var FileName: string;
+      const HintFirstFile, HintSecondFile: string;
+      WindowsMode: Boolean; OtherEmulator: Integer): Boolean;
+    procedure UpdateProfileAddMenus;
+    procedure SelectProfileInList(P: TGameProfile);
+    function FindProfileByName(const AName: string): TGameProfile;
+    function SaveNewProfile(P: TGameProfile): Boolean;
+    function RunGameProfile(P: TGameProfile; RunSetup: Boolean): Boolean;
     procedure EditClick(Sender: TObject);
     procedure EditMultipleClick(Sender: TObject);
     procedure DeleteClick(Sender: TObject);
@@ -377,6 +395,12 @@ type
     procedure RunSetupClick(Sender: TObject);
     procedure MenuRunScummVMClick(Sender: TObject);
     function LaunchSelectedScummVM(P: TGameProfile): Boolean;
+    function RunWindowsGame(P: TGameProfile; RunSetup: Boolean): Boolean;
+    function RunWindowsExtraFile(P: TGameProfile; Nr: Integer): Boolean;
+    function WindowsRunCheck(var S: string): Boolean;
+    function StartWindowsFile(const FileName, Parameters: string;
+      AsAdmin: Boolean; out Err: string): Boolean;
+    function ShowMiniRunDialog: Boolean;
     procedure AppIdleScumm(Sender: TObject; var Done: Boolean);
     procedure MinimizeForDOSBoxStart;
     function CheckChecksumBeforeRun(P: TGameProfile; ASetup: Boolean): Boolean;
@@ -403,6 +427,7 @@ type
     procedure ScreenshotMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure ScreenshotBoxPaint(Sender: TObject);
     procedure TestCapturesAsync(Data: PtrInt);
+    procedure TestProfileParityAsync(Data: PtrInt);
     procedure FirstRunAsync(Data: PtrInt);
     procedure TestRunAsync(Data: PtrInt);
     procedure TestPlayVideoAsync(Data: PtrInt);
@@ -466,6 +491,19 @@ type
     FTrayIcon: TTrayIcon;
     FTrayPopup: TPopupMenu;
     FTrayRecentItem: TMenuItem;
+    FTrayRestoreItem: TMenuItem;
+    FTrayRunItem: TMenuItem;
+    FTrayAddItem: TMenuItem;
+    FTrayAddScummVMItem: TMenuItem;
+    FTrayAddWindowsItem: TMenuItem;
+    FTrayAddOtherItem: TMenuItem;
+    FTrayAddFromTemplateItem: TMenuItem;
+    FTrayAddWithWizardItem: TMenuItem;
+    FTrayCloseItem: TMenuItem;
+    FWindowsProcs: TList;
+    FWindowsMinimizedByUs: Boolean;
+    FWindowsMinimizedAt: TDateTime;
+    FActiveMiniRun: TForm;
     FRecentGames: TStringList;
     FSearchNames: TStringList;
     FSearchLinks: TStringList;
@@ -534,7 +572,7 @@ uses
   ProgramUpdateCheckUnit, TemplateManagerFormUnit, IconManagerFormUnit,
   MultipleProfilesEditorFormUnit, CreateShortcutFormUnit, PackageUnit,
   LanguageSetupUnit,
-  PackageManagerFormUnit, ShortcutUnit, LclIntf, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
+  PackageManagerFormUnit, ShortcutUnit, LclIntf, LCLType, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
   AutoSetupUnit, IconLibraryUnit, TransferFormUnit, CreateImageFormUnit,
   FirstRunWizardFormUnit;
@@ -544,6 +582,51 @@ uses
 function CompareProfilesByName(Item1, Item2: Pointer): Integer;
 begin
   Result := CompareText(TGameProfile(Item1).Name, TGameProfile(Item2).Name);
+end;
+
+function ProfileIsWindows(AProfile: TGameProfile): Boolean;
+begin
+  Result := False;
+  if AProfile = nil then Exit;
+  Result := SameText(Trim(AProfile.ProfileMode), 'Windows') or
+    SameText(Trim(AProfile.IniReadString('Extra', 'ProfileMode', '')), 'Windows');
+end;
+
+{ Oracle CommonTools.RemoveUnderline: '&&' -> '&', pojedinacni '&' se brise }
+function RemoveUnderline(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 1;
+  while i <= Length(S) do
+  begin
+    if S[i] = '&' then
+    begin
+      if (i < Length(S)) and (S[i + 1] = '&') then
+      begin
+        Result := Result + '&';
+        Inc(i);
+      end;
+    end
+    else
+      Result := Result + S[i];
+    Inc(i);
+  end;
+end;
+
+procedure SetMenuItemIcon(M: TMenuItem; const Gif: string);
+var
+  Bmp: Graphics.TBitmap;
+begin
+  if M = nil then Exit;
+  Bmp := LoadDialogIconBitmap(Gif);
+  if Bmp = nil then Exit;
+  try
+    M.Bitmap.Assign(Bmp);
+  finally
+    Bmp.Free;
+  end;
 end;
 
 { MakeAbsIconName iz originala (CommonTools): putanja -> u odnosu na
@@ -818,20 +901,19 @@ var
   Col: TListColumn;
   i: Integer;
 
-  procedure AddTrayItem(const ACaption: string; ATag: Integer);
-  var
-    MI: TMenuItem;
+  function AddTrayItem(const ACaption: string; ATag: Integer): TMenuItem;
   begin
-    MI := TMenuItem.Create(FTrayPopup);
-    MI.Caption := ACaption;
-    MI.Tag := ATag;
-    MI.OnClick := @TrayPopupClick;
-    FTrayPopup.Items.Add(MI);
+    Result := TMenuItem.Create(FTrayPopup);
+    Result.Caption := ACaption;
+    Result.Tag := ATag;
+    Result.OnClick := @TrayPopupClick;
+    FTrayPopup.Items.Add(Result);
   end;
 
 begin
   FProfiles := TList.Create;
   FIconCache := TStringList.Create;
+  FWindowsProcs := TList.Create;
   { Toolbar popup i na djeci panela (GTK2 pozadina panela ne prima
     desni klik; dugmad/search su windowed kontrole) }
   if PanelTop <> nil then
@@ -875,21 +957,32 @@ begin
   SetBtnGlyph(FBtnClose, 'door_in.gif');
   PanelTop.OnPaint := @PanelTopPaint;
 
-  { Tray ikona (C1): popup Restore / Recently started / Add / Close }
+  { Tray ikona (C1): popup po oracle TrayIconPopupMenu rasporedu
+    (Restore / Run / Recently started / Add grupa / Close) }
   FTrayPopup := TPopupMenu.Create(Self);
   FTrayPopup.OnPopup := @TrayMenuPopup;
-  AddTrayItem(LangStr('TrayIconMenu', 'Restore', 'Restore'), 0);
+  FTrayRestoreItem := AddTrayItem(LangStr('TrayIconMenu', 'Restore', 'Restore'), 0);
   AddTrayItem('-', 0);
+  FTrayRunItem := AddTrayItem(LangStr('TrayIconMenu', 'Run', 'Run...'), 5);
   FTrayRecentItem := TMenuItem.Create(FTrayPopup);
   FTrayRecentItem.Caption := LangStr('GameSetup', 'RecentlyPlayed', 'Recently started');
   FTrayPopup.Items.Add(FTrayRecentItem);
   AddTrayItem('-', 0);
-  AddTrayItem(LangStr('TrayIconMenu', 'Add', 'Add...'), 1);
-  AddTrayItem(LangStr('Profile', 'AddScummVM', 'Add ScummVM profile...'), 5);
-  AddTrayItem(LangStr('TrayIconMenu', 'AddFromTemplate', 'Add from template'), 6);
-  AddTrayItem(LangStr('TrayIconMenu', 'AddWithWizard', 'Add with wizard...'), 3);
+  FTrayAddItem := AddTrayItem(LangStr('TrayIconMenu', 'Add', 'Add DOSBox profile...'), 1);
+  FTrayAddScummVMItem := AddTrayItem(LangStr('Menu', 'Profile.AddScummVM', 'Add &ScummVM profile...'), 2);
+  FTrayAddWindowsItem := AddTrayItem(LangStr('Menu', 'Profile.AddWindowsGame', 'Add &Windows game profile...'), 6);
+  FTrayAddOtherItem := TMenuItem.Create(FTrayPopup);
+  FTrayAddOtherItem.Caption := LangStr('Menu', 'Profile.AddOtherPlatform', 'Add game for other platform');
+  FTrayAddOtherItem.Visible := False;
+  FTrayPopup.Items.Add(FTrayAddOtherItem);
+  FTrayAddFromTemplateItem := AddTrayItem(LangStr('TrayIconMenu', 'AddFromTemplate', 'Add profile from template...'), 7);
+  FTrayAddWithWizardItem := AddTrayItem(LangStr('TrayIconMenu', 'AddWithWizard', 'Add profile with wizard...'), 3);
   AddTrayItem('-', 0);
-  AddTrayItem('Close', 4);
+  FTrayCloseItem := AddTrayItem(LangStr('TrayIconMenu', 'Quit', 'Quit'), 4);
+  SetMenuItemIcon(FTrayRunItem, 'action_go.gif');
+  SetMenuItemIcon(FTrayAddItem, 'dosbox.gif');
+  SetMenuItemIcon(FTrayAddScummVMItem, 'scummvm.gif');
+  SetMenuItemIcon(FTrayCloseItem, 'door_in.gif');
   FTrayIcon := TTrayIcon.Create(Self);
   FTrayIcon.Hint := 'D-Fend Reloaded';
   FTrayIcon.PopupMenu := FTrayPopup;
@@ -1020,6 +1113,8 @@ begin
   SetMenuIcon(MenuRunScummVM, 'scummvm.gif');
   SetMenuIcon(MenuProfileAdd, 'dosbox.gif');
   SetMenuIcon(MenuProfileAddScummVM, 'scummvm.gif');
+  SetMenuIcon(MenuProfileImportZip, 'compress.gif');
+  SetMenuIcon(MenuProfileDownloadPackages, 'folder.gif');
   SetMenuIcon(MenuProfileViewConf, 'tag.gif');
   SetMenuIcon(MenuProfileViewIni, 'tag.gif');
   SetMenuIcon(MenuProfileFilesFolders, 'folder.gif');
@@ -1171,20 +1266,26 @@ end;
 procedure TMainForm.AddButtonClick(Sender: TObject);
 var
   PM: TPopupMenu;
-  MI: TMenuItem;
+  Group, Other, MI: TMenuItem;
   Pt: TPoint;
+  i: Integer;
 
-  procedure SetItemIcon(M: TMenuItem; const Gif: string);
-  var
-    Bmp: Graphics.TBitmap;
+  function NewItem(AParent: TMenuItem; const ACaption: string;
+    ATag: Integer; AHandler: TNotifyEvent; const Gif: string): TMenuItem;
   begin
-    Bmp := LoadDialogIconBitmap(Gif);
-    if Bmp = nil then Exit;
-    try
-      M.Bitmap.Assign(Bmp);
-    finally
-      Bmp.Free;
-    end;
+    Result := TMenuItem.Create(AParent);
+    Result.Caption := ACaption;
+    Result.Tag := ATag;
+    if Assigned(AHandler) then
+      Result.OnClick := AHandler;
+    if Gif <> '' then
+      SetMenuItemIcon(Result, Gif);
+    AParent.Add(Result);
+  end;
+
+  procedure AddSep(AParent: TMenuItem);
+  begin
+    NewItem(AParent, '-', 0, nil, '');
   end;
 
 begin
@@ -1193,47 +1294,49 @@ begin
     2: begin
          PM := TPopupMenu.Create(Self);
          try
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'Profile.Add', 'Add...');
-           SetItemIcon(MI, 'dosbox.gif');
-           MI.OnClick := @AddClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'Profile.AddScummVM', 'Add &ScummVM profile...');
-           SetItemIcon(MI, 'scummvm.gif');
-           MI.OnClick := @AddScummVMClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'Profile.AddWithWizard', 'Add with wizard...');
-           SetItemIcon(MI, 'wand.gif');
-           MI.OnClick := @AddWizardClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := '-';
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'Profile.AddFromTemplate', 'Add from &template');
-           SetItemIcon(MI, 'page_copy.gif');
-           MI.OnClick := @TemplatesClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := '-';
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'File.Import.Conf', 'Import conf file(s)...');
-           SetItemIcon(MI, 'page_down.gif');
-           MI.OnClick := @MenuFileImportClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'File.Import.Prof', 'Import prof file...');
-           SetItemIcon(MI, 'disk.gif');
-           MI.OnClick := @MenuFileImportProfClick;
-           PM.Items.Add(MI);
-           MI := TMenuItem.Create(PM);
-           MI.Caption := LangStr('Menu', 'File.Import.Zip', 'Import archive file...');
-           SetItemIcon(MI, 'compress.gif');
-           MI.OnClick := @InstallPackageClick;
-           PM.Items.Add(MI);
+           Group := NewItem(PM.Items,
+             LangStr('Menu', 'Profile.Add.Manually', 'Add manually...'),
+             0, nil, '');
+           MI := NewItem(Group,
+             LangStr('Menu', 'Profile.Add', '&Add DOSBox profile...'),
+             4001, @ProfileAddMenuWork, 'dosbox.gif');
+           MI.ShortCut := ShortCut(45, []);
+           MI := NewItem(Group,
+             LangStr('Menu', 'Profile.AddScummVM', 'Add &ScummVM profile...'),
+             4014, @ProfileAddMenuWork, 'scummvm.gif');
+           MI.Visible := Trim(PrgSetup.ScummVMPath) <> '';
+           NewItem(Group,
+             LangStr('Menu', 'Profile.AddWindowsGame', 'Add &Windows game profile...'),
+             4018, @ProfileAddMenuWork, '');
+           Other := NewItem(Group,
+             LangStr('Menu', 'Profile.AddOtherPlatform', 'Add game for other platform'),
+             0, nil, '');
+           Other.Visible := PrgSetup.WindowsBasedEmulatorsNames.Count > 0;
+           for i := 0 to PrgSetup.WindowsBasedEmulatorsNames.Count - 1 do
+             NewItem(Other,
+               Format(LangStr('Menu', 'Profile.AddOtherPlatform.BasedGame',
+                 '%s-based game...'), [PrgSetup.WindowsBasedEmulatorsNames[i]]),
+               4100 + i, @ProfileAddMenuWork, '');
+           NewItem(PM.Items,
+             LangStr('Menu', 'Profile.AddFromTemplate', 'Add from &template'),
+             0, @TemplatesClick, 'page_copy.gif');
+           MI := NewItem(PM.Items,
+             LangStr('Menu', 'Profile.AddWithWizard', 'Add with &wizard...'),
+             4002, @ProfileAddMenuWork, 'wand.gif');
+           MI.ShortCut := ShortCut(114, []);
+           AddSep(PM.Items);
+           NewItem(PM.Items,
+             LangStr('Menu', 'File.Import.Zip', 'Import archive file...'),
+             1010, @InstallPackageClick, 'compress.gif');
+           NewItem(PM.Items,
+             LangStr('Menu', 'Profile.AddWithInstallationSupport',
+               '&Install from source media...'), 4020, nil, '');
+           NewItem(PM.Items,
+             LangStr('Menu', 'File.Import.Download', 'Download packages...'),
+             1011, @PackagesClick, 'folder.gif');
+           AddSep(PM.Items);
+           NewItem(PM.Items, LangStr('Menu', 'Help.GetGames', 'How to get games'),
+             6028, @MenuHelpGetGamesClick, 'icon_info.gif');
            Pt := btnAdd.ClientToScreen(Types.Point(btnAdd.Left, btnAdd.Top + btnAdd.Height));
            PM.Popup(Pt.X, Pt.Y);
          finally
@@ -1241,7 +1344,7 @@ begin
          end;
        end;
   else
-    AddClick(Self);
+    AddProfile('', '', -1);
   end;
 end;
 
@@ -1423,12 +1526,174 @@ begin
     FRecentGames.Delete(FRecentGames.Count - 1);
 end;
 
+type
+  { Oracle MiniRunFormUnit: modalni izbor profila za pokretanje
+    (tray "Run..."), sa filterom po podstringu imena. }
+  TMiniRunForm = class(TForm)
+  private
+    FMain: TMainForm;
+    FEdit: TEdit;
+    FListBox: TListBox;
+    FProfiles: TStringList;
+    FProfilesUpper: TStringList;
+    FSelected: TGameProfile;
+    procedure ApplyFilter;
+    procedure EditKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure OkClick(Sender: TObject);
+  public
+    constructor CreateFor(AOwner: TComponent; AMain: TMainForm);
+    destructor Destroy; override;
+    property Selected: TGameProfile read FSelected;
+  end;
+
+constructor TMiniRunForm.CreateFor(AOwner: TComponent; AMain: TMainForm);
+var
+  i: Integer;
+  BtnPanel: TPanel;
+  OkBtn, CancelBtn: TBitBtn;
+begin
+  inherited CreateNew(AOwner);
+  FMain := AMain;
+  Caption := LangStr('TrayIconMenu', 'Run.Info', 'Select profile to run');
+  Position := poScreenCenter;
+  Width := 380;
+  Height := 440;
+
+  FEdit := TEdit.Create(Self);
+  FEdit.Parent := Self;
+  FEdit.Align := alTop;
+  FEdit.Text := '';
+  FEdit.OnKeyUp := @EditKeyUp;
+
+  FListBox := TListBox.Create(Self);
+  FListBox.Parent := Self;
+  FListBox.Align := alClient;
+  FListBox.OnDblClick := @OkClick;
+
+  BtnPanel := TPanel.Create(Self);
+  BtnPanel.Parent := Self;
+  BtnPanel.Align := alBottom;
+  BtnPanel.Height := 44;
+  BtnPanel.BevelOuter := bvNone;
+  OkBtn := TBitBtn.Create(Self);
+  OkBtn.Parent := BtnPanel;
+  OkBtn.Caption := LangStr('Global', 'OK', 'OK');
+  OkBtn.Width := 90;
+  OkBtn.Left := 170;
+  OkBtn.Top := 8;
+  OkBtn.OnClick := @OkClick;
+  SetBtnGlyph(OkBtn, 'accept.gif');
+  CancelBtn := TBitBtn.Create(Self);
+  CancelBtn.Parent := BtnPanel;
+  CancelBtn.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  CancelBtn.Width := 90;
+  CancelBtn.Left := 270;
+  CancelBtn.Top := 8;
+  CancelBtn.ModalResult := mrCancel;
+  SetBtnGlyph(CancelBtn, 'door_in.gif');
+
+  FProfiles := TStringList.Create;
+  if (FMain <> nil) and (FMain.FProfiles <> nil) then
+    for i := 0 to FMain.FProfiles.Count - 1 do
+      FProfiles.AddObject(TGameProfile(FMain.FProfiles[i]).Name,
+        TObject(FMain.FProfiles[i]));
+  FProfiles.Sort;
+  FProfilesUpper := TStringList.Create;
+  for i := 0 to FProfiles.Count - 1 do
+    FProfilesUpper.Add(Trim(UpperCase(FProfiles[i])));
+  ApplyFilter;
+end;
+
+destructor TMiniRunForm.Destroy;
+begin
+  FProfilesUpper.Free;
+  FProfiles.Free;
+  inherited Destroy;
+end;
+
+procedure TMiniRunForm.ApplyFilter;
+var
+  S: string;
+  i, NewIndex: Integer;
+  SelObj: TObject;
+begin
+  SelObj := nil;
+  if FListBox.ItemIndex >= 0 then
+    SelObj := FListBox.Items.Objects[FListBox.ItemIndex];
+  S := Trim(UpperCase(FEdit.Text));
+  FListBox.Items.BeginUpdate;
+  try
+    FListBox.Items.Clear;
+    NewIndex := -1;
+    for i := 0 to FProfilesUpper.Count - 1 do
+      if (S = '') or (Pos(S, FProfilesUpper[i]) > 0) then
+      begin
+        FListBox.Items.AddObject(FProfiles[i], FProfiles.Objects[i]);
+        if FProfiles.Objects[i] = SelObj then
+          NewIndex := FListBox.Items.Count - 1;
+      end;
+  finally
+    FListBox.Items.EndUpdate;
+  end;
+  if NewIndex >= 0 then
+  begin
+    FListBox.ItemIndex := NewIndex;
+    FListBox.TopIndex := NewIndex;
+  end;
+end;
+
+procedure TMiniRunForm.EditKeyUp(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    if Shift = [] then
+      OkClick(Sender);
+    Exit;
+  end;
+  ApplyFilter;
+end;
+
+procedure TMiniRunForm.OkClick(Sender: TObject);
+begin
+  if FListBox.ItemIndex < 0 then
+  begin
+    MessageDlg(LangStr('Messages', 'NoGameSelected',
+      'No game is selected in list.'), mtError, [mbOK], 0);
+    Exit;
+  end;
+  FSelected := TGameProfile(FListBox.Items.Objects[FListBox.ItemIndex]);
+  ModalResult := mrOk;
+end;
+
+function TMainForm.ShowMiniRunDialog: Boolean;
+var
+  F: TMiniRunForm;
+begin
+  Result := False;
+  F := TMiniRunForm.CreateFor(Self, Self);
+  FActiveMiniRun := F;
+  try
+    if F.ShowModal = mrOk then
+    begin
+      Result := True;
+      RunGameProfile(F.Selected, False);
+    end;
+  finally
+    FActiveMiniRun := nil;
+    F.Free;
+  end;
+end;
+
 procedure TMainForm.TrayMenuPopup(Sender: TObject);
 var
   i: Integer;
   M: TMenuItem;
   Rec: TStringList;
 begin
+  { oracle TrayIconPopupMenuPopup: aktivni mini-run dijalog se zatvara }
+  if FActiveMiniRun <> nil then
+    FActiveMiniRun.ModalResult := mrCancel;
   if FTrayRecentItem = nil then Exit;
   while FTrayRecentItem.Count > 0 do
     FTrayRecentItem.Items[0].Free;
@@ -1451,27 +1716,24 @@ end;
 
 procedure TMainForm.TrayPopupClick(Sender: TObject);
 var
-  i: Integer;
-  Item: TListItem;
+  P: TGameProfile;
 begin
   case TComponent(Sender).Tag of
     0: RestoreFromTray;
-    1: begin RestoreFromTray; AddClick(Self); end;
+    1: begin RestoreFromTray; AddProfile('', '', -1); end;
+    2: begin RestoreFromTray; AddProfile('', 'ScummVM', -1); end;
     3: begin RestoreFromTray; AddWizardClick(Self); end;
-    5: begin RestoreFromTray; AddScummVMClick(Self); end;
-    6: begin RestoreFromTray; TemplatesClick(Self); end;
     4: Close;
+    5: ShowMiniRunDialog;
+    6: begin RestoreFromTray; AddProfile('', 'Windows', -1); end;
+    7: begin RestoreFromTray; TemplatesClick(Self); end;
     10..19:
       begin
-        for i := 0 to GamesListView.Items.Count - 1 do
-          if SameText(GamesListView.Items[i].Caption,
-              TMenuItem(Sender).Caption) then
-          begin
-            Item := GamesListView.Items[i];
-            Item.Selected := True;
-            RunClick(Self);
-            Break;
-          end;
+        P := FindProfileByName(TMenuItem(Sender).Caption);
+        if P = nil then
+          P := FindProfileByName(RemoveUnderline(TMenuItem(Sender).Caption));
+        if P <> nil then
+          RunGameProfile(P, False);
       end;
   end;
 end;
@@ -1817,6 +2079,13 @@ begin
   FSearchLinks.Free;
   FOldNames.Free;
   FOldLinks.Free;
+  if FWindowsProcs <> nil then
+  begin
+    for i := 0 to FWindowsProcs.Count - 1 do
+      TProcess(FWindowsProcs[i]).Free;
+    FWindowsProcs.Free;
+    FWindowsProcs := nil;
+  end;
   if FIconCache <> nil then
   begin
     FIconCache.Free;
@@ -1952,8 +2221,14 @@ begin
   MI(ToolbarPopSetupButtons, 'ToolbarPopup.SetupButtons', 'Setup toolbar buttons...');
   MI(ToolbarPopSetupIconSet, 'ToolbarPopup.SetupIconSet', 'Setup icon set...');
   MI(MenuProfile, 'Profile', '&Profile');
-  MI(MenuProfileAdd, 'Profile.Add', '&Add...');
+  MI(MenuProfileAddManually, 'Profile.Add.Manually', 'Add manually...');
+  MI(MenuProfileAdd, 'Profile.Add', '&Add DOSBox profile...');
   MI(MenuProfileAddWizard, 'Profile.AddWithWizard', 'Add with &wizard...');
+  MI(MenuProfileAddWindows, 'Profile.AddWindowsGame', 'Add &Windows game profile...');
+  MI(MenuProfileAddOther, 'Profile.AddOtherPlatform', 'Add game for other platform');
+  MI(MenuProfileImportZip, 'File.Import.Zip', 'Import archive file...');
+  MI(MenuProfileAddInstallationSupport, 'Profile.AddWithInstallationSupport', '&Install from source media...');
+  MI(MenuProfileDownloadPackages, 'File.Import.Download', 'Download packages...');
   MI(MenuProfileEdit, 'Profile.Edit', '&Edit...');
   MI(MenuProfileEditMultiple, 'Extras.ChangeProfiles', 'Edit &multiple profiles...');
   MI(MenuProfileCopy, 'Profile.Copy', '&Copy...');
@@ -2082,6 +2357,70 @@ begin
       SetDelIcon(PopupDeinstall);
     end;
   end;
+  if FTrayRestoreItem <> nil then
+    FTrayRestoreItem.Caption := LangStr('TrayIconMenu', 'Restore', 'Restore');
+  if FTrayRunItem <> nil then
+    FTrayRunItem.Caption := LangStr('TrayIconMenu', 'Run', 'Run...');
+  if FTrayRecentItem <> nil then
+    FTrayRecentItem.Caption := LangStr('GameSetup', 'RecentlyPlayed', 'Recently started');
+  if FTrayAddItem <> nil then
+    FTrayAddItem.Caption := LangStr('TrayIconMenu', 'Add', 'Add DOSBox profile...');
+  if FTrayAddScummVMItem <> nil then
+    FTrayAddScummVMItem.Caption := LangStr('Menu', 'Profile.AddScummVM', 'Add &ScummVM profile...');
+  if FTrayAddWindowsItem <> nil then
+    FTrayAddWindowsItem.Caption := LangStr('Menu', 'Profile.AddWindowsGame', 'Add &Windows game profile...');
+  if FTrayAddOtherItem <> nil then
+    FTrayAddOtherItem.Caption := LangStr('Menu', 'Profile.AddOtherPlatform', 'Add game for other platform');
+  if FTrayAddFromTemplateItem <> nil then
+    FTrayAddFromTemplateItem.Caption := LangStr('TrayIconMenu', 'AddFromTemplate', 'Add profile from template...');
+  if FTrayAddWithWizardItem <> nil then
+    FTrayAddWithWizardItem.Caption := LangStr('TrayIconMenu', 'AddWithWizard', 'Add profile with wizard...');
+  if FTrayCloseItem <> nil then
+    FTrayCloseItem.Caption := LangStr('TrayIconMenu', 'Quit', 'Quit');
+  UpdateProfileAddMenus;
+end;
+
+{ Oracle LoadGUISetup deo: ScummVM stavke vidljive samo kad je ScummVM
+  putanja podesena, "other platform" samo kad ima definisanih emulatora;
+  podmeniji se pune iz WindowsBasedEmulators listi (Tag 4100+I). }
+procedure TMainForm.UpdateProfileAddMenus;
+var
+  ScummVisible, OtherVisible: Boolean;
+  i: Integer;
+  M: TMenuItem;
+
+  procedure RebuildOther(AParent: TMenuItem);
+  var
+    K: Integer;
+    N: TMenuItem;
+  begin
+    if AParent = nil then Exit;
+    while AParent.Count > 0 do
+      AParent.Items[0].Free;
+    for K := 0 to PrgSetup.WindowsBasedEmulatorsNames.Count - 1 do
+    begin
+      N := TMenuItem.Create(AParent);
+      N.Caption := Format(
+        LangStr('Menu', 'Profile.AddOtherPlatform.BasedGame', '%s-based game...'),
+        [PrgSetup.WindowsBasedEmulatorsNames[K]]);
+      N.Tag := 4100 + K;
+      N.OnClick := @ProfileAddMenuWork;
+      AParent.Add(N);
+    end;
+  end;
+
+begin
+  if PrgSetup = nil then Exit;
+  ScummVisible := Trim(PrgSetup.ScummVMPath) <> '';
+  OtherVisible := PrgSetup.WindowsBasedEmulatorsNames.Count > 0;
+
+  if MenuProfileAddScummVM <> nil then MenuProfileAddScummVM.Visible := ScummVisible;
+  if MenuProfileAddOther <> nil then MenuProfileAddOther.Visible := OtherVisible;
+  if FTrayAddScummVMItem <> nil then FTrayAddScummVMItem.Visible := ScummVisible;
+  if FTrayAddOtherItem <> nil then FTrayAddOtherItem.Visible := OtherVisible;
+
+  RebuildOther(MenuProfileAddOther);
+  RebuildOther(FTrayAddOtherItem);
 end;
 
 { Toolbar dugmad prate dužinu caption-a (prijevodi mogu biti duži
@@ -2144,6 +2483,233 @@ begin
       IntToStr(FThumbs.Count) + ' in ' + FCurrentCaptureDir)
   else
     SetStatus('test-captures: no profile selected');
+end;
+
+{ I5 batch 17 self-test: struktura Profile menija, dinamicki "other
+  platform" podmeni, ScummVM vidljivost, Windows mod editora, setup
+  parametri, mini-run filter, IsDOSExe i StartWindowsFile. }
+procedure TMainForm.TestProfileParityAsync(Data: PtrInt);
+var
+  Results: TStringList;
+  TmpDir, LogFile, OldScumm, Err, S: string;
+  OldNames: TStringList;
+  EF: TProfileEditorForm;
+  MF: TMiniRunForm;
+  P: TGameProfile;
+  St: TStringList;
+  OK: Boolean;
+
+  procedure Check(const AName: string; ACond: Boolean);
+  begin
+    if ACond then
+      Results.Add('PASS ' + AName)
+    else
+      Results.Add('FAIL ' + AName);
+  end;
+
+  procedure WriteFakeExe(const AFile: string; APE: Boolean; ASize: Integer);
+  var
+    FS: TFileStream;
+    Buf: array[0..$1FF] of Byte;
+    Off: LongWord;
+  begin
+    FillChar(Buf, SizeOf(Buf), 0);
+    Buf[0] := Ord('M');
+    Buf[1] := Ord('Z');
+    Off := $100;
+    Move(Off, Buf[$3C], SizeOf(Off));
+    if APE then
+    begin
+      Buf[$100] := Ord('P');
+      Buf[$101] := Ord('E');
+      Buf[$102] := 0;
+      Buf[$103] := 0;
+    end
+    else
+    begin
+      Buf[$100] := $CD;
+      Buf[$101] := $20;
+    end;
+    FS := TFileStream.Create(AFile, fmCreate);
+    try
+      if ASize > 0 then FS.WriteBuffer(Buf, ASize);
+    finally
+      FS.Free;
+    end;
+  end;
+
+  procedure WriteTextFile(const AFile, AText: string);
+  var
+    FS: TFileStream;
+  begin
+    FS := TFileStream.Create(AFile, fmCreate);
+    try
+      FS.WriteBuffer(AText[1], Length(AText));
+    finally
+      FS.Free;
+    end;
+  end;
+
+begin
+  Results := TStringList.Create;
+  LogFile := SysUtils.GetEnvironmentVariable('LAZDFEND_TEST_LOG');
+  if LogFile = '' then
+    LogFile := IncludeTrailingPathDelimiter(GetTempDir) + 'profile-parity.log';
+  TmpDir := IncludeTrailingPathDelimiter(GetTempDir) + 'lazdfend-parity';
+  try
+    ForceDirectories(TmpDir);
+    TmpDir := IncludeTrailingPathDelimiter(TmpDir);
+
+    { IsDOSExe }
+    WriteFakeExe(TmpDir + 'dos.exe', False, $200);
+    WriteFakeExe(TmpDir + 'pe.exe', True, $200);
+    WriteFakeExe(TmpDir + 'short.exe', False, 10);
+    WriteTextFile(TmpDir + 'text.exe', 'hello');
+    WriteFakeExe(TmpDir + 'dos.bin', False, $200);
+    Check('IsDOSExe MZ without PE', IsDOSExe(TmpDir + 'dos.exe'));
+    Check('IsDOSExe PE header', not IsDOSExe(TmpDir + 'pe.exe'));
+    Check('IsDOSExe too short', not IsDOSExe(TmpDir + 'short.exe'));
+    Check('IsDOSExe text', not IsDOSExe(TmpDir + 'text.exe'));
+    Check('IsDOSExe non EXE extension', not IsDOSExe(TmpDir + 'dos.bin'));
+
+    { Profile meni }
+    Check('menu add-manually group', MenuProfileAddManually <> nil);
+    Check('menu add-manually 4 items', MenuProfileAddManually.Count = 4);
+    Check('menu add tag', MenuProfileAddManually.Items[0].Tag = 4001);
+    Check('menu scummvm tag', MenuProfileAddManually.Items[1].Tag = 4014);
+    Check('menu windows tag', MenuProfileAddManually.Items[2].Tag = 4018);
+    Check('menu other is 4th', MenuProfileAddManually.Items[3] = MenuProfileAddOther);
+    Check('menu wizard tag', MenuProfileAddWizard.Tag = 4002);
+    Check('menu import zip tag', MenuProfileImportZip.Tag = 1010);
+    Check('menu download packages tag', MenuProfileDownloadPackages.Tag = 1011);
+
+    { dinamicki Other + ScummVM vidljivost }
+    OldNames := TStringList.Create;
+    OldNames.Assign(PrgSetup.WindowsBasedEmulatorsNames);
+    OldScumm := PrgSetup.ScummVMPath;
+    try
+      PrgSetup.WindowsBasedEmulatorsNames.Clear;
+      PrgSetup.WindowsBasedEmulatorsNames.Add('TestEmuA');
+      PrgSetup.WindowsBasedEmulatorsNames.Add('TestEmuB');
+      PrgSetup.ScummVMPath := '';
+      UpdateProfileAddMenus;
+      Check('other menu visible', MenuProfileAddOther.Visible);
+      Check('other menu count', MenuProfileAddOther.Count = 2);
+      Check('other menu tag', MenuProfileAddOther.Items[1].Tag = 4101);
+      Check('other menu caption',
+        Pos('TestEmuB', MenuProfileAddOther.Items[1].Caption) > 0);
+      Check('other tray count', FTrayAddOtherItem.Count = 2);
+      Check('scummvm menu hidden', not MenuProfileAddScummVM.Visible);
+      Check('scummvm tray hidden', not FTrayAddScummVMItem.Visible);
+      PrgSetup.ScummVMPath := TmpDir + 'scummvm';
+      UpdateProfileAddMenus;
+      Check('scummvm menu visible', MenuProfileAddScummVM.Visible);
+      Check('scummvm tray visible', FTrayAddScummVMItem.Visible);
+      PrgSetup.WindowsBasedEmulatorsNames.Clear;
+      UpdateProfileAddMenus;
+      Check('other menu hidden', not MenuProfileAddOther.Visible);
+      Check('other menu cleared', MenuProfileAddOther.Count = 0);
+    finally
+      PrgSetup.WindowsBasedEmulatorsNames.Assign(OldNames);
+      PrgSetup.ScummVMPath := OldScumm;
+      UpdateProfileAddMenus;
+      OldNames.Free;
+    end;
+
+    { Windows mod editora }
+    P := TGameProfile.Create;
+    EF := TProfileEditorForm.Create(Self);
+    try
+      P.BaseDir := TmpDir;
+      P.ProfileMode := 'Windows';
+      P.SetupParameters := 'from-profile';
+      EF.Profile := P;
+      EF.PresetWindows := True;
+      EF.NewProfileName := 'ParityTest';
+      EF.NewExeFile := TmpDir + 'dos.exe';
+      EF.Show;
+      Application.ProcessMessages;
+      Check('editor windows hides DOSBox', not EF.TabDOSBox.TabVisible);
+      Check('editor windows hides Sound', not EF.TabSound.TabVisible);
+      Check('editor windows hides ScummVM', not EF.TabScummVM.TabVisible);
+      Check('editor windows hides DOSBoxExt', not EF.TabDOSBoxExt.TabVisible);
+      Check('editor windows hides Autoexec', not EF.TabAutoexec.TabVisible);
+      Check('editor windows keeps Program', EF.TabProgram.TabVisible);
+      Check('editor windows selects Program', EF.PageControl1.ActivePage = EF.TabProgram);
+      Check('editor prefill name', EF.edtName.Text = 'ParityTest');
+      Check('editor prefill exe', EF.edtGameExe.Text = TmpDir + 'dos.exe');
+      Check('editor loads setup params', EF.edtSetupParams.Text = 'from-profile');
+      EF.edtSetupParams.Text := 'changed';
+      EF.btnOkClick(nil);
+      Check('editor saves setup params', P.SetupParameters = 'changed');
+      Check('editor keeps profile mode', SameText(P.ProfileMode, 'Windows'));
+    finally
+      EF.Free;
+      P.Free;
+    end;
+
+    { Mini-run filter }
+    MF := TMiniRunForm.CreateFor(Self, Self);
+    try
+      Check('minirun lists profiles', MF.FListBox.Items.Count = FProfiles.Count);
+      MF.FEdit.Text := 'zzzz-no-match';
+      MF.ApplyFilter;
+      Check('minirun filter no match', MF.FListBox.Items.Count = 0);
+      MF.FEdit.Text := '';
+      MF.ApplyFilter;
+      Check('minirun filter cleared', MF.FListBox.Items.Count = FProfiles.Count);
+    finally
+      MF.Free;
+    end;
+
+    { Razdvajanje parametara }
+    St := TStringList.Create;
+    try
+      AddCommandLineParams(St, 'a "b c" d');
+      Check('params split', (St.Count = 3) and (St[0] = 'a') and
+        (St[1] = 'b c') and (St[2] = 'd'));
+    finally
+      St.Free;
+    end;
+
+    { Pokretanje Windows fajla (na Linuxu /bin/true) }
+{$IFDEF UNIX}
+    S := '/bin/true';
+    Check('windows run check valid', WindowsRunCheck(S) and (S = '/bin/true'));
+    Err := '';
+    OK := StartWindowsFile('/bin/true', '--x "y z"', False, Err);
+    Check('start windows file', OK and (Err = ''));
+    if FWindowsProcs.Count > 0 then
+    begin
+      TProcess(FWindowsProcs[0]).Free;
+      FWindowsProcs.Delete(0);
+    end;
+    { Additional program file: prazan ExtraExe pada na glavni exe }
+    P := TGameProfile.Create;
+    try
+      P.BaseDir := TmpDir;
+      P.ProfileMode := 'Windows';
+      P.GameExe := '/bin/true';
+      Check('windows extra falls back', RunWindowsExtraFile(P, 0));
+    finally
+      P.Free;
+    end;
+    while FWindowsProcs.Count > 0 do
+    begin
+      TProcess(FWindowsProcs[0]).Free;
+      FWindowsProcs.Delete(0);
+    end;
+{$ENDIF}
+  except
+    on E: Exception do
+      Results.Add('EXCEPTION ' + E.ClassName + ': ' + E.Message);
+  end;
+  try
+    Results.SaveToFile(LogFile);
+  except
+  end;
+  Results.Free;
+  Application.Terminate;
 end;
 
 procedure TMainForm.TestRunAsync(Data: PtrInt);
@@ -2242,6 +2808,8 @@ begin
       // i obrisala bi selekciju; selektuj tek kad se to slegne
       Application.QueueAsyncCall(@TestCapturesAsync, 0);
     end
+    else if Arg = '--test-profile-parity' then
+      Application.QueueAsyncCall(@TestProfileParityAsync, 0)
     else if Copy(Arg, 1, Length('--test-form=run:')) = '--test-form=run:' then
     begin
       FTestRunName := Copy(Arg, Length('--test-form=run:') + 1, MaxInt);
@@ -2965,36 +3533,290 @@ begin
 end;
 
 procedure TMainForm.AddClick(Sender: TObject);
-var
-  F: TProfileEditorForm;
-  P: TGameProfile;
 begin
-  P := TGameProfile.Create;
-  P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
-  F := TProfileEditorForm.Create(Self);
-  try
-    F.Profile := P;
-    F.Caption := 'Add profile';
-    if F.ShowModal = mrOk then
+  AddProfile('', '', -1);
+end;
+
+procedure TMainForm.ProfileAddMenuWork(Sender: TObject);
+var
+  ATag: Integer;
+begin
+  ATag := TComponent(Sender).Tag;
+  case ATag of
+    4001: AddProfile('', '', -1);
+    4002: AddWizardClick(Sender);
+    4014: AddProfile('', 'ScummVM', -1);
+    4018: AddProfile('', 'Windows', -1);
+    4100..4199: AddProfileForWindowsEmulator(ATag - 4100);
+    1010: InstallPackageClick(Sender);
+    1011: PackagesClick(Sender);
+    6028: MenuHelpGetGamesClick(Sender);
+  end;
+end;
+
+procedure TMainForm.SelectProfileInList(P: TGameProfile);
+var
+  i: Integer;
+begin
+  if P = nil then Exit;
+  for i := 0 to GamesListView.Items.Count - 1 do
+    if GamesListView.Items[i].Data = Pointer(P) then
     begin
-      if P.Name = '' then P.Name := 'New game';
-      if SaveProfileAsNew(P) then
-      begin
-        FProfiles.Add(P);
-        FillTree;
-        RefreshList;
-        SetStatus('Profile saved: ' + P.ProfileFile);
-      end
+      GamesListView.Selected := GamesListView.Items[i];
+      GamesListView.Items[i].Focused := True;
+      Break;
+    end;
+end;
+
+function TMainForm.FindProfileByName(const AName: string): TGameProfile;
+var
+  i: Integer;
+begin
+  Result := nil;
+  if FProfiles = nil then Exit;
+  for i := 0 to FProfiles.Count - 1 do
+    if SameText(Trim(TGameProfile(FProfiles[i]).Name), Trim(AName)) then
+    begin
+      Result := TGameProfile(FProfiles[i]);
+      Exit;
+    end;
+end;
+
+function TMainForm.SaveNewProfile(P: TGameProfile): Boolean;
+begin
+  Result := False;
+  if P = nil then Exit;
+  if P.Name = '' then P.Name := 'New game';
+  if not SaveProfileAsNew(P) then
+  begin
+    ShowMessage('Could not save profile file in ' + FProfilesDir);
+    Exit;
+  end;
+  FProfiles.Add(P);
+  FillTree;
+  RefreshList;
+  SelectProfileInList(P);
+  SetStatus('Profile saved: ' + P.ProfileFile);
+  Result := True;
+end;
+
+{ Oracle AddProfile: novi profil (ili kopija templatea) u editoru.
+  TemplateNr >= 0 ovdje nije podrzan - nasi sabloni idu kroz
+  TemplatesClick (menadzer sablona). }
+procedure TMainForm.AddProfile(const ExeFile, Mode: string; TemplateNr: Integer);
+var
+  P: TGameProfile;
+  F: TProfileEditorForm;
+begin
+  if TemplateNr >= 0 then
+  begin
+    TemplatesClick(Self);
+    Exit;
+  end;
+  P := TGameProfile.Create;
+  try
+    P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    if Mode <> '' then P.ProfileMode := Mode;
+    F := TProfileEditorForm.Create(Self);
+    try
+      F.Profile := P;
+      F.PresetScummVM := SameText(Mode, 'ScummVM');
+      F.PresetWindows := SameText(Mode, 'Windows');
+      F.NewExeFile := ExeFile;
+      if Mode = '' then
+        F.Caption := 'Add profile'
       else
+        F.Caption := 'Add ' + Mode + ' profile';
+      if F.ShowModal = mrOk then
+        if SaveNewProfile(P) then
+          P := nil;
+    finally
+      F.Free;
+    end;
+  finally
+    P.Free;
+  end;
+end;
+
+procedure TMainForm.AddProfileForWindowsEmulator(Nr: Integer);
+var
+  S: string;
+  P: TGameProfile;
+  F: TProfileEditorForm;
+  ExeRel, ParamsTemplate: string;
+begin
+  if (PrgSetup = nil) or (Nr < 0) or
+     (Nr >= PrgSetup.WindowsBasedEmulatorsNames.Count) then Exit;
+  S := '';
+  if not SelectProgramFile(S, '', '', True, Nr) then Exit;
+  if (Nr >= PrgSetup.WindowsBasedEmulatorsPrograms.Count) or
+     (Nr >= PrgSetup.WindowsBasedEmulatorsParameters.Count) then Exit;
+
+  P := TGameProfile.Create;
+  try
+    P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    P.ProfileMode := 'Windows';
+    ExeRel := MakeRelPath(PrgSetup.WindowsBasedEmulatorsPrograms[Nr],
+      PrgSetup.BaseDir);
+    ParamsTemplate := PrgSetup.WindowsBasedEmulatorsParameters[Nr];
+    try
+      if Pos('%', ParamsTemplate) > 0 then
+        P.GameParameters := Format(ParamsTemplate, [S])
+      else
+        P.GameParameters := ParamsTemplate;
+    except
+      P.GameParameters := ParamsTemplate;
+    end;
+    F := TProfileEditorForm.Create(Self);
+    try
+      F.Profile := P;
+      F.PresetWindows := True;
+      F.NewProfileName := ChangeFileExt(ExtractFileName(S), '');
+      F.NewExeFile := ExeRel;
+      F.Caption := Format(
+        LangStr('Menu', 'Profile.AddOtherPlatform.BasedGameDialog', '%s-based game'),
+        [PrgSetup.WindowsBasedEmulatorsNames[Nr]]);
+      if F.ShowModal = mrOk then
+        if SaveNewProfile(P) then
+          P := nil;
+    finally
+      F.Free;
+    end;
+  finally
+    P.Free;
+  end;
+end;
+
+{ Oracle GameDBToolsUnit.SelectProgramFile: bira program/data fajl sa
+  filterima po emulatoru ili po korisnickim interpreterima; vraca
+  relativnu putanju u odnosu na BaseDir. }
+function TMainForm.SelectProgramFile(var FileName: string;
+  const HintFirstFile, HintSecondFile: string;
+  WindowsMode: Boolean; OtherEmulator: Integer): Boolean;
+var
+  Dlg: TOpenDialog;
+  S, S1, S2, S3, T, U, E: string;
+  St, St2: TStringList;
+  i, j, n: Integer;
+begin
+  Result := False;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    if WindowsMode and (OtherEmulator >= 0) then
+    begin
+      Dlg.Title := LangStr('Menu', 'Profile.AddOtherPlatform.SelectTitle',
+        'Select data file to run');
+      Dlg.DefaultExt := '';
+      if (PrgSetup.WindowsBasedEmulatorsNames.Count <= OtherEmulator) or
+         (PrgSetup.WindowsBasedEmulatorsPrograms.Count <= OtherEmulator) or
+         (PrgSetup.WindowsBasedEmulatorsParameters.Count <= OtherEmulator) or
+         (PrgSetup.WindowsBasedEmulatorsExtensions.Count <= OtherEmulator) then Exit;
+      S := Trim(PrgSetup.WindowsBasedEmulatorsExtensions[OtherEmulator]);
+      T := '';
+      U := '';
+      while S <> '' do
       begin
-        ShowMessage('Could not save profile file in ' + FProfilesDir);
-        P.Free;
+        i := Pos(';', S);
+        if T <> '' then T := T + ', ';
+        if U <> '' then U := U + ';';
+        if i = 0 then
+        begin
+          if Dlg.DefaultExt = '' then Dlg.DefaultExt := Trim(S);
+          T := T + '*.' + Trim(S);
+          U := U + '*.' + Trim(S);
+          S := '';
+        end
+        else
+        begin
+          if Dlg.DefaultExt = '' then Dlg.DefaultExt := Trim(Copy(S, 1, i - 1));
+          T := T + '*.' + Trim(Copy(S, 1, i - 1));
+          U := U + '*.' + Trim(Copy(S, 1, i - 1));
+          S := Trim(Copy(S, i + 1, MaxInt));
+        end;
       end;
+      Dlg.Filter := Format(
+        LangStr('Menu', 'Profile.AddOtherPlatform.SelectFilter',
+          '%s data files (%s)|%s|All files (*.*)|*.*'),
+        [PrgSetup.WindowsBasedEmulatorsNames[OtherEmulator], T, U]);
     end
     else
-      P.Free;
+    begin
+      Dlg.DefaultExt := 'exe';
+      Dlg.Title := LangStr('ProfileEditorForm', 'EXEDialog.Title',
+        'Select program file');
+      if (Trim(PrgSetup.QBasicPath) <> '') and
+         FileExists(Trim(PrgSetup.QBasicPath)) and (not WindowsMode) then
+        S := LangStr('ProfileEditorForm', 'EXEDialog.FilterWithBasic',
+          'All executables (*.exe, *.com, *.bat, *.bas%s)|*.exe;*.com;*.bat;*.bas%s|Basic files (*.bas)|*.bas|Program and batch files (*.exe, *.com, *.bat)|*.exe;*.com;*.bat%s|All files (*.*)|*.*')
+      else
+        S := LangStr('ProfileEditorForm', 'EXEDialog.Filter',
+          'All executables (*.exe, *.com, *.bat%s)|*.exe;*.com;*.bat%s%s|All files (*.*)|*.*');
+      S1 := '';
+      S2 := '';
+      S3 := '';
+      if not WindowsMode then
+      begin
+        St := TStringList.Create;
+        try
+          n := PrgSetup.DOSBoxBasedUserInterpretersPrograms.Count;
+          if PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count < n then
+            n := PrgSetup.DOSBoxBasedUserInterpretersExtensions.Count;
+          for i := 0 to n - 1 do
+          begin
+            St2 := ValueToList(PrgSetup.DOSBoxBasedUserInterpretersExtensions[i]);
+            try
+              T := '';
+              U := '';
+              for j := 0 to St2.Count - 1 do
+              begin
+                E := LowerCase(Trim(St2[j]));
+                if (E <> '') and (St.IndexOf(UpperCase(E)) < 0) then
+                begin
+                  St.Add(UpperCase(E));
+                  S1 := S1 + ', *.' + E;
+                  S2 := S2 + ';*.' + E;
+                end;
+                if T = '' then T := '*.' + E else T := T + ', *.' + E;
+                if U = '' then U := '*.' + E else U := U + ';*.' + E;
+              end;
+              S3 := S3 + '|' + ChangeFileExt(ExtractFileName(
+                PrgSetup.DOSBoxBasedUserInterpretersPrograms[i]), '') +
+                ' (' + T + ')|' + U;
+            finally
+              St2.Free;
+            end;
+          end;
+        finally
+          St.Free;
+        end;
+      end;
+      Dlg.Filter := Format(S, [S1, S2, S3]);
+    end;
+
+    S := '';
+    if FileName <> '' then
+      S := ExtractFilePath(MakeAbsPath(FileName, PrgSetup.BaseDir));
+    if (S = '') and (Trim(HintFirstFile) <> '') then
+      S := ExtractFilePath(MakeAbsPath(HintFirstFile, PrgSetup.BaseDir));
+    if (S = '') and (Trim(HintSecondFile) <> '') then
+      S := ExtractFilePath(MakeAbsPath(HintSecondFile, PrgSetup.BaseDir));
+    if (S = '') and WindowsMode then
+    begin
+{$IFDEF WINDOWS}
+      S := SysUtils.GetEnvironmentVariable('ProgramFiles');
+{$ENDIF}
+    end;
+    if S = '' then S := PrgSetup.GamesDir;
+    if S = '' then S := PrgSetup.BaseDir;
+    Dlg.InitialDir := S;
+
+    if not Dlg.Execute then Exit;
+    S := MakeRelPath(Dlg.FileName, PrgSetup.BaseDir);
+    if S = '' then Exit;
+    FileName := S;
+    Result := True;
   finally
-    F.Free;
+    Dlg.Free;
   end;
 end;
 
@@ -3750,39 +4572,8 @@ end;
 { S5: .prof izabrane igre u eksternom tekst editoru
   (Oracle OpenFileInEditor ekvivalent u glavnoj formi) }
 procedure TMainForm.AddScummVMClick(Sender: TObject);
-var
-  F: TProfileEditorForm;
-  P: TGameProfile;
 begin
-  P := TGameProfile.Create;
-  P.BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
-  P.ProfileMode := 'ScummVM';
-  F := TProfileEditorForm.Create(Self);
-  try
-    F.Profile := P;
-    F.PresetScummVM := True;
-    F.Caption := 'Add ScummVM profile';
-    if F.ShowModal = mrOk then
-    begin
-      if P.Name = '' then P.Name := 'New game';
-      if SaveProfileAsNew(P) then
-      begin
-        FProfiles.Add(P);
-        FillTree;
-        RefreshList;
-        SetStatus('Profile saved: ' + P.ProfileFile);
-      end
-      else
-      begin
-        ShowMessage('Could not save profile file in ' + FProfilesDir);
-        P.Free;
-      end;
-    end
-    else
-      P.Free;
-  finally
-    F.Free;
-  end;
+  AddProfile('', 'ScummVM', -1);
 end;
 
 { Oracle ViewConfFile: generisi conf pa otvori u tekst editoru }
@@ -4710,6 +5501,189 @@ begin
   end;
 end;
 
+{ Oracle WindowsProfileUnit.WindowsRunCheck: prazno ime, nepostojeci fajl
+  i DOS .EXE upozorenje (upozorenje ne prekida pokretanje). }
+function TMainForm.WindowsRunCheck(var S: string): Boolean;
+var
+  AbsPath: string;
+begin
+  Result := False;
+  if Trim(S) = '' then
+  begin
+    Application.Restore;
+    MessageDlg(LangStr('Messages', 'NoFileName', 'No filename was given.'),
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+  AbsPath := MakeAbsPath(Trim(S), PrgSetup.BaseDir);
+  if not FileExists(AbsPath) then
+  begin
+    Application.Restore;
+    MessageDlg(Format(LangStr('Messages', 'FileNotFound',
+      'The file %s does not exist.'), [AbsPath]), mtError, [mbOK], 0);
+    Exit;
+  end;
+  if IsDOSExe(AbsPath) then
+  begin
+    Application.Restore;
+    MessageDlg(Format(LangStr('Messages', 'DOSExe.ExecuteWarning',
+      'The file "%s" is a DOS executable. You should use DOSBox for running this file instead of starting it directly.'),
+      [AbsPath]), mtError, [mbOK], 0);
+  end;
+  S := AbsPath;
+  Result := True;
+end;
+
+{ Pokretanje Windows programa. Na Windowsu admin varijanta ide kroz
+  AdminLauncher (ShellExecute); ostalo je TProcess (radi i na Linuxu za
+  testove). Vraca False uz Err kad se ne moze pokrenuti. }
+function TMainForm.StartWindowsFile(const FileName, Parameters: string;
+  AsAdmin: Boolean; out Err: string): Boolean;
+var
+  Proc: TProcess;
+{$IFDEF WINDOWS}
+  Dir: string;
+{$ENDIF}
+begin
+  Result := False;
+  Err := '';
+{$IFDEF WINDOWS}
+  if AsAdmin then
+  begin
+    Dir := IncludeTrailingPathDelimiter(ExtractFilePath(FileName));
+    ShellExecute(Application.MainForm.Handle, 'open',
+      PChar(ExtractFilePath(Application.ExeName) + 'AdminLauncher.exe'),
+      PChar('/dir=' + Dir + ' /run="' + FileName + '" ' + Parameters),
+      PChar(Dir), SW_SHOW);
+    Result := True;
+    Exit;
+  end;
+{$ENDIF}
+  Proc := TProcess.Create(nil);
+  try
+    Proc.Executable := FileName;
+    AddCommandLineParams(Proc.Parameters, Parameters);
+    Proc.CurrentDirectory := ExtractFilePath(FileName);
+    try
+      Proc.Execute;
+    except
+      on E: Exception do
+      begin
+        Err := Format(LangStr('Messages', 'CouldNotStartProgram',
+          'Could not start %s.'), [FileName]) + LineEnding + E.Message;
+        Exit;
+      end;
+    end;
+    FWindowsProcs.Add(Proc);
+    Proc := nil;
+    Result := True;
+  finally
+    Proc.Free;
+  end;
+end;
+
+function TMainForm.RunWindowsGame(P: TGameProfile;
+  RunSetup: Boolean): Boolean;
+var
+  S, T, Err: string;
+  AlreadyMinimized: Boolean;
+begin
+  Result := False;
+  if P = nil then Exit;
+  if RunSetup then
+  begin
+    S := Trim(P.SetupExe);
+    T := P.SetupParameters;
+  end
+  else
+  begin
+    S := Trim(P.GameExe);
+    T := P.GameParameters;
+  end;
+  if not WindowsRunCheck(S) then Exit;
+  if not CheckChecksumBeforeRun(P, RunSetup) then Exit;
+  HistoryAdd(P.Name);
+  AlreadyMinimized := WindowState = wsMinimized;
+  if (PrgSetup <> nil) and PrgSetup.MinimizeOnWindowsGameStart and
+     (not AlreadyMinimized) then
+  begin
+    FWindowsMinimizedByUs := True;
+    FWindowsMinimizedAt := Now;
+    Application.Minimize;
+  end;
+  if StartWindowsFile(S, T,
+      P.IniReadBool('Extra', 'RunAsAdmin', False) and
+        (PrgSetup <> nil) and PrgSetup.OfferRunAsAdmin, Err) then
+  begin
+    AddRecentGame(P.Name);
+    SetStatus('Started Windows program: ' + S);
+    Result := True;
+  end
+  else
+  begin
+    if FWindowsMinimizedByUs then
+    begin
+      Application.Restore;
+      FWindowsMinimizedByUs := False;
+    end;
+    SetStatus(Err);
+    ShowMessage(Err);
+  end;
+end;
+
+{ Oracle RunWindowssExtraFile: ExtraExe<N> = 'Ime;Putanja'; prazno ili bez
+  ';' pada na glavni GameExe/GameParameters. Checksum se za extra fajlove
+  ne provjerava (oracle RunCheck vraca True za RunExtraFile). }
+function TMainForm.RunWindowsExtraFile(P: TGameProfile; Nr: Integer): Boolean;
+var
+  S, T, Err: string;
+  I: Integer;
+  AlreadyMinimized: Boolean;
+begin
+  Result := False;
+  if P = nil then Exit;
+  S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(Nr), ''));
+  I := Pos(';', S);
+  if (S = '') or (I = 0) then
+  begin
+    S := Trim(P.GameExe);
+    T := P.GameParameters;
+  end
+  else
+  begin
+    S := Trim(Copy(S, I + 1, MaxInt));
+    T := P.IniReadString('Extra', 'ExtraParameter' + IntToStr(Nr), '');
+  end;
+  if not WindowsRunCheck(S) then Exit;
+  HistoryAdd(P.Name);
+  AlreadyMinimized := WindowState = wsMinimized;
+  if (PrgSetup <> nil) and PrgSetup.MinimizeOnWindowsGameStart and
+     (not AlreadyMinimized) then
+  begin
+    FWindowsMinimizedByUs := True;
+    FWindowsMinimizedAt := Now;
+    Application.Minimize;
+  end;
+  if StartWindowsFile(S, T,
+      P.IniReadBool('Extra', 'RunAsAdmin', False) and
+        (PrgSetup <> nil) and PrgSetup.OfferRunAsAdmin, Err) then
+  begin
+    AddRecentGame(P.Name);
+    SetStatus('Started Windows program: ' + S);
+    Result := True;
+  end
+  else
+  begin
+    if FWindowsMinimizedByUs then
+    begin
+      Application.Restore;
+      FWindowsMinimizedByUs := False;
+    end;
+    SetStatus(Err);
+    ShowMessage(Err);
+  end;
+end;
+
 function TMainForm.LaunchSelectedScummVM(P: TGameProfile): Boolean;
 var
   Err: string;
@@ -4780,6 +5754,8 @@ end;
 procedure TMainForm.AppIdleScumm(Sender: TObject; var Done: Boolean);
 var
   FoundVer, Err: string;
+  i: Integer;
+  Proc: TProcess;
 begin
   Done := True;
   { Silent update check na prvom idle-u, po podešavanju
@@ -4805,6 +5781,39 @@ begin
     end;
     FMinimizedForDOSBox := False;
   end;
+  if FWindowsProcs <> nil then
+  begin
+    i := 0;
+    while i < FWindowsProcs.Count do
+    begin
+      Proc := TProcess(FWindowsProcs[i]);
+      if Proc.Active then
+        Inc(i)
+      else
+      begin
+        FWindowsProcs.Delete(i);
+        Proc.Free;
+      end;
+    end;
+    if FWindowsMinimizedByUs and (FWindowsProcs.Count = 0) then
+    begin
+      if (PrgSetup <> nil) and PrgSetup.RestoreWhenWindowsGameCloses and
+         (WindowState = wsMinimized) then
+      begin
+        { oracle AppIdle: prozor se vraca tek poslije 5 sekundi }
+        if Now - FWindowsMinimizedAt >= 5 / SecsPerDay then
+        begin
+          FWindowsMinimizedByUs := False;
+          if PrgSetup.MinimizeToTray then
+            RestoreFromTray
+          else
+            Application.Restore;
+        end;
+      end
+      else
+        FWindowsMinimizedByUs := False;
+    end;
+  end;
   if (FScummProc <> nil) and (not FScummProc.Active) then
   begin
     if FScummMinimizedByUs and (PrgSetup <> nil) and
@@ -4818,11 +5827,17 @@ begin
 end;
 
 procedure TMainForm.RunClick(Sender: TObject);
+begin
+  RunGameProfile(SelectedProfile, False);
+end;
+
+{ Zajednicki dispatch po ProfileMode (tray/mini-run/dugmad):
+  ScummVM -> ScummVM, Windows -> Windows, inace DOSBox. }
+function TMainForm.RunGameProfile(P: TGameProfile; RunSetup: Boolean): Boolean;
 var
-  P: TGameProfile;
   Err: string;
 begin
-  P := SelectedProfile;
+  Result := False;
   if P = nil then
   begin
     SetStatus('No game selected');
@@ -4832,7 +5847,40 @@ begin
   end;
   if ProfileIsScummVM(P) then
   begin
-    if LaunchSelectedScummVM(P) then AddRecentGame(P.Name);
+    Result := LaunchSelectedScummVM(P);
+    if Result and (not RunSetup) then AddRecentGame(P.Name);
+    Exit;
+  end;
+  if ProfileIsWindows(P) then
+  begin
+    Result := RunWindowsGame(P, RunSetup);
+    Exit;
+  end;
+  if RunSetup then
+  begin
+    if P.SetupExe = '' then
+    begin
+      SetStatus('No setup executable set for profile: ' + P.Name);
+      ShowMessage('This profile has no setup executable.' + LineEnding +
+        'Open the profile editor (Edit...) and set the setup file.');
+      Exit;
+    end;
+    if not CheckChecksumBeforeRun(P, True) then
+    begin
+      SetStatus('Setup cancelled (checksum mismatch): ' + P.Name);
+      Exit;
+    end;
+    if LaunchSetupProfile(P, Err) then
+    begin
+      MinimizeForDOSBoxStart;
+      SetStatus('Setup started with DOSBox Staging: ' + P.Name);
+      Result := True;
+    end
+    else
+    begin
+      SetStatus(Err);
+      ShowMessage(Err);
+    end;
     Exit;
   end;
   if P.GameExe = '' then
@@ -4853,6 +5901,7 @@ begin
     MinimizeForDOSBoxStart;
     SetStatus('Started with DOSBox Staging: ' + P.Name +
       ' (if nothing appears, see DOSBox output / errorlevel)');
+    Result := True;
   end
   else
   begin
@@ -4862,45 +5911,8 @@ begin
 end;
 
 procedure TMainForm.RunSetupClick(Sender: TObject);
-var
-  P: TGameProfile;
-  Err: string;
 begin
-  P := SelectedProfile;
-  if P = nil then
-  begin
-    SetStatus('No game selected');
-    ShowMessage('No game selected.' + LineEnding +
-      'Select a profile in the games list first.');
-    Exit;
-  end;
-  if ProfileIsScummVM(P) then
-  begin
-    LaunchSelectedScummVM(P);
-    Exit;
-  end;
-  if P.SetupExe = '' then
-  begin
-    SetStatus('No setup executable set for profile: ' + P.Name);
-    ShowMessage('This profile has no setup executable.' + LineEnding +
-      'Open the profile editor (Edit...) and set the setup file.');
-    Exit;
-  end;
-  if not CheckChecksumBeforeRun(P, True) then
-  begin
-    SetStatus('Setup cancelled (checksum mismatch): ' + P.Name);
-    Exit;
-  end;
-  if LaunchSetupProfile(P, Err) then
-  begin
-    MinimizeForDOSBoxStart;
-    SetStatus('Setup started with DOSBox Staging: ' + P.Name);
-  end
-  else
-  begin
-    SetStatus(Err);
-    ShowMessage(Err);
-  end;
+  RunGameProfile(SelectedProfile, True);
 end;
 
 procedure TMainForm.SearchChange(Sender: TObject);
@@ -5575,44 +6587,22 @@ var
   Idx, J: Integer;
   S, ExeRel, Params: string;
   Err: string;
-  Proc: TProcess;
   ExeAbs: string;
 begin
   P := SelectedProfile;
   if P = nil then Exit;
-  if SameText(Trim(P.ProfileMode), 'ScummVM') then Exit;
+  if ProfileIsScummVM(P) then Exit;
   Idx := TMenuItem(Sender).Tag;
+  if ProfileIsWindows(P) then
+  begin
+    RunWindowsExtraFile(P, Idx);
+    Exit;
+  end;
   S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(Idx), ''));
   J := Pos(';', S);
   if J = 0 then Exit;
   ExeRel := Trim(Copy(S, J + 1, MaxInt));
   Params := P.IniReadString('Extra', 'ExtraParameter' + IntToStr(Idx), '');
-  if SameText(Trim(P.ProfileMode), 'Windows') then
-  begin
-    ExeAbs := P.ResolvePath(ExeRel);
-    if (ExeAbs = '') or not FileExists(ExeAbs) then
-    begin
-      ShowMessage('Additional program file not found:' + LineEnding + ExeAbs);
-      Exit;
-    end;
-    Proc := TProcess.Create(nil);
-    try
-      Proc.Executable := ExeAbs;
-      if Trim(Params) <> '' then
-        Proc.Parameters.Add(Trim(Params));
-      Proc.CurrentDirectory := ExtractFilePath(ExeAbs);
-      try
-        Proc.Execute;
-      except
-        on E: Exception do
-          ShowMessage('Could not start the additional program:' +
-            LineEnding + E.Message);
-      end;
-    finally
-      Proc.Free;
-    end;
-    Exit;
-  end;
   if not LaunchExtraFileProfile(P, ExeRel, Params, Err) then
     ShowMessage(Err);
 end;

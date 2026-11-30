@@ -46,6 +46,8 @@ type
     lblSetupExe: TLabel;
     edtSetupExe: TEdit;
     btnBrowseSetupExe: TBitBtn;
+    lblSetupParams: TLabel;
+    edtSetupParams: TEdit;
     lblDataDir: TLabel;
     edtDataDir: TEdit;
     btnBrowseDataDir: TBitBtn;
@@ -157,6 +159,9 @@ type
   private
     FProfile: TGameProfile;
     FPresetScummVM: Boolean;
+    FPresetWindows: Boolean;
+    FNewProfileName: string;
+    FNewExeFile: string;
     FDataDirAtLoad: string;
     FPendingGameMD5: string;
     FPendingSetupMD5: string;
@@ -182,6 +187,9 @@ type
   public
     property Profile: TGameProfile read FProfile write FProfile;
     property PresetScummVM: Boolean read FPresetScummVM write FPresetScummVM;
+    property PresetWindows: Boolean read FPresetWindows write FPresetWindows;
+    property NewProfileName: string read FNewProfileName write FNewProfileName;
+    property NewExeFile: string read FNewExeFile write FNewExeFile;
   end;
 
 var
@@ -583,6 +591,7 @@ begin
   lblGameExe.Caption := LangStr('ProfileEditorForm', 'GameEXE', 'Game executable:');
   lblGameParams.Caption := LangStr('ProfileEditorForm', 'GameParameters', 'Game parameters:');
   lblSetupExe.Caption := LangStr('ProfileEditorForm', 'SetupEXE', 'Setup executable:');
+  lblSetupParams.Caption := LangStr('ProfileEditorForm', 'SetupParameters', 'Setup parameters:');
   lblDataDir.Caption := LangStr('GameSetup', 'DataDir', 'Data folder:');
   lblCaptureDir.Caption := LangStr('ProfileEditorForm', 'CaptureFolder', 'Capture folder:');
   chkFullscreen.Caption := LangStr('GameSetup', 'StartFullscreen', 'Start fullscreen');
@@ -726,12 +735,27 @@ begin
   end;
 
   if FProfile <> nil then LoadFromProfile;
+  if FNewProfileName <> '' then edtName.Text := FNewProfileName;
+  if FNewExeFile <> '' then edtGameExe.Text := FNewExeFile;
   if (FProfile <> nil) and (PrgSetup <> nil) and PrgSetup.ShowLastTab and
      (FProfile.LastOpenTab >= 0) and
      (FProfile.LastOpenTab < PageControl1.PageCount) then
     PageControl1.ActivePageIndex := FProfile.LastOpenTab;
   if FPresetScummVM then
     PageControl1.ActivePage := TabScummVM;
+  { Oracle ModernProfileEditorForm: Windows profili nemaju DOSBox/Sound/
+    ScummVM/DOSBoxExt/Autoexec tabove; ostaju GameInfo i Program. }
+  if FPresetWindows or ((FProfile <> nil) and
+     SameText(Trim(FProfile.ProfileMode), 'Windows')) then
+  begin
+    TabDOSBox.TabVisible := False;
+    TabSound.TabVisible := False;
+    TabScummVM.TabVisible := False;
+    TabDOSBoxExt.TabVisible := False;
+    TabAutoexec.TabVisible := False;
+    if TabProgram.TabVisible then
+      PageControl1.ActivePage := TabProgram;
+  end;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
   if (FProfile <> nil) and (PrgSetup <> nil) and
@@ -993,6 +1017,7 @@ begin
   edtGameExe.Text := FProfile.GameExe;
   edtGameParams.Text := FProfile.GameParameters;
   edtSetupExe.Text := FProfile.SetupExe;
+  edtSetupParams.Text := FProfile.SetupParameters;
   edtDataDir.Text := FProfile.DataDir;
   if (edtDataDir.Text = '') and (FProfile.Mounts.Count > 0) then
   begin
@@ -1096,6 +1121,7 @@ begin
   FProfile.GameExe := edtGameExe.Text;
   FProfile.GameParameters := edtGameParams.Text;
   FProfile.SetupExe := edtSetupExe.Text;
+  FProfile.SetupParameters := edtSetupParams.Text;
   FProfile.Mounts.Assign(lbMounts.Items);
   FProfile.DataDir := edtDataDir.Text;
   if (edtDataDir.Text <> FDataDirAtLoad) and (FProfile.Mounts.Count > 0) then

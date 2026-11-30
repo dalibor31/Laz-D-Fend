@@ -880,21 +880,55 @@ object MainForm: TMainForm
     end
     object MenuProfile: TMenuItem
       Caption = '&Profile'
-      object MenuProfileAdd: TMenuItem
-        Caption = '&Add...'
-        OnClick = AddClick
-      end
-      object MenuProfileAddScummVM: TMenuItem
-        Caption = 'Add &ScummVM profile...'
-        OnClick = AddScummVMClick
-      end
-      object MenuProfileAddWizard: TMenuItem
-        Caption = 'Add with &wizard...'
-        OnClick = AddWizardClick
+      object MenuProfileAddManually: TMenuItem
+        Caption = 'Add manually...'
+        object MenuProfileAdd: TMenuItem
+          Tag = 4001
+          Caption = '&Add DOSBox profile...'
+          ShortCut = 45
+          OnClick = ProfileAddMenuWork
+        end
+        object MenuProfileAddScummVM: TMenuItem
+          Tag = 4014
+          Caption = 'Add &ScummVM profile...'
+          OnClick = ProfileAddMenuWork
+        end
+        object MenuProfileAddWindows: TMenuItem
+          Tag = 4018
+          Caption = 'Add &Windows game profile...'
+          OnClick = ProfileAddMenuWork
+        end
+        object MenuProfileAddOther: TMenuItem
+          Caption = 'Add game for other platform'
+          Visible = False
+        end
       end
       object MenuProfileAddFromTemplate: TMenuItem
         Caption = 'Add from &template'
         OnClick = TemplatesClick
+      end
+      object MenuProfileAddWizard: TMenuItem
+        Tag = 4002
+        Caption = 'Add with &wizard...'
+        ShortCut = 114
+        OnClick = ProfileAddMenuWork
+      end
+      object SepProfileAdd1: TMenuItem
+        Caption = '-'
+      end
+      object MenuProfileImportZip: TMenuItem
+        Tag = 1010
+        Caption = 'Import archive file...'
+        OnClick = InstallPackageClick
+      end
+      object MenuProfileAddInstallationSupport: TMenuItem
+        Tag = 4020
+        Caption = '&Install from source media...'
+      end
+      object MenuProfileDownloadPackages: TMenuItem
+        Tag = 1011
+        Caption = 'Download packages...'
+        OnClick = PackagesClick
       end
       object SepProfile1: TMenuItem
         Caption = '-'

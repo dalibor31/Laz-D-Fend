@@ -833,6 +833,14 @@ object MainForm: TMainForm
         Tag = 6
         OnClick = ViewModeClick
       end
+      object SepViewQuickStarter: TMenuItem
+        Caption = '-'
+      end
+      object MenuViewQuickStarter: TMenuItem
+        Caption = 'Show quick starter window'
+        ShortCut = 120
+        OnClick = ViewQuickStarterClick
+      end
     end
     object MenuRun: TMenuItem
       Caption = '&Run'

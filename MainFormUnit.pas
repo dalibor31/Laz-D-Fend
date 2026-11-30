@@ -52,6 +52,8 @@ type
     MenuViewSmallIcons: TMenuItem;
     MenuViewIcons: TMenuItem;
     MenuViewScreenshots: TMenuItem;
+    SepViewQuickStarter: TMenuItem;
+    MenuViewQuickStarter: TMenuItem;
     MenuRun: TMenuItem;
     MenuRunGame: TMenuItem;
     MenuRunSetup: TMenuItem;
@@ -447,6 +449,13 @@ type
     procedure ViewExtraInfoClick(Sender: TObject);
     procedure ViewTooltipsClick(Sender: TObject);
     procedure ViewModeClick(Sender: TObject);
+    procedure ViewQuickStarterClick(Sender: TObject);
+    procedure QuickStartAddProfile(Sender: TObject; const FileName: string;
+      WindowsProfile, UseWizard: Boolean);
+    procedure QuickStartPlayMedia(Sender: TObject; const FileName: string;
+      IsVideo: Boolean);
+    procedure QuickStartCloseNotify(Sender: TObject);
+    procedure AddWizardForFile(const AFile: string);
     procedure TreePopupSetupClick(Sender: TObject);
     procedure ToolbarPopupPopup(Sender: TObject);
     procedure ToolbarPopSetupButtonsClick(Sender: TObject);
@@ -504,6 +513,7 @@ type
     FWindowsMinimizedByUs: Boolean;
     FWindowsMinimizedAt: TDateTime;
     FActiveMiniRun: TForm;
+    FQuickStartForm: TForm;
     FRecentGames: TStringList;
     FSearchNames: TStringList;
     FSearchLinks: TStringList;
@@ -575,7 +585,7 @@ uses
   PackageManagerFormUnit, ShortcutUnit, LclIntf, LCLType, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
   AutoSetupUnit, IconLibraryUnit, TransferFormUnit, CreateImageFormUnit,
-  FirstRunWizardFormUnit;
+  FirstRunWizardFormUnit, QuickStartFormUnit;
 
 {$R *.lfm}
 
@@ -2154,6 +2164,7 @@ begin
   MI(MenuViewSearch, 'View.ShowSearchBox', 'Show searchbox');
   MI(MenuViewExtraInfo, 'View.ShowExtraInfo', 'Show infocolumns in games list');
   MI(MenuViewTooltips, 'View.ShowTooltips', 'Show tooltips in games list');
+  MI(MenuViewQuickStarter, 'View.QuickStarter', 'Show quick starter window');
   MI(MenuViewSimpleListNoIcons, 'View.ListNoIcons', 'List (no icons)');
   MI(MenuViewSimpleList, 'View.List', 'List');
   MI(MenuViewListNoIcons, 'View.ReportNoIcons', 'Report (no icons)');
@@ -2492,9 +2503,17 @@ procedure TMainForm.TestProfileParityAsync(Data: PtrInt);
 var
   Results: TStringList;
   TmpDir, LogFile, OldScumm, Err, S: string;
+  OldGames, OldCapture: string;
   OldNames: TStringList;
   EF: TProfileEditorForm;
   MF: TMiniRunForm;
+  QS: TQuickStartForm;
+  QTree: TTreeView;
+  QList: TListView;
+  QCombo: TComboBox;
+  QMenu: TPopupMenu;
+  QMenuItem: TMenuItem;
+  Item: TListItem;
   P: TGameProfile;
   St: TStringList;
   OK: Boolean;
@@ -2547,6 +2566,40 @@ var
       FS.WriteBuffer(AText[1], Length(AText));
     finally
       FS.Free;
+    end;
+  end;
+
+  function FindListItem(AList: TListView; const ACaption: string): TListItem;
+  var
+    K: Integer;
+  begin
+    Result := nil;
+    if AList = nil then Exit;
+    for K := 0 to AList.Items.Count - 1 do
+      if SameText(AList.Items[K].Caption, ACaption) then
+      begin
+        Result := AList.Items[K];
+        Exit;
+      end;
+  end;
+
+  function FindMenuByTag(AParent: TMenuItem; ATag: Integer): TMenuItem;
+  var
+    K: Integer;
+    M: TMenuItem;
+  begin
+    Result := nil;
+    if AParent = nil then Exit;
+    for K := 0 to AParent.Count - 1 do
+    begin
+      M := AParent.Items[K];
+      if M.Tag = ATag then
+      begin
+        Result := M;
+        Exit;
+      end;
+      Result := FindMenuByTag(M, ATag);
+      if Result <> nil then Exit;
     end;
   end;
 
@@ -2627,8 +2680,7 @@ begin
       EF.PresetWindows := True;
       EF.NewProfileName := 'ParityTest';
       EF.NewExeFile := TmpDir + 'dos.exe';
-      EF.Show;
-      Application.ProcessMessages;
+      EF.FormShow(nil);
       Check('editor windows hides DOSBox', not EF.TabDOSBox.TabVisible);
       Check('editor windows hides Sound', not EF.TabSound.TabVisible);
       Check('editor windows hides ScummVM', not EF.TabScummVM.TabVisible);
@@ -2676,6 +2728,71 @@ begin
       Check('extra cleared', Trim(P.ExtraPrgFile[0]) = '');
     finally
       P.Free;
+    end;
+
+    { Quick starter }
+    Check('view quickstarter menu',
+      (MenuViewQuickStarter <> nil) and (MenuViewQuickStarter.ShortCut = 120));
+    OldGames := PrgSetup.GamesDir;
+    OldCapture := PrgSetup.CaptureDefaultPath;
+    try
+      ForceDirectories(TmpDir + 'QuickGames' + PathDelim + 'Sub');
+      ForceDirectories(TmpDir + 'QuickCapture');
+      WriteFakeExe(TmpDir + 'QuickGames' + PathDelim + 'dos.exe', False, $200);
+      WriteFakeExe(TmpDir + 'QuickGames' + PathDelim + 'win.exe', True, $200);
+      WriteTextFile(TmpDir + 'QuickGames' + PathDelim + 'readme.txt', 'hello');
+      WriteTextFile(TmpDir + 'QuickCapture' + PathDelim + 'shot.png', 'x');
+      PrgSetup.GamesDir := TmpDir + 'QuickGames';
+      PrgSetup.CaptureDefaultPath := TmpDir + 'QuickCapture';
+      QS := TQuickStartForm.Create(Self);
+      try
+        Application.ProcessMessages;
+        QTree := TTreeView(QS.FindComponent('Tree'));
+        QList := TListView(QS.FindComponent('List'));
+        QCombo := TComboBox(QS.FindComponent('TypeCombo'));
+        Check('quickstarter type modes',
+          (QCombo <> nil) and (QCombo.Items.Count = 4));
+        Check('quickstarter tree',
+          (QTree <> nil) and (QTree.Items.Count > 0) and (QTree.Selected <> nil));
+        Check('quickstarter list columns',
+          (QList <> nil) and (QList.Columns.Count = 3));
+        Check('quickstarter games files',
+          (QList <> nil) and (QList.Items.Count = 3));
+        Item := FindListItem(QList, 'dos.exe');
+        Check('quickstarter DOS type', (Item <> nil) and SameText(
+          Item.SubItems[1],
+          LangStr('QuickStarter', 'Columns.Type.DOS', 'DOS program file')));
+        Item := FindListItem(QList, 'win.exe');
+        Check('quickstarter Windows type', (Item <> nil) and SameText(
+          Item.SubItems[1],
+          LangStr('QuickStarter', 'Columns.Type.Windows', 'Windows program file')));
+        Item := FindListItem(QList, 'readme.txt');
+        Check('quickstarter text type', (Item <> nil) and SameText(
+          Item.SubItems[1],
+          LangStr('QuickStarter', 'Columns.Type.Text', 'Text file')));
+        QMenu := TPopupMenu(QS.FindComponent('TreePopup'));
+        Check('quickstarter tree popup', QMenu <> nil);
+        QMenuItem := nil;
+        if QMenu <> nil then
+        begin
+          QMenuItem := FindMenuByTag(QMenu.Items, 12);
+          if (QMenuItem <> nil) and Assigned(QMenuItem.OnClick) then
+            QMenuItem.OnClick(QMenuItem);
+        end;
+        Check('quickstarter view mode item', QMenuItem <> nil);
+        Check('quickstarter type switched', QCombo.ItemIndex = 1);
+        Application.ProcessMessages;
+        Check('quickstarter capture root', (QTree.Items.Count > 0) and
+          SameText(QTree.Items[0].Text,
+            LangStr('QuickStarter', 'Type.CaptureDir', 'Capture folder')));
+        Check('quickstarter capture file', (QList.Items.Count = 1) and
+          SameText(QList.Items[0].Caption, 'shot.png'));
+      finally
+        QS.Free;
+      end;
+    finally
+      PrgSetup.GamesDir := OldGames;
+      PrgSetup.CaptureDefaultPath := OldCapture;
     end;
 
     { Mini-run filter }
@@ -3866,6 +3983,11 @@ begin
 end;
 
 procedure TMainForm.AddWizardClick(Sender: TObject);
+begin
+  AddWizardForFile('');
+end;
+
+procedure TMainForm.AddWizardForFile(const AFile: string);
 var
   F: TWizardForm;
   EF: TProfileEditorForm;
@@ -3877,6 +3999,8 @@ begin
   try
     F.ProfilesBaseDir :=
       ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+    if AFile <> '' then
+      F.SetGameExe(AFile);
     if F.ShowModal = mrOk then
     begin
       P := TGameProfile.Create;
@@ -7550,6 +7674,57 @@ begin
     PrgSetup.ILVS := 'Screenshots';
   end;
   ApplyGamesListAppearance;
+end;
+
+{ Quick starter (oracle QuickStartFormUnit): nemodalni prozor; ponovni
+  klik na stavku menija ga zatvara. }
+procedure TMainForm.ViewQuickStarterClick(Sender: TObject);
+var
+  Q: TQuickStartForm;
+begin
+  if FQuickStartForm <> nil then
+  begin
+    FQuickStartForm.Close;
+    FQuickStartForm := nil;
+    MenuViewQuickStarter.Checked := False;
+    Exit;
+  end;
+  Q := TQuickStartForm.Create(Self);
+  Q.OnAddProfile := @QuickStartAddProfile;
+  Q.OnPlayMedia := @QuickStartPlayMedia;
+  Q.OnMenuCloseNotify := @QuickStartCloseNotify;
+  Q.Show;
+  FQuickStartForm := Q;
+  MenuViewQuickStarter.Checked := True;
+end;
+
+procedure TMainForm.QuickStartAddProfile(Sender: TObject;
+  const FileName: string; WindowsProfile, UseWizard: Boolean);
+var
+  Rel: string;
+begin
+  if UseWizard then
+    AddWizardForFile(FileName)
+  else
+  begin
+    Rel := MakeRelPath(FileName, PrgSetup.BaseDir);
+    if WindowsProfile then
+      AddProfile(Rel, 'Windows', -1)
+    else
+      AddProfile(Rel, '', -1);
+  end;
+end;
+
+procedure TMainForm.QuickStartPlayMedia(Sender: TObject;
+  const FileName: string; IsVideo: Boolean);
+begin
+  if IsVideo then PlayVideoFile(FileName) else PlaySoundFile(FileName);
+end;
+
+procedure TMainForm.QuickStartCloseNotify(Sender: TObject);
+begin
+  FQuickStartForm := nil;
+  if MenuViewQuickStarter <> nil then MenuViewQuickStarter.Checked := False;
 end;
 
 procedure TMainForm.RefreshViewModeChecks;

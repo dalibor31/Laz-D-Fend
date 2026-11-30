@@ -267,6 +267,10 @@
         <Filename Value="ExtraExeEditFormUnit.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+      <Unit>
+        <Filename Value="QuickStartFormUnit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
     </Units>
     <Debugging>
       <Exceptions>

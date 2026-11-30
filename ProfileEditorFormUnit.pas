@@ -53,6 +53,7 @@ type
     btnBrowseDataDir: TBitBtn;
     lblCaptureDir: TLabel;
     edtCaptureDir: TEdit;
+    btnExtraExeFiles: TBitBtn;
     chkFullscreen: TCheckBox;
     lblWindowRes: TLabel;
     cbWindowRes: TComboBox;
@@ -150,6 +151,7 @@ type
     procedure BrowseGameExeClick(Sender: TObject);
     procedure BrowseSetupExeClick(Sender: TObject);
     procedure BrowseDataDirClick(Sender: TObject);
+    procedure ExtraExeFilesClick(Sender: TObject);
     procedure SvmDirBrowseClick(Sender: TObject);
     procedure SvmFileBrowseClick(Sender: TObject);
     procedure MountAddClick(Sender: TObject);
@@ -201,7 +203,7 @@ uses
   DialogIconsUnit, DosBoxUnit,
   PrgSetupUnit, DataReaderFormUnit,
   ProfileMountEditorFormUnit, ConfOptUnit, IconManagerFormUnit,
-  LanguageSetupUnit;
+  LanguageSetupUnit, ExtraExeEditFormUnit;
 
 {$R *.lfm}
 
@@ -594,6 +596,8 @@ begin
   lblSetupParams.Caption := LangStr('ProfileEditorForm', 'SetupParameters', 'Setup parameters:');
   lblDataDir.Caption := LangStr('GameSetup', 'DataDir', 'Data folder:');
   lblCaptureDir.Caption := LangStr('ProfileEditorForm', 'CaptureFolder', 'Capture folder:');
+  btnExtraExeFiles.Caption := LangStr('ProfileEditorForm', 'ExtraExeFiles',
+    'Extra program files');
   chkFullscreen.Caption := LangStr('GameSetup', 'StartFullscreen', 'Start fullscreen');
   lblWindowRes.Caption := LangStr('GameSetup', 'Resolution.Window', 'Window resolution:');
   lblFullscreenRes.Caption := LangStr('GameSetup', 'Resolution.Fullscreen', 'Fullscreen resolution:');
@@ -756,6 +760,9 @@ begin
     if TabProgram.TabVisible then
       PageControl1.ActivePage := TabProgram;
   end;
+  if FPresetScummVM or ((FProfile <> nil) and
+     SameText(Trim(FProfile.ProfileMode), 'ScummVM')) then
+    btnExtraExeFiles.Visible := False;
   FPendingGameMD5 := '';
   FPendingSetupMD5 := '';
   if (FProfile <> nil) and (PrgSetup <> nil) and
@@ -1325,6 +1332,45 @@ procedure TProfileEditorForm.BrowseDataDirClick(Sender: TObject);
 begin
   SelectDirectoryDialog1.InitialDir := edtDataDir.Text;
   if SelectDirectoryDialog1.Execute then edtDataDir.Text := SelectDirectoryDialog1.FileName;
+end;
+
+procedure TProfileEditorForm.ExtraExeFilesClick(Sender: TObject);
+var
+  ExeFiles, Params: TStringList;
+  i: Integer;
+  WindowsMode: Boolean;
+begin
+  if FProfile = nil then Exit;
+  WindowsMode := FPresetWindows or
+    SameText(Trim(FProfile.ProfileMode), 'Windows');
+  ExeFiles := TStringList.Create;
+  Params := TStringList.Create;
+  try
+    for i := 0 to 49 do
+      if Trim(FProfile.ExtraPrgFile[i]) <> '' then
+      begin
+        ExeFiles.Add(Trim(FProfile.ExtraPrgFile[i]));
+        Params.Add(FProfile.ExtraPrgFileParameter[i]);
+      end;
+    if not ShowExtraExeEditDialog(Self, ExeFiles, Params, WindowsMode,
+      edtGameExe.Text, edtSetupExe.Text) then Exit;
+    for i := 0 to 49 do
+    begin
+      if (i < ExeFiles.Count) and (i < Params.Count) then
+      begin
+        FProfile.ExtraPrgFile[i] := ExeFiles[i];
+        FProfile.ExtraPrgFileParameter[i] := Params[i];
+      end
+      else
+      begin
+        FProfile.ExtraPrgFile[i] := '';
+        FProfile.ExtraPrgFileParameter[i] := '';
+      end;
+    end;
+  finally
+    ExeFiles.Free;
+    Params.Free;
+  end;
 end;
 
 end.

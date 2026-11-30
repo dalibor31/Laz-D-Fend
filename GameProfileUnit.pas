@@ -96,6 +96,9 @@ type
     CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
     LastOpenTab: Integer;         // [Extra] Tab (oracle NR_LastOpenTab, classic editor)
     ProfileMode: string;          // [Extra] ProfileMode (DOSBox/ScummVM/Windows)
+    // [Extra] ExtraExe<N> = 'Ime;Putanja', ExtraParameter<N> (oracle 0..49)
+    ExtraPrgFile: array[0..49] of string;
+    ExtraPrgFileParameter: array[0..49] of string;
     // ScummVM (oracle GameDBUnit [ScummVM] sekcija; ScummVMUnit ih cita
     // iz FIni passthrougha, ova polja su ogledalo za editor)
     ScummVMGameName: string;
@@ -444,6 +447,8 @@ begin
 end;
 
 function TGameProfile.Clone: TGameProfile;
+var
+  i: Integer;
 begin
   Result := TGameProfile.Create;
   Result.Name := Name;
@@ -475,6 +480,11 @@ begin
   Result.CustomSettings := CustomSettings;
   Result.LastOpenTab := LastOpenTab;
   Result.ProfileMode := ProfileMode;
+  for i := 0 to 49 do
+  begin
+    Result.ExtraPrgFile[i] := ExtraPrgFile[i];
+    Result.ExtraPrgFileParameter[i] := ExtraPrgFileParameter[i];
+  end;
   Result.VGAChipset := VGAChipset;
   Result.VideoRam := VideoRam;
   Result.PixelShader := PixelShader;
@@ -718,6 +728,12 @@ begin
   SetupParameters := Ini.ReadString('Extra', 'SetupParameters', '');
   DataDir := Ini.ReadString('Extra', 'DataDir', '');
   ProfileMode := Ini.ReadString('Extra', 'ProfileMode', 'DOSBox');
+  for i := 0 to 49 do
+  begin
+    ExtraPrgFile[i] := Ini.ReadString('Extra', 'ExtraExe' + IntToStr(i), '');
+    ExtraPrgFileParameter[i] :=
+      Ini.ReadString('Extra', 'ExtraParameter' + IntToStr(i), '');
+  end;
   Autoexec := DecodeMultiline(Ini.ReadString('Extra', 'autoexec', ''));
 
   Mounts.Clear;
@@ -882,6 +898,18 @@ begin
     Ini.WriteString('Extra', 'ProfileMode', 'DOSBox')
   else
     Ini.WriteString('Extra', 'ProfileMode', ProfileMode);
+  for i := 0 to 49 do
+  begin
+    if Trim(ExtraPrgFile[i]) <> '' then
+      Ini.WriteString('Extra', 'ExtraExe' + IntToStr(i), ExtraPrgFile[i])
+    else
+      Ini.DeleteKey('Extra', 'ExtraExe' + IntToStr(i));
+    if Trim(ExtraPrgFileParameter[i]) <> '' then
+      Ini.WriteString('Extra', 'ExtraParameter' + IntToStr(i),
+        ExtraPrgFileParameter[i])
+    else
+      Ini.DeleteKey('Extra', 'ExtraParameter' + IntToStr(i));
+  end;
   Ini.WriteString('Extra', 'autoexec', EncodeMultiline(Autoexec));
 
   MountToWrite := TStringList.Create;

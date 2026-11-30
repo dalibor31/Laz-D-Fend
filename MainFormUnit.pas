@@ -2639,12 +2639,42 @@ begin
       Check('editor prefill name', EF.edtName.Text = 'ParityTest');
       Check('editor prefill exe', EF.edtGameExe.Text = TmpDir + 'dos.exe');
       Check('editor loads setup params', EF.edtSetupParams.Text = 'from-profile');
+      Check('editor windows extra files button', EF.btnExtraExeFiles.Visible);
       EF.edtSetupParams.Text := 'changed';
       EF.btnOkClick(nil);
       Check('editor saves setup params', P.SetupParameters = 'changed');
       Check('editor keeps profile mode', SameText(P.ProfileMode, 'Windows'));
     finally
       EF.Free;
+      P.Free;
+    end;
+
+    { Extra program files: model roundtrip (oracle ExtraExe<N>) }
+    P := TGameProfile.Create;
+    try
+      P.Name := 'ExtraTest';
+      P.ExtraPrgFile[0] := 'Tool;.\tool.exe';
+      P.ExtraPrgFileParameter[0] := '-x';
+      Check('extra save', P.SaveToFile(TmpDir + 'extra.prof'));
+    finally
+      P.Free;
+    end;
+    P := TGameProfile.Create;
+    try
+      Check('extra load', P.LoadFromFile(TmpDir + 'extra.prof'));
+      Check('extra value', P.ExtraPrgFile[0] = 'Tool;.\tool.exe');
+      Check('extra parameter', P.ExtraPrgFileParameter[0] = '-x');
+      P.ExtraPrgFile[0] := '';
+      P.ExtraPrgFileParameter[0] := '';
+      P.SaveToFile(TmpDir + 'extra.prof');
+    finally
+      P.Free;
+    end;
+    P := TGameProfile.Create;
+    try
+      P.LoadFromFile(TmpDir + 'extra.prof');
+      Check('extra cleared', Trim(P.ExtraPrgFile[0]) = '');
+    finally
       P.Free;
     end;
 
@@ -5642,7 +5672,7 @@ var
 begin
   Result := False;
   if P = nil then Exit;
-  S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(Nr), ''));
+  S := Trim(P.ExtraPrgFile[Nr]);
   I := Pos(';', S);
   if (S = '') or (I = 0) then
   begin
@@ -5652,7 +5682,7 @@ begin
   else
   begin
     S := Trim(Copy(S, I + 1, MaxInt));
-    T := P.IniReadString('Extra', 'ExtraParameter' + IntToStr(Nr), '');
+    T := P.ExtraPrgFileParameter[Nr];
   end;
   if not WindowsRunCheck(S) then Exit;
   HistoryAdd(P.Name);
@@ -6563,7 +6593,7 @@ begin
   if SameText(Trim(P.ProfileMode), 'ScummVM') then Exit;
   for i := 0 to 49 do
   begin
-    S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(i), ''));
+    S := Trim(P.ExtraPrgFile[i]);
     J := Pos(';', S);
     if (S = '') or (J = 0) then Continue;
     M := TMenuItem.Create(MenuRunExtraFile);
@@ -6598,11 +6628,11 @@ begin
     RunWindowsExtraFile(P, Idx);
     Exit;
   end;
-  S := Trim(P.IniReadString('Extra', 'ExtraExe' + IntToStr(Idx), ''));
+  S := Trim(P.ExtraPrgFile[Idx]);
   J := Pos(';', S);
   if J = 0 then Exit;
   ExeRel := Trim(Copy(S, J + 1, MaxInt));
-  Params := P.IniReadString('Extra', 'ExtraParameter' + IntToStr(Idx), '');
+  Params := P.ExtraPrgFileParameter[Idx];
   if not LaunchExtraFileProfile(P, ExeRel, Params, Err) then
     ShowMessage(Err);
 end;

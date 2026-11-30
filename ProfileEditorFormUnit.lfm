@@ -258,6 +258,15 @@ object ProfileEditorForm: TProfileEditorForm
         Height = 24
         TabOrder = 8
       end
+      object btnExtraExeFiles: TBitBtn
+        Left = 185
+        Top = 244
+        Width = 180
+        Height = 26
+        Caption = 'Extra program files'
+        OnClick = ExtraExeFilesClick
+        TabOrder = 9
+      end
     end
     object TabDOSBox: TTabSheet
       Caption = 'DOSBox'

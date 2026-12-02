@@ -646,7 +646,7 @@ implementation
 uses
   DosBoxUnit, DialogIconsUnit, GameProfileUnit, ServiceActionsUnit,
   ProgramUpdateCheckUnit, ConfOptUnit, LanguageSetupUnit, HistoryUnit,
-  HistoryFormUnit;
+  HistoryFormUnit, IntfGraphics, GraphType, FPImage;
 
 { TSetupPage }
 
@@ -1774,9 +1774,10 @@ begin
   FPreviewImage.Parent := Self;
   FPreviewImage.Left := 272;
   FPreviewImage.Top := 146;
-  FPreviewImage.Width := 48;
-  FPreviewImage.Height := 48;
-  FPreviewImage.Stretch := True;
+  { oracle IconSetImage: 6 * 16 px ikone u nizu (GetExampleImage) }
+  FPreviewImage.Width := 113;
+  FPreviewImage.Height := 20;
+  FPreviewImage.Stretch := False;
   AddLabel(LangStr('SetupForm', 'IconSets.Author', 'Author:'), 16, 232, 60);
   FAuthorLabel := AddLabel('', 64, 232, 220);
 
@@ -1816,12 +1817,19 @@ begin
 end;
 
 procedure TUserInterfacePage.UpdateIconSetPreview;
+const
+  { oracle GetExampleImage: prvih 6 ikonica [Main] slota (0..5) }
+  Slots: array[0..5] of string = (
+    'disk.gif', 'action_go.gif', 'cog.gif', 'add.gif', 'pencil.gif',
+    'delete.gif');
 var
-  Idx: Integer;
-  IconSetName, Base, Cand: string;
-  Pic: TPicture;
-  K: Integer;
-  Samples: array[0..2] of string = ('picture.gif', 'accept.gif', 'folder_page.gif');
+  Idx, K, X, Y: Integer;
+  IconSetName: string;
+  OutImg: TLazIntfImage;
+  SrcImg: TLazIntfImage;
+  C: TFPColor;
+  OutBmp: TBitmap;
+  R, G, B, A: Integer;
 begin
   Idx := FIconSets.ItemIndex;
   if Idx < 0 then
@@ -1832,29 +1840,47 @@ begin
   end;
   FAuthorLabel.Caption := FIconSetAuthors[Idx];
   IconSetName := FIconSetNames[Idx];
-  FPreviewImage.Picture.Graphic := nil;
-  Pic := TPicture.Create;
+
+  { TLazIntfImage.Create(w,h,[]) nema opis formata (SetColor je NULL);
+    kao u LCL-u: prazan intf image pa DataDescription iz widgetseta }
+  OutImg := TLazIntfImage.Create(0, 0);
   try
-    for K := 0 to High(Samples) do
+    OutImg.DataDescription := QueryDescription([riqfRGB, riqfAlpha], 6 * 16, 16);
+    for Y := 0 to 15 do
+      for X := 0 to 6 * 16 - 1 do
+        OutImg.Colors[X, Y] := FPColor(65535, 65535, 65535, 65535);
+    for K := 0 to High(Slots) do
     begin
-      Base := FindProgramDir + 'IconSets' + PathDelim + IconSetName + PathDelim;
-      Cand := Base + Samples[K];
-      if not FileExists(Cand) then
-        Cand := FindProgramDir + 'IconSets' + PathDelim + 'Modern' +
-          PathDelim + Samples[K];
-      if FileExists(Cand) then
-      begin
-        try
-          Pic.LoadFromFile(Cand);
-          FPreviewImage.Picture.Assign(Pic);
-          Break;
-        except
-          { pokusaj sljedeci uzorak }
-        end;
+      SrcImg := LoadIconIntfImageForSet(IconSetName, Slots[K]);
+      if SrcImg = nil then Continue;
+      try
+        for Y := 0 to 15 do
+          for X := 0 to 15 do
+          begin
+            if (X >= SrcImg.Width) or (Y >= SrcImg.Height) then Continue;
+            C := SrcImg.Colors[X, Y];
+            A := C.alpha;
+            if A = 0 then Continue;
+            { providnost preko bijele pozadine (oracle zamjenjuje
+              transparentnu boju bijelom) }
+            R := (C.red * A + 65535 * (65535 - A)) div 65535;
+            G := (C.green * A + 65535 * (65535 - A)) div 65535;
+            B := (C.blue * A + 65535 * (65535 - A)) div 65535;
+            OutImg.Colors[K * 16 + X, Y] := FPColor(R, G, B, 65535);
+          end;
+      finally
+        SrcImg.Free;
       end;
     end;
+    OutBmp := TBitmap.Create;
+    try
+      OutBmp.LoadFromIntfImage(OutImg);
+      FPreviewImage.Picture.Bitmap.Assign(OutBmp);
+    finally
+      OutBmp.Free;
+    end;
   finally
-    Pic.Free;
+    OutImg.Free;
   end;
 end;
 

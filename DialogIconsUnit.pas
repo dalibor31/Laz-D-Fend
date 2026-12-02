@@ -5,8 +5,10 @@ unit DialogIconsUnit;
   fajlova iz aktivnog seta i dodjela Glyph-a dugmadima po formama.
   Imena fajlova prate Modern Icons.ini ([Dialogs]/[Main]).
   Classic set kod oraclea nema fajlove vec ugradjene ikone u exe-u;
-  kod nas se za Classic koriste Modern fajlovi istog imena (fallback,
-  vidi IconSetImageFile) da dugmad ne bi ostala bez ikonica.
+  njegove glavne ikonice su izvucene iz oracle MainUnit.dfm ImageList-a
+  u IconSets/Classic (imena ista kao Modern [Main] slotovi), a za
+  dijaloške ikonice koje Classic nema i dalje se koristi Modern fajl
+  istog imena (fallback, vidi IconSetImageFileForSet).
   Slot 17 (DOSBox) je kod oraclea ugradjena dosbox.ico iz IconLibrary. }
 
 {$mode objfpc}{$H+}
@@ -14,10 +16,17 @@ unit DialogIconsUnit;
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Buttons, Controls, PrgSetupUnit;
+  Classes, SysUtils, Types, Graphics, Buttons, Controls, IntfGraphics,
+  PrgSetupUnit;
 
 function IconSetImageFile(const AGif: string): string;
+function IconSetImageFileForSet(const ASetName, AGif: string): string;
 function LoadDialogIconBitmap(const AGif: string): TBitmap;
+function LoadDialogIconBitmapForSet(const ASetName, AGif: string): TBitmap;
+{ Za preview icon seta: ucita ikonicu kao IntfImage sa pravom alpha
+  providnoscu (FPImage dekoder), bez uticaja na glavni UI (koji ide
+  preko LoadDialogIconBitmap / TPicture puta). }
+function LoadIconIntfImageForSet(const ASetName, AGif: string): TLazIntfImage;
 { Ucitaj fajl (gif/png/bmp/jpg preko FPImage sa pravom providnoscu,
   ostalo preko TPicture) u bitmapu; ALtrBox = letterbox u AMaxW x AMaxH,
   inace se veca slika smanjuje na AMaxW x AMaxH }
@@ -34,24 +43,23 @@ function ConfirmChecksumMismatch(const AFilePath: string): Integer;
 
 implementation
 
-uses Dialogs, IntfGraphics, FPImage, fpreadgif, fpreadpng, fpreadbmp,
+uses Dialogs, GraphType, FPImage, fpreadgif, fpreadpng, fpreadbmp,
   fpreadjpeg;
 
-function IconSetImageFile(const AGif: string): string;
+function IconSetImageFileForSet(const ASetName, AGif: string): string;
 var
   SetName: string;
 begin
   Result := '';
-  if PrgSetup = nil then Exit;
-  SetName := Trim(PrgSetup.IconSet);
+  SetName := Trim(ASetName);
   if SetName = '' then SetName := 'Modern'; // oracle LoadIcons default
   Result := FindProgramDir + 'IconSets' + PathDelim + SetName +
     PathDelim + AGif;
   if FileExists(Result) then Exit;
   if SameText(SetName, 'Classic') then
   begin
-    // Classic kod oraclea = ugradjene ikone; mi nemamo te glyphove,
-    // pa se koriste Modern fajlovi istog imena umjesto praznih dugmadi
+    // Classic u oracleu koristi ugradjene ikone; za one koje nemamo
+    // izvucene (dijalozi) koristimo Modern fajl istog imena
     Result := FindProgramDir + 'IconSets' + PathDelim + 'Modern' +
       PathDelim + AGif;
     if FileExists(Result) then Exit;
@@ -66,6 +74,14 @@ begin
     if FileExists(Result) then Exit;
   end;
   Result := '';
+end;
+
+function IconSetImageFile(const AGif: string): string;
+begin
+  if PrgSetup = nil then
+    Result := IconSetImageFileForSet('', AGif)
+  else
+    Result := IconSetImageFileForSet(PrgSetup.IconSet, AGif);
 end;
 
 function LoadBitmapFromFile(const AFile: string; AMaxW, AMaxH: Integer;
@@ -177,13 +193,13 @@ begin
   end;
 end;
 
-function LoadDialogIconBitmap(const AGif: string): TBitmap;
+function LoadDialogIconBitmapForSet(const ASetName, AGif: string): TBitmap;
 var
   F: string;
   Pic: TPicture;
 begin
   Result := nil;
-  F := IconSetImageFile(AGif);
+  F := IconSetImageFileForSet(ASetName, AGif);
   if F = '' then Exit;
   Result := LoadBitmapFromFile(F, 16, 16, False);
   if Result <> nil then Exit;
@@ -220,6 +236,71 @@ begin
   finally
     Pic.Free;
   end;
+end;
+
+function LoadIconIntfImageForSet(const ASetName, AGif: string): TLazIntfImage;
+var
+  F, Ext: string;
+  Reader: TFPCustomImageReader = nil;
+  FPImg: TFPMemoryImage = nil;
+  Bmp: TBitmap = nil;
+  x, y: Integer;
+begin
+  Result := nil;
+  F := IconSetImageFileForSet(ASetName, AGif);
+  if F = '' then Exit;
+  Ext := LowerCase(ExtractFileExt(F));
+  if (Ext = '.gif') or (Ext = '.png') or (Ext = '.bmp') or
+     (Ext = '.jpg') or (Ext = '.jpeg') then
+  begin
+    if Ext = '.gif' then Reader := TFPReaderGIF.Create
+    else if Ext = '.png' then Reader := TFPReaderPNG.Create
+    else if Ext = '.bmp' then Reader := TFPReaderBMP.Create
+    else Reader := TFPReaderJPEG.Create;
+    FPImg := TFPMemoryImage.Create(0, 0);
+    try
+      try
+        FPImg.LoadFromFile(F, Reader);
+      except
+        FreeAndNil(FPImg);
+      end;
+    finally
+      Reader.Free;
+    end;
+    if FPImg <> nil then
+    begin
+      try
+        Result := TLazIntfImage.Create(0, 0);
+        try
+          Result.DataDescription := QueryDescription([riqfRGB, riqfAlpha],
+            FPImg.Width, FPImg.Height);
+          for y := 0 to FPImg.Height - 1 do
+            for x := 0 to FPImg.Width - 1 do
+              Result.Colors[x, y] := FPImg.Colors[x, y];
+        except
+          FreeAndNil(Result);
+        end;
+      finally
+        FPImg.Free;
+      end;
+    end;
+    Exit;
+  end;
+  Bmp := LoadDialogIconBitmapForSet(ASetName, AGif);
+  if Bmp = nil then Exit;
+  try
+    Result := Bmp.CreateIntfImage;
+  finally
+    Bmp.Free;
+  end;
+end;
+
+function LoadDialogIconBitmap(const AGif: string): TBitmap;
+begin
+  if PrgSetup = nil then
+    Result := LoadDialogIconBitmapForSet('', AGif)
+  else
+    Result := LoadDialogIconBitmapForSet(PrgSetup.IconSet, AGif);
 end;
 
 function AddIconToImageList(IL: TImageList; Bmp: TBitmap;

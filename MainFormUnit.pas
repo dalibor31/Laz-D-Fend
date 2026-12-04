@@ -539,6 +539,7 @@ type
     procedure ApplyToolbarBackground;
     procedure ApplyStartWithWindows;
     procedure PanelTopPaint(Sender: TObject);
+    procedure PanelTopResize(Sender: TObject);
     procedure AppMinimizeEvt(Sender: TObject);
     procedure TrayDblClick(Sender: TObject);
     procedure TrayPopupClick(Sender: TObject);
@@ -966,6 +967,7 @@ begin
   FBtnClose.OnClick := @CloseButtonClick;
   SetBtnGlyph(FBtnClose, 'door_in.gif');
   PanelTop.OnPaint := @PanelTopPaint;
+  PanelTop.OnResize := @PanelTopResize;
 
   { Tray ikona (C1): popup po oracle TrayIconPopupMenu rasporedu
     (Restore / Run / Recently started / Add grupa / Close) }
@@ -1908,6 +1910,7 @@ begin
   else
     PanelTop.Height := 38;
   ApplyToolbarCaptions;
+  RelayoutToolbarButtons;
   ApplyGamesListAppearance;
   ApplyToolbarBackground;
 end;
@@ -2439,7 +2442,8 @@ end;
 procedure TMainForm.RelayoutToolbarButtons;
 var
   Btns: array[0..7] of TBitBtn;
-  i, X: Integer;
+  i, X, RightEdge, Space, EditW, LabelW: Integer;
+  ShowSearch: Boolean;
 begin
   Btns[0] := btnRun;
   Btns[1] := btnRunSetup;
@@ -2450,20 +2454,52 @@ begin
   Btns[6] := btnHelp;
   Btns[7] := FBtnClose;
   X := 8;
+  RightEdge := 8;
   for i := 0 to 7 do
   begin
     if Btns[i] = nil then Continue;
     Btns[i].Width := Canvas.TextWidth(Btns[i].Caption) + 48;
     if Btns[i].Visible then
     begin
-      { ne gurati u search labelu desno }
-      if (lblSearch <> nil) and (X + Btns[i].Width > lblSearch.Left - 8) then
-        Btns[i].Left := lblSearch.Left - 8 - Btns[i].Width
-      else
-        Btns[i].Left := X;
-      X := Btns[i].Left + Btns[i].Width + 8;
+      Btns[i].Left := X;
+      RightEdge := Btns[i].Left + Btns[i].Width;
+      X := RightEdge + 8;
     end;
   end;
+
+  if (lblSearch = nil) or (SearchEdit = nil) then Exit;
+  ShowSearch := (PrgSetup <> nil) and PrgSetup.ShowSearchBox;
+  if not ShowSearch then
+  begin
+    lblSearch.Visible := False;
+    SearchEdit.Visible := False;
+    Exit;
+  end;
+
+  { Search je desno poravnat; kad se prozor suzi, polje se skuplja da
+    ne bi prešlo preko toolbar dugmadi, a ispod minimuma se sakrije. }
+  LabelW := Canvas.TextWidth(lblSearch.Caption) + 6;
+  Space := PanelTop.ClientWidth - 8 - (RightEdge + 8) - LabelW - 4;
+  EditW := 216;
+  if Space < EditW then EditW := Space;
+  if EditW >= 80 then
+  begin
+    SearchEdit.Width := EditW;
+    SearchEdit.Left := PanelTop.ClientWidth - 8 - EditW;
+    lblSearch.Left := SearchEdit.Left - 4 - LabelW;
+    SearchEdit.Visible := True;
+    lblSearch.Visible := True;
+  end
+  else
+  begin
+    SearchEdit.Visible := False;
+    lblSearch.Visible := False;
+  end;
+end;
+
+procedure TMainForm.PanelTopResize(Sender: TObject);
+begin
+  RelayoutToolbarButtons;
 end;
 
 procedure TMainForm.FirstRunAsync(Data: PtrInt);
@@ -7547,13 +7583,12 @@ end;
 procedure TMainForm.ViewSearchClick(Sender: TObject);
 begin
   TMenuItem(Sender).Checked := not TMenuItem(Sender).Checked;
-  SearchEdit.Visible := TMenuItem(Sender).Checked;
-  lblSearch.Visible := TMenuItem(Sender).Checked;
   if PrgSetup <> nil then
   begin
     PrgSetup.ShowSearchBox := TMenuItem(Sender).Checked;
     PrgSetup.Save;
   end;
+  RelayoutToolbarButtons;
 end;
 
 procedure TMainForm.ViewExtraInfoClick(Sender: TObject);

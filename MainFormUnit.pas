@@ -1021,9 +1021,13 @@ begin
      (PrgSetup.PreviewerCategory < CapturePageControl.PageCount) then
     CapturePageControl.ActivePageIndex := PrgSetup.PreviewerCategory;
 
+  { Prije FillTree/RefreshList: ApplySettingsVisibility podesi velicinu
+    GameIconImageList (16/32/...) i tada bi prvi RefreshList ucitavao
+    ikonice u pogresnoj velicini pa bi ih drugi put cistio i ucitavao
+    ponovo. Ovako se lista puni samo jednom, vec u tacnoj velicini. }
+  ApplySettingsVisibility;
   FillTree;
   RefreshList;
-  ApplySettingsVisibility;
   ApplyToolbarIcons;
   FSearchNames := TStringList.Create;
   FSearchLinks := TStringList.Create;

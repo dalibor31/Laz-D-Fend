@@ -13,7 +13,7 @@ unit LanguageSetupUnit;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, Contnrs;
 
 function LangDir: string;
 procedure LoadLanguage;
@@ -29,8 +29,12 @@ uses
   PrgSetupUnit;
 
 var
-  GLang: TStringList = nil;
-  GEnglish: TStringList = nil;
+  { Hash tabele (kljuc -> vrijednost): TStringList.Values[...] je linearan
+    pa je ucitavanje ~2200 stringova trajalo ~2.4 s po jeziku (i to dva
+    puta na startu); hash tabela ucitava za par ms. }
+  GLang: TFPStringHashTable = nil;
+  GEnglish: TFPStringHashTable = nil;
+  GLoadedIsEnglish: Boolean = False;
   GLoadedFile: string = '';
 
 function LangDir: string;
@@ -74,7 +78,7 @@ begin
   end;
 end;
 
-procedure LoadLangFileInto(const AFile: string; AValues: TStringList);
+procedure LoadLangFileInto(const AFile: string; AValues: TFPStringHashTable);
 var
   Lines: TStringList;
   i: Integer;
@@ -104,7 +108,7 @@ begin
       Eq := Pos('=', Line);
       if Eq <= 1 then Continue;
       Rest := Trim(Copy(Line, Eq + 1, MaxInt));
-      AValues.Values[Section + '.' +
+      AValues.Items[Section + '.' +
         LowerCase(Trim(Copy(Line, 1, Eq - 1)))] := Rest;
     end;
   finally
@@ -125,14 +129,15 @@ procedure LoadLanguage;
 var
   Cur: string;
 begin
-  if GLang = nil then GLang := TStringList.Create;
-  if GEnglish = nil then GEnglish := TStringList.Create;
+  if GLang = nil then GLang := TFPStringHashTable.Create;
+  if GEnglish = nil then GEnglish := TFPStringHashTable.Create;
   Cur := LangCurrentFile;
   LoadLangFileInto(LangDir + 'English.ini', GEnglish);
-  if SameText(Cur, 'English.ini') then
-    GLang.Assign(GEnglish)
+  GLoadedIsEnglish := SameText(Cur, 'English.ini');
+  if not GLoadedIsEnglish then
+    LoadLangFileInto(LangDir + Cur, GLang)
   else
-    LoadLangFileInto(LangDir + Cur, GLang);
+    GLang.Clear;
   GLoadedFile := Cur;
 end;
 
@@ -143,9 +148,14 @@ begin
   if (GLang = nil) or (not SameText(GLoadedFile, LangCurrentFile)) then
     LoadLanguage;
   FullKey := LowerCase(ASection + '.' + AKey);
-  Result := GLang.Values[FullKey];
-  if Result = '' then
-    Result := GEnglish.Values[FullKey];
+  if GLoadedIsEnglish then
+    Result := GEnglish.Items[FullKey]
+  else
+  begin
+    Result := GLang.Items[FullKey];
+    if Result = '' then
+      Result := GEnglish.Items[FullKey];
+  end;
   if Result = '' then
     Result := ADefault;
 end;

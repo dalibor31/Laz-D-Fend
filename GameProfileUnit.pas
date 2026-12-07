@@ -165,6 +165,14 @@ type
     Memory: string;
     SBType: string;
     Autoexec: string;
+    // [Extra] BootImage / Finalization / Override* / ExtraDirs i [dos] mis
+    AutoexecBootImage: string;
+    AutoexecFinalization: string;
+    AutoexecOverridegamestart: Boolean;
+    AutoexecOverrideMount: Boolean;
+    ExtraDirs: string;
+    SwapMouseButtons: Boolean;
+    Force2ButtonMouseMode: Boolean;
     // Perzistencija
     ProfileFile: string;   // puni put do .prof na disku ('' ako novi)
     BaseDir: string;       // folder u odnosu na koji se relativne putanje rjesavaju
@@ -435,6 +443,13 @@ begin
   ScummVMSubtitles := True;
   ScummVMGFXDetails := 3;
   ScummVMWalkspeed := 2;
+  AutoexecBootImage := '';
+  AutoexecFinalization := '';
+  AutoexecOverridegamestart := False;
+  AutoexecOverrideMount := False;
+  ExtraDirs := '';
+  SwapMouseButtons := False;
+  Force2ButtonMouseMode := False;
   Mounts := TStringList.Create;
   FIni := nil;
 end;
@@ -546,6 +561,13 @@ begin
   Result.Memory := Memory;
   Result.SBType := SBType;
   Result.Autoexec := Autoexec;
+  Result.AutoexecBootImage := AutoexecBootImage;
+  Result.AutoexecFinalization := AutoexecFinalization;
+  Result.AutoexecOverridegamestart := AutoexecOverridegamestart;
+  Result.AutoexecOverrideMount := AutoexecOverrideMount;
+  Result.ExtraDirs := ExtraDirs;
+  Result.SwapMouseButtons := SwapMouseButtons;
+  Result.Force2ButtonMouseMode := Force2ButtonMouseMode;
   Result.BaseDir := BaseDir;
   Result.Mounts.Assign(Mounts);
   // ProfileFile namjerno ostaje '' - kopija mora dobiti novi fajl
@@ -735,6 +757,11 @@ begin
       Ini.ReadString('Extra', 'ExtraParameter' + IntToStr(i), '');
   end;
   Autoexec := DecodeMultiline(Ini.ReadString('Extra', 'autoexec', ''));
+  AutoexecBootImage := Ini.ReadString('Extra', 'BootImage', '');
+  AutoexecFinalization := DecodeMultiline(Ini.ReadString('Extra', 'Finalization', ''));
+  AutoexecOverridegamestart := Ini.ReadBool('Extra', 'Overridegamestart', False);
+  AutoexecOverrideMount := Ini.ReadBool('Extra', 'OverrideMount', False);
+  ExtraDirs := Ini.ReadString('Extra', 'ExtraDirs', '');
 
   Mounts.Clear;
   N := Ini.ReadInteger('Extra', 'NrOfMounts', 0);
@@ -767,6 +794,8 @@ begin
 
   KeyboardLayout := Ini.ReadString('dos', 'keyboardlayout', 'default');
   Codepage := Ini.ReadString('dos', 'codepage', 'default');
+  SwapMouseButtons := Ini.ReadBool('dos', 'SwapMouseButtons', False);
+  Force2ButtonMouseMode := Ini.ReadBool('dos', 'Force2ButtonMouseMode', False);
   CustomKeyMappingFile := Ini.ReadString('sdl', 'mapperfile', 'default');
   CustomDOSBoxLanguage := Ini.ReadString('sdl', 'DOSBoxlanguage', 'default');
   CustomSettings := DecodeMultiline(Ini.ReadString('Extra', 'CustomSettings', ''));
@@ -837,6 +866,9 @@ begin
   SetupExe := FixUTF8(SetupExe);
   DataDir := FixUTF8(DataDir);
   Autoexec := FixUTF8(Autoexec);
+  AutoexecBootImage := FixUTF8(AutoexecBootImage);
+  AutoexecFinalization := FixUTF8(AutoexecFinalization);
+  ExtraDirs := FixUTF8(ExtraDirs);
   CaptureDir := FixUTF8(CaptureDir);
   for i := 0 to Mounts.Count - 1 do
     Mounts[i] := FixUTF8(Mounts[i]);
@@ -911,6 +943,11 @@ begin
       Ini.DeleteKey('Extra', 'ExtraParameter' + IntToStr(i));
   end;
   Ini.WriteString('Extra', 'autoexec', EncodeMultiline(Autoexec));
+  Ini.WriteString('Extra', 'BootImage', AutoexecBootImage);
+  Ini.WriteString('Extra', 'Finalization', EncodeMultiline(AutoexecFinalization));
+  Ini.WriteBool('Extra', 'Overridegamestart', AutoexecOverridegamestart);
+  Ini.WriteBool('Extra', 'OverrideMount', AutoexecOverrideMount);
+  Ini.WriteString('Extra', 'ExtraDirs', ExtraDirs);
 
   MountToWrite := TStringList.Create;
   try
@@ -956,6 +993,8 @@ begin
     Ini.WriteString('dos', 'codepage', Codepage)
   else
     Ini.DeleteKey('dos', 'codepage');
+  Ini.WriteBool('dos', 'SwapMouseButtons', SwapMouseButtons);
+  Ini.WriteBool('dos', 'Force2ButtonMouseMode', Force2ButtonMouseMode);
   if CustomKeyMappingFile <> '' then
     Ini.WriteString('sdl', 'mapperfile', CustomKeyMappingFile)
   else

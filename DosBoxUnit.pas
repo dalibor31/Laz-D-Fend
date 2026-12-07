@@ -1416,6 +1416,11 @@ var
   BestLen: Integer;
   St: TStringList;
   MountLine, Inside: string;
+  FreeDriveLetters, NumCommands, MouseCommands: string;
+  Imgs: TStringList;
+  BootDrive: Char;
+  BootLine, ImgPath, ImgDir, ImgFile: string;
+  SameDir: Boolean;
 
   function IniS(const Sec, Key, Def: string): string;
   begin
@@ -1428,6 +1433,16 @@ var
   function IniB(const Sec, Key: string; Def: Boolean): Boolean;
   begin
     Result := AProfile.IniReadBool(Sec, Key, Def);
+  end;
+
+  function ResolveBootImage(const P: string): string;
+  begin
+    Result := P;
+    if P = '' then Exit;
+    if AProfile.BaseDir <> '' then
+      Result := AProfile.ResolvePath(P)
+    else if PrgSetup <> nil then
+      Result := MakeAbsPath(P, PrgSetup.BaseDir);
   end;
 
   { DOS putanja host fajla (interpreter/QBasic): ako je folder vec pod
@@ -1806,27 +1821,48 @@ begin
       Lines.Add('IPXNET STARTSERVER ' + IniS('ipx', 'port', '213'));
 
     // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
-    if AProfile.Mounts.Count = 0 then
+    FreeDriveLetters := '---DEFGHIJKLMNOPQRSTUVWXY-';
+    if not AProfile.AutoexecOverrideMount then
     begin
-      // Nas novi profili: mount DataDir (ili exe folder) kao C:
-      if AProfile.DataDir <> '' then
-        Lines.Add('mount C "' + AProfile.ResolvePath(AProfile.DataDir) + '"')
-      else if AProfile.GameExe <> '' then
-        Lines.Add('mount C "' + ExtractFilePath(AProfile.ResolvePath(AProfile.GameExe)) + '"');
-    end
-    else
-    begin
-      for i := 0 to AProfile.Mounts.Count - 1 do
+      if AProfile.Mounts.Count = 0 then
       begin
-        MountLine := BuildMountData(AProfile.Mounts[i], AProfile);
-        if MountLine <> '' then
+        // Nas novi profili: mount DataDir (ili exe folder) kao C:
+        if AProfile.DataDir <> '' then
         begin
-          St := TStringList.Create;
+          Lines.Add('mount C "' + AProfile.ResolvePath(AProfile.DataDir) + '"');
+          FreeDriveLetters[Ord('C') - Ord('A') + 1] := '-';
+        end
+        else if AProfile.GameExe <> '' then
+        begin
+          Lines.Add('mount C "' + ExtractFilePath(AProfile.ResolvePath(AProfile.GameExe)) + '"');
+          FreeDriveLetters[Ord('C') - Ord('A') + 1] := '-';
+        end;
+      end
+      else
+      begin
+        for i := 0 to AProfile.Mounts.Count - 1 do
+        begin
+          St := ValueToList(AProfile.Mounts[i]);
           try
-            St.Text := MountLine;
-            Lines.AddStrings(St);
+            if St.Count >= 3 then
+            begin
+              TmpS := UpperCase(Trim(St[2]));
+              if (Length(TmpS) = 1) and (TmpS[1] >= 'A') and (TmpS[1] <= 'Z') then
+                FreeDriveLetters[Ord(TmpS[1]) - Ord('A') + 1] := '-';
+            end;
           finally
             St.Free;
+          end;
+          MountLine := BuildMountData(AProfile.Mounts[i], AProfile);
+          if MountLine <> '' then
+          begin
+            St := TStringList.Create;
+            try
+              St.Text := MountLine;
+              Lines.AddStrings(St);
+            finally
+              St.Free;
+            end;
           end;
         end;
       end;
@@ -1841,30 +1877,52 @@ begin
     AddVolume(Lines, AProfile, 'FM', 'FM');
     AddVolume(Lines, AProfile, 'CDAUDIO', 'CD');
 
-    // Korisnicki autoexec
-    if Trim(AProfile.Autoexec) <> '' then
+    { Num/Caps/Scroll lock i mis (oracle BuildAutoexec) }
+    NumCommands := '';
+    TmpS := UpperCase(Trim(IniS('dos', 'NumLockStatus', '')));
+    if (TmpS = 'ON') or (TmpS = '1') or (TmpS = 'TRUE') then NumCommands := '/N1';
+    if (TmpS = 'OFF') or (TmpS = '0') or (TmpS = 'FALSE') then NumCommands := '/N0';
+    TmpS := UpperCase(Trim(IniS('dos', 'CapsLockStatus', '')));
+    if (TmpS = 'ON') or (TmpS = '1') or (TmpS = 'TRUE') then
     begin
-      Lines.Add('echo.');
-      St := TStringList.Create;
-      try
-        St.Text := AProfile.Autoexec;
-        Lines.AddStrings(St);
-      finally
-        St.Free;
-      end;
+      if NumCommands <> '' then NumCommands := NumCommands + ' ';
+      NumCommands := NumCommands + '/C1';
+    end;
+    if (TmpS = 'OFF') or (TmpS = '0') or (TmpS = 'FALSE') then
+    begin
+      if NumCommands <> '' then NumCommands := NumCommands + ' ';
+      NumCommands := NumCommands + '/C0';
+    end;
+    TmpS := UpperCase(Trim(IniS('dos', 'ScrollLockStatus', '')));
+    if (TmpS = 'ON') or (TmpS = '1') or (TmpS = 'TRUE') then
+    begin
+      if NumCommands <> '' then NumCommands := NumCommands + ' ';
+      NumCommands := NumCommands + '/S1';
+    end;
+    if (TmpS = 'OFF') or (TmpS = '0') or (TmpS = 'FALSE') then
+    begin
+      if NumCommands <> '' then NumCommands := NumCommands + ' ';
+      NumCommands := NumCommands + '/S0';
+    end;
+    MouseCommands := '';
+    if AProfile.Force2ButtonMouseMode then MouseCommands := '/Y';
+    if AProfile.SwapMouseButtons then
+    begin
+      if MouseCommands <> '' then MouseCommands := MouseCommands + ' ';
+      MouseCommands := MouseCommands + '/L';
     end;
 
     { FreeDOS temp mount (oracle TempMountFreeDOSDir): ako je FreeDOS
       folder vec pod nekim mountom koristi se taj path, inace se
-      mountuje na slobodno slovo (od Y nadole) - samo uz 4DOS/DOS32A }
+      mountuje na slobodno slovo (od Y nadole) }
     Use4DOS := IniB('dos', '4DOS', False);
     UseDOS32A := IniB('dos', 'DOS32A', False);
     UseLoadFix := IniB('Extra', 'Loadhigh', False);
     FreeDOSUseDir := '';
     FreeDOSMount := '';
     FreeDOSUnmount := '';
-    if (Use4DOS or UseDOS32A) and (PrgSetup <> nil) and
-       (Trim(PrgSetup.PathToFREEDOS) <> '') then
+    if (Use4DOS or UseDOS32A or (NumCommands <> '') or (MouseCommands <> '')) and
+       (PrgSetup <> nil) and (Trim(PrgSetup.PathToFREEDOS) <> '') then
     begin
       FreeDOSPath := IncludeTrailingPathDelimiter(
         MakeAbsPath(PrgSetup.PathToFREEDOS, PrgSetup.BaseDir));
@@ -1890,22 +1948,11 @@ begin
         end;
         if FreeDOSUseDir = '' then
         begin
-          UsedLetters := '';
-          for i := 0 to AProfile.Mounts.Count - 1 do
-          begin
-            St := ValueToList(AProfile.Mounts[i]);
-            try
-              if St.Count >= 3 then
-                UsedLetters := UsedLetters + UpperCase(Trim(St[2]));
-            finally
-              St.Free;
-            end;
-          end;
           TmpS := 'Y';
-          for i := Ord('Y') downto Ord('C') do
-            if Pos(Chr(i), UsedLetters) = 0 then
+          for i := Length(FreeDriveLetters) downto 1 do
+            if FreeDriveLetters[i] <> '-' then
             begin
-              TmpS := Chr(i);
+              TmpS := Chr(Ord('A') + i - 1);
               Break;
             end;
           FreeDOSMount := 'mount ' + TmpS + ': "' + FreeDOSPath + '"';
@@ -1914,7 +1961,112 @@ begin
         end;
       end;
     end;
-    if FreeDOSMount <> '' then Lines.Add(FreeDOSMount);
+    if ((NumCommands <> '') or (MouseCommands <> '')) and (FreeDOSUseDir <> '') then
+    begin
+      if FreeDOSMount <> '' then Lines.Add(FreeDOSMount);
+      if NumCommands <> '' then
+        Lines.Add(FreeDOSUseDir + '4dos.com /C Keybd ' + NumCommands);
+      if MouseCommands <> '' then
+        Lines.Add(FreeDOSUseDir + 'ctmouse ' + MouseCommands);
+      if FreeDOSUnmount <> '' then Lines.Add(FreeDOSUnmount);
+    end;
+    if (Use4DOS or UseDOS32A) and (FreeDOSMount <> '') then
+      Lines.Add(FreeDOSMount);
+
+    // Korisnicki autoexec
+    if Trim(AProfile.Autoexec) <> '' then
+    begin
+      Lines.Add('echo.');
+      St := TStringList.Create;
+      try
+        St.Text := AProfile.Autoexec;
+        Lines.AddStrings(St);
+      finally
+        St.Free;
+      end;
+    end;
+
+    if Trim(AProfile.AutoexecBootImage) <> '' then
+    begin
+      TmpS := Trim(AProfile.AutoexecBootImage);
+      if (TmpS = '2') or (TmpS = '3') then
+      begin
+        if TmpS = '2' then
+          Lines.Add('boot -l C')
+        else
+          Lines.Add('boot -l D');
+      end
+      else
+      begin
+        Imgs := TStringList.Create;
+        try
+          while Pos('$', TmpS) > 0 do
+          begin
+            ImgPath := Trim(Copy(TmpS, 1, Pos('$', TmpS) - 1));
+            TmpS := Trim(Copy(TmpS, Pos('$', TmpS) + 1, MaxInt));
+            if ImgPath <> '' then
+              Imgs.Add(ResolveBootImage(ImgPath));
+          end;
+          if Trim(TmpS) <> '' then
+            Imgs.Add(ResolveBootImage(Trim(TmpS)));
+          if Imgs.Count > 0 then
+          begin
+            SameDir := True;
+            ImgDir := IncludeTrailingPathDelimiter(ExtractFilePath(Imgs[0]));
+            for i := 1 to Imgs.Count - 1 do
+              if not SameText(IncludeTrailingPathDelimiter(
+                   ExtractFilePath(Imgs[i])), ImgDir) then
+              begin
+                SameDir := False;
+                Break;
+              end;
+            if SameDir then
+            begin
+              BootDrive := 'Y';
+              for i := Length(FreeDriveLetters) downto 1 do
+                if FreeDriveLetters[i] <> '-' then
+                begin
+                  BootDrive := Chr(Ord('A') + i - 1);
+                  Break;
+                end;
+              Lines.Add('mount ' + BootDrive + ' "' + ImgDir + '"');
+              BootLine := '';
+              for i := 0 to Imgs.Count - 1 do
+              begin
+                ImgFile := Short83FileName(ImgDir, ExtractFileName(Imgs[i]));
+                if BootLine <> '' then BootLine := BootLine + ' ';
+                BootLine := BootLine + '"' + BootDrive + ':\' + ImgFile + '"';
+              end;
+              Lines.Add('boot ' + BootLine);
+            end
+            else
+            begin
+              BootLine := '';
+              for i := 0 to Imgs.Count - 1 do
+              begin
+                ImgDir := IncludeTrailingPathDelimiter(
+                  ExtractFilePath(Imgs[i]));
+                ImgFile := Short83FileName(ImgDir, ExtractFileName(Imgs[i]));
+                if BootLine <> '' then BootLine := BootLine + ' ';
+                BootLine := BootLine + '"' + ImgDir + ImgFile + '"';
+              end;
+              Lines.Add('boot ' + BootLine);
+            end;
+          end;
+        finally
+          Imgs.Free;
+        end;
+      end;
+    end
+    else
+    begin
+      if AProfile.AutoexecOverridegamestart then
+      begin
+        if IniB('Extra', 'SecureMode', True) then
+          Lines.Add('Z:\config.com -securemode > nul');
+      end
+      else
+      begin
 
     // Run komande (BuildRunCommands): najduzi preklapajuci mount
     ExeAbs := AProfile.ResolvePath(CleanGameExe(AExe));
@@ -2095,22 +2247,39 @@ begin
         else
           Lines.Add(ExeFile83);
       end;
-      if FreeDOSUnmount <> '' then Lines.Add(FreeDOSUnmount);
+      if (Use4DOS or UseDOS32A) and (FreeDOSUnmount <> '') then
+        Lines.Add(FreeDOSUnmount);
+    end;
+      end;
     end;
 
     // Finalization iz profa, pa exit ako CloseOnExit
-    St := DecodeToList(IniS('Extra', 'Finalization', ''));
-    try
-      Lines.AddStrings(St);
-    finally
-      St.Free;
+    if AProfile.AutoexecFinalization <> '' then
+    begin
+      St := TStringList.Create;
+      try
+        St.Text := AProfile.AutoexecFinalization;
+        Lines.AddStrings(St);
+      finally
+        St.Free;
+      end;
+    end
+    else if IniS('Extra', 'Finalization', '') <> '' then
+    begin
+      St := DecodeToList(IniS('Extra', 'Finalization', ''));
+      try
+        Lines.AddStrings(St);
+      finally
+        St.Free;
+      end;
     end;
     // WaitOnError: prije zatvaranja otvori DOS 'pause' ako je greska
     // (DOSBox Staging nema 'waitonerror' kljuc; emuliramo autoexec 'pause').
     if (EffectiveDOSBoxSetting(AProfile) = nil) or
        EffectiveDOSBoxSetting(AProfile).WaitOnError then
       Lines.Add('@if errorlevel 1 pause');
-    if AAddExit then
+    if AAddExit and (Trim(AProfile.AutoexecBootImage) = '') and
+       (not AProfile.AutoexecOverridegamestart) then
       Lines.Add('exit');
 
     { CustomSettings na kraj confa (oracle BuildConfFile): prvo profilne,

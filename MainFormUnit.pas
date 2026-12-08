@@ -4321,8 +4321,28 @@ end;
 procedure TMainForm.CreateImageClick(Sender: TObject);
 var
   F: string;
+  P: TGameProfile;
+  BaseDir: string;
 begin
-  F := ShowCreateImageDialog(Self);
+  BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  F := ShowCreateImageDialog(Self, BaseDir);
+  if NewProfileFromImageCreator <> nil then
+  begin
+    P := NewProfileFromImageCreator;
+    NewProfileFromImageCreator := nil;
+    if SaveNewProfile(P) then
+    begin
+      FillTree;
+      RefreshList;
+      SelectProfileInList(P);
+      SetStatus('Profile created: ' + P.ProfileFile);
+    end
+    else
+    begin
+      ShowMessage('Could not save profile file in ' + FProfilesDir);
+      P.Free;
+    end;
+  end;
   if F <> '' then
     SetStatus('Image created: ' + F);
 end;

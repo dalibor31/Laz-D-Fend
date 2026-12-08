@@ -1,16 +1,19 @@
 unit CreateImageToolsUnit;
 
-{ Disk image kreiranje - pandan oracle CreateImageToolsUnit.pas
-  (samo DiskImageCreator dio; bootable/FreeDOS upgrade putanja
-  nije portovana - treba FreeDOS fajlove i DOSBox temp mount
-  komande, vidi TODO):
+{ Disk image kreiranje - pandan oracle CreateImageToolsUnit.pas:
   - Plain: rijedak (sparse) fajl tacne velicine
   - FAT formatiranje: nas BPB/FAT16/12 formatter
     (DiskImageCreatorFATFloppy/FATHD, HD = MBR particija od
     sektora 63) + vlastiti FAT upis/citanje (TFatFS,
     FatWriteFiles/FatExtractFiles) za ImageFromFolder i
     ekstrakciju tipova 0/1 - deterministicki, bez DOSBox-a.
-    (DOSBox COPY putanja je ostala samo za ISO/CD ekstrakciju,
+    mkfs.vfat se koristi ako postoji, inace nas formatter.
+  - Bootable/FreeDOS nadogradnje: FreeDOS boot sektor, kopiranje
+    FreeDOS alata i ctmouse/keyb/config.sys/autoexec.bat preko
+    DOSBox temp profila (floppy direktno, HD uz temp boot
+    floppy sa grub4dos/bootlace). Kopiranje foldera (CopyFolders)
+    i AutoexecAdd koriste isti put (za ImageFromProfile).
+    (DOSBox COPY putanja je ostala i za ISO/CD ekstrakciju,
     tip 2, preko ParseDosDirList.)
   NTFS kompresija (oracle CompressImage) je Windows-only i
   ovdje se ignorise. }
@@ -20,7 +23,14 @@ unit CreateImageToolsUnit;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, GameProfileUnit;
+
+type
+  TDiskImageCreatorUpgrade = (dicuMakeBootable, dicuKeyboardDriver,
+    dicuMouseDriver, dicuMemoryManager, dicuDiskTools, dicuEditor,
+    dicuDoszip, dicuAutoexecAddLines, dicuCopyFolder,
+    dicuSwapMouseButtons, dicuForce2ButtonMouseMode, dicuUseFD11Tools);
+  TDiskImageCreatorUpgrades = set of TDiskImageCreatorUpgrade;
 
 function DiskImageCreatorFATAvailable: Boolean;
 function DiskImageCreatorPlainSecCount(ASecCount: Integer;
@@ -50,11 +60,30 @@ function ImageFromFolder(const AFold, AImageFile: string;
 { Vadi sadrzaj slike u folder (tip: 0 floppy, 1 hd, 2 iso/cd). }
 function ExtractImageToFolder(const AImageFile, ADestDir: string;
   AImageType: Integer; out AError: string): Boolean;
+{ Oracle ImageTools.GetGeometryFromFile: CHS geometrija po velicini slike }
+function GetGeometryFromFile(const AFileName: string): string;
+{ Bootable/FreeDOS nadogradnje slike (oracle CreateImageToolsUnit) }
+function DiskImageCreatorUpgrade(const ImageFileName: string;
+  IsHDImage: Boolean; Upgrades: TDiskImageCreatorUpgrades;
+  CopyFolders: TStringList = nil; CopyFoldersDest: TStringList = nil;
+  AutoexecAdd: TStringList = nil; Game: TGameProfile = nil;
+  FloppyCylinders: Integer = 80; FloppyHeads: Integer = 2;
+  FloppySPT: Integer = 18): Boolean;
+function DiskImageCreatorUpgradeSize(IsHDImage: Boolean;
+  Upgrades: TDiskImageCreatorUpgrades; CopyFolders: TStringList = nil;
+  AddMB: Integer = 0): Integer;
+function FD11ToolsAvailable: Boolean;
+function DosZipAvailable: Boolean;
+{ Oracle CreateImageUnit.CreateProfile: novi profil za boot sliku
+  (floppy -> BootImage, HD -> mount IMAGE;2 + BootImage='2') i
+  capture folder sa IgnoreDirectoryCollisions zastitom. }
+function CreateProfileForImage(const AImageFile, AName,
+  AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
 
 implementation
 
 uses
-  Process, GameProfileUnit, DosBoxUnit;
+  Process, DosBoxUnit, PrgSetupUnit, LanguageSetupUnit, Math;
 
 function FindExeInPath(const AName: string): string;
 var
@@ -165,13 +194,16 @@ begin
   SecCount := Cylinders * Heads * SPT;
   Result := DiskImageCreatorPlainSecCount(SecCount, AFileName);
   if not Result then Exit;
-  if AFAT and DiskImageCreatorFATAvailable then
+  if AFAT then
   begin
     if (SPT = 36) and (Heads = 2) and (Cylinders = 80) then
       Spc := 2
     else
       Spc := 1;
-    Result := RunMkfsVfat(AFileName, 12, Spc);
+    Result := DiskImageCreatorFATAvailable and
+      RunMkfsVfat(AFileName, 12, Spc);
+    if not Result then
+      Result := DiskImageCreatorFATFloppy(Cylinders, Heads, SPT, AFileName);
   end;
 end;
 
@@ -198,7 +230,7 @@ begin
   if (ASizeMB <= 0) or (ASizeMB > 1000) then Exit;
   Result := DiskImageCreatorPlainSecCount(HDSectorCount(ASizeMB), AFileName);
   if not Result then Exit;
-  if AFAT and DiskImageCreatorFATAvailable then
+  if AFAT then
   begin
     I := (ASizeMB * 1024) div 1000;
     case I of
@@ -210,7 +242,10 @@ begin
     else
       Spc := 32;
     end;
-    Result := RunMkfsVfat(AFileName, 16, Spc);
+    Result := DiskImageCreatorFATAvailable and
+      RunMkfsVfat(AFileName, 16, Spc);
+    if not Result then
+      Result := DiskImageCreatorFATHD(ASizeMB, AFileName);
   end;
 end;
 
@@ -1468,6 +1503,882 @@ begin
     end;
   Dirs.Free;
   Files.Free;
+end;
+
+
+{ --- I5 batch 21: bootable/FreeDOS nadogradnje slike --- }
+
+function GetGeometryFromFile(const AFileName: string): string;
+var
+  F: TFileStream;
+  Cyl: Int64;
+begin
+  Result := '';
+  if (AFileName = '') or (not FileExists(AFileName)) then Exit;
+  try
+    F := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+    try
+      Cyl := F.Size div 512 div 63 div 16;
+    finally
+      F.Free;
+    end;
+    Result := '512,63,16,' + IntToStr(Cyl);
+  except
+    Result := '';
+  end;
+end;
+
+const
+  FreeDOSBootSec: array[0..511] of Byte = (
+    $EB, $3C, $90, $46, $52, $44, $4F, $53, $34, $2E, $31, $00, $02, $01, $01, $00, $02, $E0, $00, $40, $0B, $F0, $09, $00,
+    $12, $00, $02, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $29, $0B, $60, $F5, $37, $46, $52, $45, $45, $44,
+    $4F, $53, $32, $30, $30, $30, $46, $41, $54, $31, $32, $20, $20, $20, $FA, $FC, $31, $C0, $8E, $D8, $BD, $00, $7C, $B8,
+    $E0, $1F, $8E, $C0, $89, $EE, $89, $EF, $B9, $00, $01, $F3, $A5, $EA, $5E, $7C, $E0, $1F, $00, $00, $60, $00, $8E, $D8,
+    $8E, $D0, $8D, $66, $A0, $FB, $80, $7E, $24, $FF, $75, $03, $88, $56, $24, $C7, $46, $C0, $10, $00, $C7, $46, $C2, $01,
+    $00, $8C, $5E, $C6, $C7, $46, $C4, $A0, $63, $8B, $76, $1C, $8B, $7E, $1E, $03, $76, $0E, $83, $D7, $00, $89, $76, $D2,
+    $89, $7E, $D4, $8A, $46, $10, $98, $F7, $66, $16, $01, $C6, $11, $D7, $89, $76, $D6, $89, $7E, $D8, $8B, $5E, $0B, $B1,
+    $05, $D3, $EB, $8B, $46, $11, $31, $D2, $F7, $F3, $50, $01, $C6, $83, $D7, $00, $89, $76, $DA, $89, $7E, $DC, $8B, $46,
+    $D6, $8B, $56, $D8, $5F, $C4, $5E, $5A, $E8, $98, $00, $C4, $7E, $5A, $B9, $0B, $00, $BE, $F1, $7D, $57, $F3, $A6, $5F,
+    $26, $8B, $45, $1A, $74, $0B, $83, $C7, $20, $26, $80, $3D, $00, $75, $E7, $72, $68, $50, $C4, $5E, $5A, $8B, $7E, $16,
+    $8B, $46, $D2, $8B, $56, $D4, $E8, $6A, $00, $58, $1E, $07, $8E, $5E, $5C, $BF, $00, $20, $AB, $89, $C6, $01, $F6, $01,
+    $C6, $D1, $EE, $AD, $73, $04, $B1, $04, $D3, $E8, $80, $E4, $0F, $3D, $F8, $0F, $72, $E8, $31, $C0, $AB, $0E, $1F, $C4,
+    $5E, $5A, $BE, $00, $20, $AD, $09, $C0, $75, $05, $88, $D3, $FF, $6E, $5A, $48, $48, $8B, $7E, $0D, $81, $E7, $FF, $00,
+    $F7, $E7, $03, $46, $DA, $13, $56, $DC, $E8, $20, $00, $EB, $E0, $5E, $AC, $56, $B4, $0E, $CD, $10, $3C, $2E, $75, $F5,
+    $C3, $E8, $F1, $FF, $45, $72, $72, $6F, $72, $21, $2E, $30, $E4, $CD, $13, $CD, $16, $CD, $19, $56, $89, $46, $C8, $89,
+    $56, $CA, $8C, $86, $9E, $E7, $89, $9E, $9C, $E7, $E8, $D0, $FF, $2E, $B4, $41, $BB, $AA, $55, $8A, $56, $24, $84, $D2,
+    $74, $19, $CD, $13, $72, $15, $D1, $E9, $81, $DB, $54, $AA, $75, $0D, $8D, $76, $C0, $89, $5E, $CC, $89, $5E, $CE, $B4,
+    $42, $EB, $26, $8B, $4E, $C8, $8B, $56, $CA, $8A, $46, $18, $F6, $66, $1A, $91, $F7, $F1, $92, $F6, $76, $18, $89, $D1,
+    $88, $C6, $86, $E9, $D0, $C9, $D0, $C9, $08, $E1, $41, $C4, $5E, $C4, $B8, $01, $02, $8A, $56, $24, $CD, $13, $72, $89,
+    $8B, $46, $0B, $57, $BE, $A0, $63, $C4, $BE, $9C, $E7, $89, $C1, $F3, $A4, $5F, $B1, $04, $D3, $E8, $01, $86, $9E, $E7,
+    $83, $46, $C8, $01, $83, $56, $CA, $00, $4F, $75, $8B, $C4, $9E, $9C, $E7, $5E, $C3, $4B, $45, $52, $4E, $45, $4C, $20,
+    $20, $53, $59, $53, $00, $00, $55, $AA
+  );
+
+procedure WriteFloppyBootSector(const Cylinders, Heads, SPT: Integer;
+  const ImageFile: string);
+var
+  MSt: TMemoryStream;
+  B: Byte;
+begin
+  MSt := TMemoryStream.Create;
+  try
+    MSt.LoadFromFile(ImageFile);
+    if MSt.Size < 512 then Exit;
+    MSt.Position := 62;
+    MSt.WriteBuffer(FreeDOSBootSec[62], 512 - 62);
+
+    { media type }
+    B := $F0;
+    if (Heads = 2) and ((SPT = 9) or (SPT = 15)) and (Cylinders = 80) then B := $F9;
+    if (Heads = 2) and (SPT = 9) and (Cylinders = 40) then B := $FD;
+    if (Heads = 2) and (SPT = 8) and (Cylinders = 40) then B := $FF;
+    if (Heads = 1) and (SPT = 9) and (Cylinders = 40) then B := $FC;
+    if (Heads = 1) and (SPT = 8) and (Cylinders = 40) then B := $FE;
+    MSt.Position := $15; MSt.WriteBuffer(B, 1);
+    MSt.Position := 1 * 512; MSt.WriteBuffer(B, 1);
+    MSt.Position := 10 * 512; MSt.WriteBuffer(B, 1);
+
+    { FAT pocetak }
+    MSt.Position := 1 * 512 + 2; B := $FF; MSt.WriteBuffer(B, 1);
+    MSt.Position := 1 * 512 + 4; B := $00; MSt.WriteBuffer(B, 1);
+    MSt.Position := 1 * 512 + 5; B := $00; MSt.WriteBuffer(B, 1);
+    MSt.Position := 10 * 512 + 2; B := $FF; MSt.WriteBuffer(B, 1);
+    MSt.Position := 10 * 512 + 4; B := $00; MSt.WriteBuffer(B, 1);
+    MSt.Position := 10 * 512 + 5; B := $00; MSt.WriteBuffer(B, 1);
+
+    MSt.SaveToFile(ImageFile);
+  finally
+    MSt.Free;
+  end;
+end;
+
+function GetCPIFileName: string;
+const
+  EGA: array[1..6] of Integer = (437, 850, 858, 852, 853, 857);
+  EGA2: array[1..6] of Integer = (859, 775, 1116, 1117, 1118, 1119);
+  EGA3: array[1..6] of Integer = (771, 772, 855, 872, 866, 808);
+  EGA4: array[1..6] of Integer = (61282, 30010, 1125, 848, 1131, 849);
+  EGA5: array[1..6] of Integer = (737, 851, 869, 858, 113, 852);
+  EGA6: array[1..6] of Integer = (59829, 60853, 30008, 899, 60258, 58210);
+  EGA7: array[1..6] of Integer = (30011, 30013, 30014, 30017, 30018, 30019);
+  EGA8: array[1..6] of Integer = (770, 773, 774, 775, 777, 778);
+  EGA9: array[1..6] of Integer = (858, 860, 861, 863, 865, 867);
+  EGA10: array[1..6] of Integer = (667, 668, 790, 991, 852, 57781);
+  EGA11: array[1..6] of Integer = (858, 30000, 30001, 30004, 30007, 30009);
+  EGA12: array[1..6] of Integer = (858, 852, 58335, 30003, 30029, 30030);
+  EGA13: array[1..6] of Integer = (852, 895, 58152, 59234, 62306, 30002);
+  EGA14: array[1..6] of Integer = (30006, 30012, 30015, 30016, 30020, 30021);
+  EGA15: array[1..6] of Integer = (30023, 30024, 30025, 30026, 30027, 30028);
+  EGA16: array[1..3] of Integer = (858, 30005, 30022);
+var
+  VName: string;
+  CP: Integer;
+
+  function InList(AValues: array of Integer): Boolean;
+  var
+    k: Integer;
+  begin
+    Result := True;
+    for k := Low(AValues) to High(AValues) do
+      if CP = AValues[k] then Exit;
+    Result := False;
+  end;
+
+begin
+  Result := 'EGA';
+  if not TryStrToInt(Trim(LangStr('GameSetup', 'Codepage.Default', '437')), CP) then Exit;
+  if InList(EGA) then VName := '' else
+  if InList(EGA2) then VName := '2' else
+  if InList(EGA3) then VName := '3' else
+  if InList(EGA4) then VName := '4' else
+  if InList(EGA5) then VName := '5' else
+  if InList(EGA6) then VName := '6' else
+  if InList(EGA7) then VName := '7' else
+  if InList(EGA8) then VName := '8' else
+  if InList(EGA9) then VName := '9' else
+  if InList(EGA10) then VName := '10' else
+  if InList(EGA11) then VName := '11' else
+  if InList(EGA12) then VName := '12' else
+  if InList(EGA13) then VName := '13' else
+  if InList(EGA14) then VName := '14' else
+  if InList(EGA15) then VName := '15' else
+  if InList(EGA16) then VName := '16'
+  else
+    VName := '';
+  if VName = '' then Result := 'EGA' else Result := 'EGA' + VName;
+end;
+
+function GetKeyboardLayoutCode: string;
+var
+  S: string;
+begin
+  Result := LangStr('GameSetup', 'KeyboardLayout.Default', 'US (US)');
+  if Pos('(', Result) > 0 then
+  begin
+    S := Copy(Result, Pos('(', Result) + 1, MaxInt);
+    if Pos(')', S) > 0 then
+    begin
+      S := Trim(Copy(S, 1, Pos(')', S) - 1));
+      if S <> '' then Result := S;
+    end;
+  end;
+  if SameText(Result, 'NONE') then Result := 'us';
+end;
+
+function GetCodepageValue: string;
+begin
+  Result := LangStr('GameSetup', 'Codepage.Default', '437');
+end;
+
+function GetFreeDOSDir: string;
+begin
+  Result := '';
+  if (PrgSetup = nil) then Exit;
+  Result := Trim(PrgSetup.PathToFREEDOS);
+  if Result = '' then Exit;
+  Result := IncludeTrailingPathDelimiter(MakeAbsPath(Result, PrgSetup.BaseDir));
+  if not DirectoryExists(Result) then Result := '';
+end;
+
+function GetDoszipDir: string;
+begin
+  Result := '';
+  if PrgSetup = nil then Exit;
+  Result := IncludeTrailingPathDelimiter(
+    MakeAbsPath('.\VirtualHD\Doszip\', PrgSetup.BaseDir));
+  if (not DirectoryExists(Result)) or (not FileExists(Result + 'dz.exe')) then
+    Result := '';
+end;
+
+function FD11ToolsAvailable: Boolean;
+var
+  Dir: string;
+begin
+  Result := False;
+  Dir := GetFreeDOSDir;
+  if Dir = '' then Exit;
+  Result := FileExists(Dir + 'jemmex.exe');
+end;
+
+function DosZipAvailable: Boolean;
+begin
+  Result := GetDoszipDir <> '';
+end;
+
+procedure AddSoundConfig(const St: TStringList; const Pre, Add: string;
+  const Game: TGameProfile);
+var
+  G: TGameProfile;
+  Owned: Boolean;
+begin
+  Owned := Game = nil;
+  if Owned then
+    G := TGameProfile.Create
+  else
+    G := Game;
+  try
+    if G.IniReadBool('mixer', 'nosound', False) then Exit;
+    St.Add(Pre + 'SET BLASTER=A' +
+      G.IniReadString('sblaster', 'sbbase', '220') +
+      ' I' + IntToStr(G.IniReadInteger('sblaster', 'irq', 7)) +
+      ' D' + IntToStr(G.IniReadInteger('sblaster', 'dma', 1)) +
+      ' H' + IntToStr(G.IniReadInteger('sblaster', 'hdma', 5)) +
+      ' P330 T6' + Add);
+    if G.IniReadBool('gus', 'gus', False) then
+      St.Add(Pre + 'SET ULTRASND=' +
+        G.IniReadString('gus', 'gusbase', '240') + ',' +
+        IntToStr(G.IniReadInteger('gus', 'dma1', 1)) + ',' +
+        IntToStr(G.IniReadInteger('gus', 'dma1', 1)) + ',' +
+        IntToStr(G.IniReadInteger('gus', 'irq1', 5)) + ',' +
+        IntToStr(G.IniReadInteger('gus', 'irq1', 5)) + Add);
+  finally
+    if Owned then G.Free;
+  end;
+end;
+
+function DiskImageCreatorRunDOSBoxCommandsOnFloppyImage(
+  const ImageFileName: string; Autoexec, AdditionalFolders: TStringList): Boolean;
+var
+  FreeDOSDir, DoszipDir, Err: string;
+  P: TGameProfile;
+  i, Add: Integer;
+begin
+  Result := False;
+  FreeDOSDir := GetFreeDOSDir;
+  if FreeDOSDir = '' then Exit;
+  DoszipDir := GetDoszipDir;
+  P := BaseProfile(PrgSetup.BaseDir);
+  try
+    P.Mounts.Add(FreeDOSDir + ';DRIVE;C;False;;250');
+    P.Mounts.Add(ImageFileName + ';FLOPPYIMAGE;A;;;');
+    if DoszipDir <> '' then
+      P.Mounts.Add(DoszipDir + ';DRIVE;D;False;;250');
+    if DoszipDir <> '' then Add := 1 else Add := 0;
+    if AdditionalFolders <> nil then
+      for i := 0 to AdditionalFolders.Count - 1 do
+        P.Mounts.Add(AdditionalFolders[i] + ';DRIVE;' +
+          Chr(Ord('D') + i + Add) + ';False;;1000');
+    if Autoexec <> nil then
+      P.Autoexec := Autoexec.Text;
+    P.Cycles := 'max';
+    Result := RunTempDOSBox(P, 120000, Err);
+  finally
+    P.Free;
+  end;
+end;
+
+function DiskImageCreatorRunDOSBoxCommandsOnHDImage(
+  const ImageFileName: string; Autoexec, AdditionalFolders: TStringList): Boolean;
+var
+  FreeDOSDir, DoszipDir, Err: string;
+  P: TGameProfile;
+  i, Add: Integer;
+begin
+  Result := False;
+  FreeDOSDir := GetFreeDOSDir;
+  if FreeDOSDir = '' then Exit;
+  DoszipDir := GetDoszipDir;
+  P := BaseProfile(PrgSetup.BaseDir);
+  try
+    P.Mounts.Add(FreeDOSDir + ';DRIVE;C;False;;250');
+    P.Mounts.Add(ImageFileName + ';IMAGE;D;;;' +
+      GetGeometryFromFile(ImageFileName));
+    if DoszipDir <> '' then
+      P.Mounts.Add(DoszipDir + ';DRIVE;E;False;;250');
+    if DoszipDir <> '' then Add := 1 else Add := 0;
+    if AdditionalFolders <> nil then
+      for i := 0 to AdditionalFolders.Count - 1 do
+        P.Mounts.Add(AdditionalFolders[i] + ';DRIVE;' +
+          Chr(Ord('E') + i + Add) + ';False;;1000');
+    if Autoexec <> nil then
+      P.Autoexec := Autoexec.Text;
+    P.Cycles := 'max';
+    Result := RunTempDOSBox(P, 120000, Err);
+  finally
+    P.Free;
+  end;
+end;
+
+function DiskImageCreatorUpgradeFloppy(const Cylinders, Heads, SPT: Integer;
+  const ImageFileName: string; const Upgrades: TDiskImageCreatorUpgrades;
+  const CopyFolders, CopyFoldersDest: TStringList;
+  const AutoexecAdd: TStringList; const Game: TGameProfile): Boolean;
+var
+  St: TStringList;
+  lh, CtMouseParameters: string;
+  i: Integer;
+  C: Char;
+begin
+  Result := False;
+  if dicuMakeBootable in Upgrades then
+  begin
+    try
+      WriteFloppyBootSector(Cylinders, Heads, SPT, ImageFileName);
+    except
+      Exit;
+    end;
+  end;
+  St := TStringList.Create;
+  try
+    if (dicuCopyFolder in Upgrades) and (CopyFolders <> nil) then
+      for i := 0 to CopyFolders.Count - 1 do
+      begin
+        C := Chr(Ord('D') + i);
+        if (CopyFoldersDest <> nil) and (CopyFoldersDest.Count > i) then
+        begin
+          St.Add('mkdir A:\' + CopyFoldersDest[i]);
+          St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* A:\' +
+            CopyFoldersDest[i] + '\ /S');
+        end
+        else
+          St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* A:\ /S');
+      end;
+    if dicuMakeBootable in Upgrades then
+    begin
+      St.Add('copy C:\kernel.sys A:\');
+      St.Add('copy C:\command.com A:\');
+      St.Add('echo LASTDRIVE=Z > A:\config.sys');
+      AddSoundConfig(St, 'echo ', ' >> A:\config.sys', Game);
+      St.Add('echo BUFFERS=20 >> A:\config.sys');
+      St.Add('echo FILES=40 >> A:\config.sys');
+      St.Add('echo country=' +
+        LangStr('GameSetup', 'Country.Default', '001') + ' >> A:\config.sys');
+      St.Add('echo set COMSPEC=C:\COMMAND.COM > A:\autoexec.bat');
+      St.Add('echo set temp=A:\ >> A:\autoexec.bat');
+      St.Add('echo set tmp=A:\ >> A:\autoexec.bat');
+      St.Add('echo set dircmd=/ogn >> A:\autoexec.bat');
+      if dicuMemoryManager in Upgrades then
+      begin
+        if dicuUseFD11Tools in Upgrades then
+          St.Add('copy C:\jemmex.exe A:\')
+        else
+        begin
+          St.Add('copy C:\himem.exe A:\');
+          St.Add('copy C:\emm386.exe A:\');
+        end;
+        St.Add('copy C:\mem.exe A:\');
+        St.Add('echo dos=high,umb >> A:\config.sys');
+        St.Add('echo DOSDATA=UMB >> A:\config.sys');
+        if dicuUseFD11Tools in Upgrades then
+          St.Add('echo devicehigh=jemmex.exe I=c800-dfff >> A:\config.sys')
+        else
+        begin
+          St.Add('echo device=himem.exe >> A:\config.sys');
+          St.Add('echo devicehigh=emm386.exe >> A:\config.sys');
+        end;
+        St.Add('echo SHELLHIGH=A:\COMMAND.COM /E:256 /P >> A:\config.sys');
+        lh := 'lh ';
+      end
+      else
+      begin
+        lh := '';
+        St.Add('echo. > A:\config.sys');
+      end;
+      if dicuKeyboardDriver in Upgrades then
+      begin
+        St.Add('copy C:\display.exe A:\');
+        St.Add('copy C:\mode.com A:\');
+        St.Add('copy C:\CPI\' + GetCPIFileName + '.CPX A:\');
+        St.Add('echo ' + lh + 'display CON=(EGA,' + GetCodepageValue +
+          ',1) >> A:\Autoexec.bat');
+        St.Add('echo mode CON CP PREP=((' + GetCodepageValue + ') ' +
+          GetCPIFileName + '.CPX) >> A:\Autoexec.bat');
+        St.Add('echo ' + lh + 'mode CON CP SEL=' + GetCodepageValue +
+          ' >> A:\Autoexec.bat');
+        St.Add('echo ' + lh + 'keyb ' + GetKeyboardLayoutCode + ',' +
+          GetCodepageValue + ' >> A:\Autoexec.bat');
+        St.Add('copy C:\keyb.exe A:\');
+        St.Add('copy C:\keyboard.sys A:\');
+        St.Add('copy C:\keybrd2.sys A:\');
+        St.Add('copy C:\keybrd3.sys A:\');
+      end;
+      if dicuMouseDriver in Upgrades then
+      begin
+        CtMouseParameters := '';
+        if dicuSwapMouseButtons in Upgrades then
+          CtMouseParameters := CtMouseParameters + ' /L';
+        if dicuForce2ButtonMouseMode in Upgrades then
+          CtMouseParameters := CtMouseParameters + ' /Y';
+        St.Add('echo ' + lh + 'ctmouse.exe' + CtMouseParameters +
+          ' >> A:\Autoexec.bat');
+        St.Add('copy C:\ctmouse.exe A:\');
+      end;
+    end;
+    if dicuDiskTools in Upgrades then
+    begin
+      St.Add('copy C:\chkdsk.exe A:\');
+      St.Add('copy C:\fdisk.exe A:\');
+      St.Add('copy C:\format.exe A:\');
+      St.Add('copy C:\sys.com A:\');
+      St.Add('copy C:\bootlace.com A:\');
+      St.Add('copy C:\grldr A:\');
+      St.Add('copy C:\bootfix.com A:\');
+    end;
+    if (dicuAutoexecAddLines in Upgrades) and (AutoexecAdd <> nil) then
+      for i := 0 to AutoexecAdd.Count - 1 do
+        St.Add('echo ' + AutoexecAdd[i] + ' >> A:\Autoexec.bat');
+    if dicuEditor in Upgrades then
+      St.Add('copy C:\edit.* A:\');
+    if dicuDoszip in Upgrades then
+    begin
+      St.Add('copy D:\dz.exe A:\');
+      St.Add('copy D:\dz.dll A:\');
+      St.Add('copy D:\doszip.txt A:\');
+    end;
+    St.Add('exit');
+    Result := DiskImageCreatorRunDOSBoxCommandsOnFloppyImage(
+      ImageFileName, St, CopyFolders);
+  finally
+    St.Free;
+  end;
+end;
+
+function DiskImageCreatorFloppyForHDSetup(const ImageFileName: string): Boolean;
+var
+  St: TStringList;
+begin
+  Result := False;
+  if not DiskImageCreatorFloppy(80, 2, 18, ImageFileName, True) then Exit;
+  try
+    WriteFloppyBootSector(80, 2, 18, ImageFileName);
+  except
+    Exit;
+  end;
+  St := TStringList.Create;
+  try
+    St.Add('copy C:\kernel.sys A:\');
+    St.Add('copy C:\command.com A:\');
+    St.Add('copy C:\fdisk.exe A:\');
+    St.Add('copy C:\sys.com A:\');
+    St.Add('copy C:\bootlace.com A:\');
+    St.Add('copy C:\grldr A:\');
+    St.Add('echo default 0 > A:\menu.lst');
+    St.Add('echo timeout 0 >> A:\menu.lst');
+    St.Add('echo title FreeDOS >> A:\menu.lst');
+    St.Add('echo root (hd0,0) >> A:\menu.lst');
+    St.Add('echo chainloader (hd0,0)/kernel.sys >> A:\menu.lst');
+    St.Add('echo boot >> A:\menu.lst');
+    St.Add('echo. > A:\config.sys');
+    St.Add('echo bootlace 0x80 > A:\Autoexec.bat');
+    St.Add('echo sys C: >> A:\Autoexec.bat');
+    St.Add('echo copy grldr C: >> A:\Autoexec.bat');
+    St.Add('echo copy menu.lst C: >> A:\Autoexec.bat');
+    St.Add('echo fdisk /reboot >> A:\Autoexec.bat');
+    St.Add('exit');
+    Result := DiskImageCreatorRunDOSBoxCommandsOnFloppyImage(
+      ImageFileName, St, nil);
+  finally
+    St.Free;
+  end;
+end;
+
+function DiskImageCreatorRunBootdiskOnHD(const ImageFileName,
+  FloppyFileName: string): Boolean;
+var
+  P: TGameProfile;
+  Err: string;
+begin
+  Result := False;
+  P := BaseProfile(PrgSetup.BaseDir);
+  try
+    P.Mounts.Add(ImageFileName + ';IMAGE;2;;;' +
+      GetGeometryFromFile(ImageFileName));
+    P.AutoexecBootImage := FloppyFileName;
+    P.Cycles := 'max';
+    Result := RunTempDOSBox(P, 120000, Err);
+  finally
+    P.Free;
+  end;
+end;
+
+function DiskImageCreatorUpgradeHD(const ImageFileName: string;
+  const Upgrades: TDiskImageCreatorUpgrades;
+  const CopyFolders, CopyFoldersDest: TStringList;
+  const AutoexecAdd: TStringList; const Game: TGameProfile): Boolean;
+var
+  TempFloppyImage, Err: string;
+  St, St2: TStringList;
+  lh, CtMouseParameters: string;
+  i, j, Add: Integer;
+  C: Char;
+begin
+  Result := False;
+  if dicuMakeBootable in Upgrades then
+  begin
+    TempFloppyImage := IncludeTrailingPathDelimiter(GetTempDir) +
+      'DFR-Floppy-Bootimage.img';
+    if not DiskImageCreatorFloppyForHDSetup(TempFloppyImage) then Exit;
+    try
+      if not DiskImageCreatorRunBootdiskOnHD(ImageFileName, TempFloppyImage) then
+        Exit;
+    finally
+      if FileExists(TempFloppyImage) then SysUtils.DeleteFile(TempFloppyImage);
+    end;
+  end;
+
+  St := TStringList.Create;
+  try
+    if dicuMakeBootable in Upgrades then
+    begin
+      St.Add('echo LASTDRIVE=Z > D:\config.sys');
+      AddSoundConfig(St, 'echo ', ' >> D:\config.sys', Game);
+      St.Add('echo BUFFERS=20 >> D:\config.sys');
+      St.Add('echo FILES=40 >> D:\config.sys');
+      St.Add('echo country=' +
+        LangStr('GameSetup', 'Country.Default', '001') + ' >> D:\config.sys');
+      St.Add('echo set COMSPEC=C:\COMMAND.COM > D:\autoexec.bat');
+      St.Add('echo set temp=C:\ >> D:\autoexec.bat');
+      St.Add('echo set tmp=C:\ >> D:\autoexec.bat');
+      St.Add('echo set dircmd=/ogn >> D:\autoexec.bat');
+      if dicuMemoryManager in Upgrades then
+      begin
+        if dicuUseFD11Tools in Upgrades then
+          St.Add('copy C:\jemmex.exe D:\')
+        else
+        begin
+          St.Add('copy C:\himem.exe D:\');
+          St.Add('copy C:\emm386.exe D:\');
+        end;
+        St.Add('copy C:\mem.exe D:\');
+        St.Add('echo dos=high,umb >> D:\config.sys');
+        St.Add('echo DOSDATA=UMB >> D:\config.sys');
+        if dicuUseFD11Tools in Upgrades then
+          St.Add('echo devicehigh=jemmex.exe I=c800-dfff >> D:\config.sys')
+        else
+        begin
+          St.Add('echo device=himem.exe >> D:\config.sys');
+          St.Add('echo devicehigh=emm386.exe >> D:\config.sys');
+        end;
+        St.Add('echo SHELLHIGH=C:\COMMAND.COM /E:256 /P >> D:\config.sys');
+        lh := 'lh ';
+      end
+      else
+        lh := '';
+      if dicuKeyboardDriver in Upgrades then
+      begin
+        St.Add('copy C:\display.exe D:\');
+        St.Add('copy C:\mode.com D:\');
+        St.Add('copy C:\CPI\' + GetCPIFileName + '.CPX D:\');
+        St.Add('echo ' + lh + 'display CON=(EGA,' + GetCodepageValue +
+          ',1) >> D:\Autoexec.bat');
+        St.Add('echo mode CON CP PREP=((' + GetCodepageValue + ') ' +
+          GetCPIFileName + '.CPX) >> D:\Autoexec.bat');
+        St.Add('echo ' + lh + 'mode CON CP SEL=' + GetCodepageValue +
+          ' >> D:\Autoexec.bat');
+        St.Add('echo ' + lh + 'keyb ' + GetKeyboardLayoutCode + ',' +
+          GetCodepageValue + ' >> D:\Autoexec.bat');
+        St.Add('copy C:\keyb.exe D:\');
+        St.Add('copy C:\keyboard.sys D:\');
+        St.Add('copy C:\keybrd2.sys D:\');
+        St.Add('copy C:\keybrd3.sys D:\');
+      end;
+      if dicuMouseDriver in Upgrades then
+      begin
+        CtMouseParameters := '';
+        if dicuSwapMouseButtons in Upgrades then
+          CtMouseParameters := CtMouseParameters + ' /L';
+        if dicuForce2ButtonMouseMode in Upgrades then
+          CtMouseParameters := CtMouseParameters + ' /Y';
+        St.Add('echo ' + lh + 'ctmouse.exe' + CtMouseParameters +
+          ' >> D:\Autoexec.bat');
+        St.Add('copy C:\ctmouse.exe D:\');
+      end;
+    end;
+    if (dicuAutoexecAddLines in Upgrades) and (AutoexecAdd <> nil) then
+      for i := 0 to AutoexecAdd.Count - 1 do
+        St.Add('echo ' + AutoexecAdd[i] + ' >> D:\Autoexec.bat');
+    if dicuDiskTools in Upgrades then
+    begin
+      St.Add('copy C:\chkdsk.exe D:\');
+      St.Add('copy C:\fdisk.exe D:\');
+      St.Add('copy C:\format.exe D:\');
+      St.Add('copy C:\sys.com D:\');
+      St.Add('copy C:\bootlace.com D:\');
+      St.Add('copy C:\grldr D:\');
+      St.Add('copy C:\bootfix.com D:\');
+    end;
+    if dicuEditor in Upgrades then
+      St.Add('copy C:\edit.* D:\');
+    if dicuDoszip in Upgrades then
+    begin
+      St.Add('copy E:\dz.exe D:\');
+      St.Add('copy E:\dz.dll D:\');
+      St.Add('copy E:\doszip.txt D:\');
+    end;
+    St2 := TStringList.Create;
+    try
+      if GetDoszipDir <> '' then Add := 1 else Add := 0;
+      if (dicuCopyFolder in Upgrades) and (CopyFolders <> nil) and
+         (CopyFoldersDest <> nil) then
+      begin
+        for i := 0 to Min(7, CopyFolders.Count - 1) do
+        begin
+          C := Chr(Ord('E') + i + Add);
+          St2.Add(CopyFolders[i]);
+          if CopyFoldersDest.Count > i then
+          begin
+            St.Add('mkdir D:\' + CopyFoldersDest[i]);
+            St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* D:\' +
+              CopyFoldersDest[i] + '\ /S');
+          end
+          else
+            St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* D:\ /S');
+        end;
+      end;
+      if St.Count > 0 then
+      begin
+        St.Add('exit');
+        if not DiskImageCreatorRunDOSBoxCommandsOnHDImage(
+          ImageFileName, St, St2) then Exit;
+      end;
+      if (CopyFolders <> nil) and (CopyFoldersDest <> nil) then
+      begin
+        j := 8;
+        while CopyFolders.Count > j do
+        begin
+          St.Clear;
+          St2.Clear;
+          for i := j to Min(7 + j, CopyFolders.Count - 1) do
+          begin
+            C := Chr(Ord('E') + i - j + Add);
+            St2.Add(CopyFolders[i]);
+            if CopyFoldersDest.Count > i then
+            begin
+              St.Add('mkdir D:\' + CopyFoldersDest[i]);
+              St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* D:\' +
+                CopyFoldersDest[i] + '\ /S');
+            end
+            else
+              St.Add('C:\4DOS.COM /C COPY ' + C + ':\*.* D:\ /S');
+          end;
+          St.Add('exit');
+          if not DiskImageCreatorRunDOSBoxCommandsOnHDImage(
+            ImageFileName, St, St2) then Exit;
+          Inc(j, 8);
+        end;
+      end;
+    finally
+      St2.Free;
+    end;
+  finally
+    St.Free;
+  end;
+  Result := True;
+end;
+
+function DiskImageCreatorUpgrade(const ImageFileName: string;
+  IsHDImage: Boolean; Upgrades: TDiskImageCreatorUpgrades;
+  CopyFolders: TStringList; CopyFoldersDest: TStringList;
+  AutoexecAdd: TStringList; Game: TGameProfile;
+  FloppyCylinders: Integer; FloppyHeads: Integer;
+  FloppySPT: Integer): Boolean;
+begin
+  if IsHDImage then
+    Result := DiskImageCreatorUpgradeHD(ImageFileName, Upgrades,
+      CopyFolders, CopyFoldersDest, AutoexecAdd, Game)
+  else
+    Result := DiskImageCreatorUpgradeFloppy(FloppyCylinders, FloppyHeads,
+      FloppySPT, ImageFileName, Upgrades, CopyFolders, CopyFoldersDest,
+      AutoexecAdd, Game);
+end;
+
+function CalcSektorByteSize(const Dir: string; const Files: array of string;
+  ClusterSize: Integer): Integer;
+var
+  i: Integer;
+  Rec: TSearchRec;
+  J: Integer;
+begin
+  Result := 0;
+  for i := Low(Files) to High(Files) do
+  begin
+    J := FindFirst(IncludeTrailingPathDelimiter(Dir) + Files[i],
+      faAnyFile, Rec);
+    try
+      if J = 0 then
+      begin
+        Inc(Result, (Rec.Size div ClusterSize) * ClusterSize);
+        if Rec.Size mod ClusterSize <> 0 then Inc(Result, ClusterSize);
+      end;
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+function FolderSizeClustered(const Folder: string;
+  ClusterSize: Integer): Integer;
+var
+  Rec: TSearchRec;
+  I: Integer;
+begin
+  Result := 0;
+  I := FindFirst(IncludeTrailingPathDelimiter(Folder) + '*.*',
+    faAnyFile, Rec);
+  try
+    while I = 0 do
+    begin
+      if (Rec.Attr and faDirectory) <> 0 then
+      begin
+        if (Rec.Name <> '') and (Rec.Name <> '.') and (Rec.Name <> '..') then
+          Inc(Result, FolderSizeClustered(
+            IncludeTrailingPathDelimiter(Folder) + Rec.Name, ClusterSize));
+      end
+      else
+      begin
+        Inc(Result, (Rec.Size div ClusterSize) * ClusterSize);
+        if Rec.Size mod ClusterSize <> 0 then Inc(Result, ClusterSize);
+      end;
+      I := FindNext(Rec);
+    end;
+  finally
+    FindClose(Rec);
+  end;
+end;
+
+function GetClusterSizeForSize(Size: Integer): Integer;
+begin
+  case Size div 1024 div 1024 of
+    1..32: Result := 1;
+    33..64: Result := 2;
+    65..128: Result := 4;
+    129..256: Result := 8;
+    257..512: Result := 16;
+  else
+    Result := 32;
+  end;
+  Result := Result * 512;
+end;
+
+function DiskImageCreatorUpgradeSizeInt(IsHDImage: Boolean;
+  Upgrades: TDiskImageCreatorUpgrades; CopyFolders: TStringList;
+  ClusterSize: Integer): Integer;
+var
+  FreeDOS, Doszip: string;
+  i: Integer;
+begin
+  Result := 0;
+  FreeDOS := '';
+  if PrgSetup <> nil then
+    FreeDOS := Trim(PrgSetup.PathToFREEDOS);
+  if FreeDOS <> '' then
+    FreeDOS := IncludeTrailingPathDelimiter(
+      MakeAbsPath(FreeDOS, PrgSetup.BaseDir));
+  if (FreeDOS <> '') and DirectoryExists(FreeDOS) then
+  begin
+    if dicuMakeBootable in Upgrades then
+    begin
+      Inc(Result, CalcSektorByteSize(FreeDOS,
+        ['kernel.sys', 'command.com'], ClusterSize));
+      if IsHDImage then
+        Inc(Result, CalcSektorByteSize(FreeDOS, ['grldr'], ClusterSize) +
+          ClusterSize);
+      Inc(Result, ClusterSize);
+      if dicuUseFD11Tools in Upgrades then
+      begin
+        if dicuMemoryManager in Upgrades then
+          Inc(Result, CalcSektorByteSize(FreeDOS,
+            ['jemmex.exe', 'mem.exe'], ClusterSize));
+      end
+      else if dicuMemoryManager in Upgrades then
+        Inc(Result, CalcSektorByteSize(FreeDOS,
+          ['himem.exe', 'emm386.exe', 'mem.exe'], ClusterSize));
+      if dicuKeyboardDriver in Upgrades then
+        Inc(Result, CalcSektorByteSize(FreeDOS,
+          ['keyb.exe', 'keyboard.sys', 'keybrd2.sys', 'keybrd3.sys',
+           'mode.com', 'display.exe',
+           'CPI/' + GetCPIFileName + '.CPX'], ClusterSize));
+      if dicuMouseDriver in Upgrades then
+        Inc(Result, CalcSektorByteSize(FreeDOS,
+          ['ctmouse.exe'], ClusterSize));
+      if (dicuKeyboardDriver in Upgrades) or (dicuMouseDriver in Upgrades) then
+        Inc(Result, ClusterSize);
+    end;
+    if dicuDiskTools in Upgrades then
+    begin
+      Inc(Result, CalcSektorByteSize(FreeDOS,
+        ['chkdsk.exe', 'fdisk.exe', 'format.exe', 'sys.com',
+         'bootlace.com', 'bootfix.com'], ClusterSize));
+      if (not IsHDImage) or (not (dicuMakeBootable in Upgrades)) then
+        Inc(Result, CalcSektorByteSize(FreeDOS, ['grldr'], ClusterSize));
+    end;
+    if dicuEditor in Upgrades then
+      Inc(Result, CalcSektorByteSize(FreeDOS,
+        ['edit.exe', 'edit.hlp', 'edit.cfg'], ClusterSize));
+  end;
+
+  Doszip := '';
+  if PrgSetup <> nil then
+    Doszip := Trim('.\VirtualHD\Doszip\');
+  if Doszip <> '' then
+    Doszip := IncludeTrailingPathDelimiter(
+      MakeAbsPath(Doszip, PrgSetup.BaseDir));
+  if (Doszip <> '') and DirectoryExists(Doszip) then
+  begin
+    if dicuDoszip in Upgrades then
+      Inc(Result, CalcSektorByteSize(Doszip,
+        ['doszip.txt', 'dz.dll', 'dz.exe'], ClusterSize));
+  end;
+
+  if (dicuCopyFolder in Upgrades) and (CopyFolders <> nil) then
+    for i := 0 to CopyFolders.Count - 1 do
+      Inc(Result, FolderSizeClustered(
+        MakeAbsPath(CopyFolders[i], PrgSetup.BaseDir), ClusterSize));
+end;
+
+function DiskImageCreatorUpgradeSize(IsHDImage: Boolean;
+  Upgrades: TDiskImageCreatorUpgrades; CopyFolders: TStringList;
+  AddMB: Integer): Integer;
+var
+  ClusterSize: Integer;
+begin
+  ClusterSize := 512;
+  Result := DiskImageCreatorUpgradeSizeInt(IsHDImage, Upgrades,
+    CopyFolders, ClusterSize) + AddMB * 1024 * 1024;
+  if not IsHDImage then Exit;
+  while ClusterSize < GetClusterSizeForSize(Result) do
+  begin
+    ClusterSize := GetClusterSizeForSize(Result);
+    Result := DiskImageCreatorUpgradeSizeInt(IsHDImage, Upgrades,
+      CopyFolders, ClusterSize) + AddMB * 1024 * 1024;
+  end;
+end;
+
+
+function CreateProfileForImage(const AImageFile, AName,
+  AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
+var
+  CaptureBase, CS: string;
+  i: Integer;
+begin
+  Result := TGameProfile.Create;
+  Result.Name := AName;
+  Result.BaseDir := AProfileBaseDir;
+  if not AIsHD then
+    Result.AutoexecBootImage := MakeRelPath(AImageFile, AProfileBaseDir)
+  else
+  begin
+    Result.Mounts.Add(MakeRelPath(AImageFile, AProfileBaseDir) +
+      ';IMAGE;2;;;' + GetGeometryFromFile(AImageFile));
+    Result.AutoexecBootImage := '2';
+  end;
+  CaptureBase := '';
+  if PrgSetup <> nil then
+    CaptureBase := MakeAbsPath(PrgSetup.CaptureDefaultPath, PrgSetup.BaseDir);
+  if CaptureBase = '' then
+    CaptureBase := IncludeTrailingPathDelimiter(AProfileBaseDir) +
+      'Capture' + PathDelim;
+  CS := IncludeTrailingPathDelimiter(CaptureBase) +
+    MakeFileSysOKFolderName(AName) + PathDelim;
+  i := 0;
+  while ((PrgSetup = nil) or (not PrgSetup.IgnoreDirectoryCollisions)) and
+        DirectoryExists(MakeAbsPath(CS, AProfileBaseDir)) do
+  begin
+    Inc(i);
+    CS := IncludeTrailingPathDelimiter(CaptureBase) +
+      MakeFileSysOKFolderName(AName) + IntToStr(i) + PathDelim;
+  end;
+  Result.CaptureDir := MakeRelPath(CS, AProfileBaseDir);
 end;
 
 end.

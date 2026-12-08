@@ -1,11 +1,13 @@
 unit CreateImageFormUnit;
 
 { Create image dijalog - pandan oracle CreateImageUnit.pas
-  (Floppy/HD tabovi). Bootable/FreeDOS nadogradnje i
-  CreateProfile opcija nisu portovane (trebaju FreeDOS
-  fajlove; vidi TODO). FAT checkbox: mkfs.vfat ako je
-  dostupan, inace pouzdani plain fallback u
-  CreateImageToolsUnit. }
+  (Floppy/HD tabovi): format/FAT, bootable + FreeDOS nadogradnje
+  (tastatura/mis/memorijski menadzer/disk alatke/editor/DosZip)
+  i CreateProfile checkbox (novi profil za boot sliku preko
+  NewProfileFromImageCreator). WriteToFloppy i ISO/Expand/
+  BuildImage dijalazi nisu portovani (odlozeno u TODO). FAT:
+  mkfs.vfat ako je dostupan, inace nas deterministicki FAT
+  formatter iz CreateImageToolsUnit. }
 
 {$mode objfpc}{$H+}
 
@@ -13,14 +15,22 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Buttons, ComCtrls, Spin;
+  Buttons, ComCtrls, Spin, GameProfileUnit;
 
-{ Prikazuje dijalog; vraca putanju kreiranog fajla ili ''. }
-function ShowCreateImageDialog(AOwner: TComponent): string;
+var
+  { Oracle NewProfileFromImageCreator: profil napravljen iz dijaloga
+    (CreateProfile checkbox); main forma ga snima i dodaje u listu. }
+  NewProfileFromImageCreator: TGameProfile = nil;
+
+{ Prikazuje dijalog; vraca putanju kreiranog fajla ili ''.
+  AProfileBaseDir = folder u odnosu na koji se racunaju relativne putanje
+  novog profila (kod nas roditelj Confs foldera). }
+function ShowCreateImageDialog(AOwner: TComponent;
+  const AProfileBaseDir: string = ''): string;
 { I5 batch 15b: slika iz foldera / ekstrakcija slike u folder.
-  Bootable/FreeDOS opcije i WriteToFloppy iz oracle dijaloga
-  nisu portovane (odlozeno u TODO); jezgro ide preko
-  ImageFromFolder/ExtractImageToFolder iz CreateImageToolsUnit. }
+  WriteToFloppy iz oracle dijaloga nije portovan (odlozeno u
+  TODO); jezgro ide preko ImageFromFolder/ExtractImageToFolder
+  iz CreateImageToolsUnit. }
 function ShowImageFromFolderDialog(AOwner: TComponent): Boolean;
 function ShowExtractImageDialog(AOwner: TComponent): Boolean;
 
@@ -28,7 +38,7 @@ implementation
 
 uses
   PrgSetupUnit, LanguageSetupUnit, DialogIconsUnit, CreateImageToolsUnit,
-  LclIntf;
+  DosBoxUnit, LclIntf;
 
 type
   TCreateImageForm = class(TForm)
@@ -41,16 +51,27 @@ type
     FHDGeoLbl: TLabel;
     FFileEdit: TEdit;
     FFatChk: TCheckBox;
+    FMakeBootableChk: TCheckBox;
+    FKeyboardChk: TCheckBox;
+    FMouseChk: TCheckBox;
+    FMemMgrChk: TCheckBox;
+    FDiskToolsChk: TCheckBox;
+    FEditChk: TCheckBox;
+    FDoszipChk: TCheckBox;
+    FCreateProfileChk: TCheckBox;
+    FNeedFreeDOSLbl: TLabel;
+    FProfileBaseDir: string;
     procedure TypeChange(Sender: TObject);
     procedure DataChange(Sender: TObject);
     procedure HDSizeChange(Sender: TObject);
     procedure BrowseClick(Sender: TObject);
+    procedure FormatChange(Sender: TObject);
     procedure OkClick(Sender: TObject);
     procedure HelpClick(Sender: TObject);
     procedure CalcFloppySize;
     procedure OpenHelpPageLocal(const APageFile: string);
   public
-    constructor Create(AOwner: TComponent);
+    constructor Create(AOwner: TComponent; const AProfileBaseDir: string);
     function Execute: string;
   end;
 
@@ -166,29 +187,60 @@ begin
   OpenHelpPageLocal('ExtrasImagesCreateImage.html');
 end;
 
+procedure TCreateImageForm.FormatChange(Sender: TObject);
+begin
+  FMakeBootableChk.Enabled := FFatChk.Checked;
+  FDiskToolsChk.Enabled := FFatChk.Checked;
+  FEditChk.Enabled := FFatChk.Checked;
+  FDoszipChk.Enabled := FFatChk.Checked and DosZipAvailable;
+  FKeyboardChk.Enabled := FMakeBootableChk.Enabled and FMakeBootableChk.Checked;
+  FMouseChk.Enabled := FMakeBootableChk.Enabled and FMakeBootableChk.Checked;
+  FMemMgrChk.Enabled := FMakeBootableChk.Enabled and FMakeBootableChk.Checked;
+  FCreateProfileChk.Enabled := FMakeBootableChk.Enabled and FMakeBootableChk.Checked;
+end;
+
 procedure TCreateImageForm.OkClick(Sender: TObject);
 var
-  FileName: string;
-  C, H, S, MB: Integer;
-  Ok: Boolean;
+  FileName, AbsFile, BaseDir, S: string;
+  C, H, SPT, MB, Needed, Available: Integer;
+  IsHD, Ok: Boolean;
+  Upgrades: TDiskImageCreatorUpgrades;
 begin
   FileName := Trim(FFileEdit.Text);
   if FileName = '' then
   begin
-    ShowMessage('Please enter a file name.');
+    ShowMessage(LangStr('Messages', 'NoFileName', 'No filename was given.'));
     Exit;
   end;
-  if FPageControl.ActivePageIndex = 0 then
+  if ExtractFileExt(FileName) = '' then
+    FileName := FileName + '.img';
+  BaseDir := '';
+  if PrgSetup <> nil then BaseDir := PrgSetup.BaseDir;
+  AbsFile := MakeAbsPath(FileName, BaseDir);
+  if FileExists(AbsFile) then
+  begin
+    if MessageDlg(Format(LangStr('Messages', 'ConfirmationOverwriteFile',
+        'There is already a file named %s. Do you want to overwrite the existing file ?'),
+        [AbsFile]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+    if not SysUtils.DeleteFile(AbsFile) then
+    begin
+      ShowMessage('Could not delete the existing file:' + LineEnding + AbsFile);
+      Exit;
+    end;
+  end;
+
+  IsHD := FPageControl.ActivePageIndex = 1;
+  C := 80; H := 2; SPT := 18; MB := 0;
+  if not IsHD then
   begin
     C := StrToIntDef(Trim(FCyl.Text), 0);
     H := StrToIntDef(Trim(FHeads.Text), 0);
-    S := StrToIntDef(Trim(FSPT.Text), 0);
-    if (C <= 0) or (H <= 0) or (S <= 0) then
+    SPT := StrToIntDef(Trim(FSPT.Text), 0);
+    if (C <= 0) or (H <= 0) or (SPT <= 0) then
     begin
       ShowMessage('Please enter valid floppy geometry values.');
       Exit;
     end;
-    Ok := DiskImageCreatorFloppy(C, H, S, FileName, FFatChk.Checked);
   end
   else
   begin
@@ -198,17 +250,75 @@ begin
       ShowMessage('Please enter a valid HD image size (1-1000 MB).');
       Exit;
     end;
-    Ok := DiskImageCreatorHD(MB, FileName, FFatChk.Checked);
   end;
+
+  Upgrades := [];
+  if FFatChk.Checked then
+  begin
+    if FMakeBootableChk.Checked then Include(Upgrades, dicuMakeBootable);
+    if FKeyboardChk.Enabled and FKeyboardChk.Checked then
+      Include(Upgrades, dicuKeyboardDriver);
+    if FMouseChk.Enabled and FMouseChk.Checked then
+      Include(Upgrades, dicuMouseDriver);
+    if FMemMgrChk.Enabled and FMemMgrChk.Checked then
+      Include(Upgrades, dicuMemoryManager);
+    if FDiskToolsChk.Enabled and FDiskToolsChk.Checked then
+      Include(Upgrades, dicuDiskTools);
+    if FEditChk.Enabled and FEditChk.Checked then
+      Include(Upgrades, dicuEditor);
+    if FDoszipChk.Enabled and FDoszipChk.Checked then
+      Include(Upgrades, dicuDoszip);
+    if FD11ToolsAvailable then Include(Upgrades, dicuUseFD11Tools);
+    if Upgrades <> [] then
+    begin
+      Needed := DiskImageCreatorUpgradeSize(IsHD, Upgrades);
+      if IsHD then Available := MB * 1024 * 1024
+      else Available := 512 * C * H * SPT;
+      if Needed > Available then
+      begin
+        ShowMessage(Format(LangStr('ImageFromFolder', 'NotEnoughSpace',
+          'There is not enough space on the disk image to copy the selected files. (%d kb are needed, but only %d kb available.)'),
+          [Needed div 1024, Available div 1024]));
+        Exit;
+      end;
+    end;
+  end;
+
+  if not IsHD then
+    Ok := DiskImageCreatorFloppy(C, H, SPT, AbsFile, FFatChk.Checked)
+  else
+    Ok := DiskImageCreatorHD(MB, AbsFile, FFatChk.Checked);
   if not Ok then
   begin
-    ShowMessage('Could not create the image file:' + LineEnding + FileName);
+    ShowMessage('Could not create the image file:' + LineEnding + AbsFile);
     Exit;
+  end;
+
+  if Upgrades <> [] then
+    if not DiskImageCreatorUpgrade(AbsFile, IsHD, Upgrades, nil, nil, nil,
+      nil, C, H, SPT) then
+    begin
+      ShowMessage('Could not apply the requested options to the image file:' +
+        LineEnding + AbsFile);
+      Exit;
+    end;
+
+  if FCreateProfileChk.Enabled and FCreateProfileChk.Checked then
+  begin
+    S := Format(LangStr('CreateImageForm', 'CreateProfile.Name.Template',
+      'Profile for booting %s'), [ExtractFileName(AbsFile)]);
+    if InputQuery(LangStr('CreateImageForm', 'CreateProfile.Name.Caption',
+        'DOSBox profile for booting the image'),
+      LangStr('CreateImageForm', 'CreateProfile.Name.Prompt',
+        'Name for the profile'), S) then
+      NewProfileFromImageCreator :=
+        CreateProfileForImage(AbsFile, S, FProfileBaseDir, IsHD);
   end;
   ModalResult := mrOk;
 end;
 
-constructor TCreateImageForm.Create(AOwner: TComponent);
+constructor TCreateImageForm.Create(AOwner: TComponent;
+  const AProfileBaseDir: string);
 var
   TabF, TabH: TTabSheet;
   Btn: TBitBtn;
@@ -239,13 +349,33 @@ var
     Result.OnChange := AHandler;
   end;
 
+  function MkCheck(const ACaption: string; ALeft, ATop, AWidth: Integer;
+    AHandler: TNotifyEvent): TCheckBox;
+  begin
+    Result := TCheckBox.Create(Self);
+    Result.Parent := Self;
+    Result.Left := ALeft;
+    Result.Top := ATop;
+    Result.Width := AWidth;
+    Result.Height := 22;
+    Result.Caption := ACaption;
+    Result.OnChange := AHandler;
+  end;
+
 begin
+  FProfileBaseDir := AProfileBaseDir;
+  if FProfileBaseDir = '' then
+  begin
+    if PrgSetup <> nil then FProfileBaseDir := PrgSetup.BaseDir
+    else FProfileBaseDir := FindProgramDir;
+  end;
+
   inherited CreateNew(AOwner);
   Caption := LangStr('CreateImageForm', 'Caption', 'Create image file');
   BorderStyle := bsDialog;
   Position := poScreenCenter;
   Width := 560;
-  Height := 380;
+  Height := 535;
 
   FPageControl := TPageControl.Create(Self);
   FPageControl.Parent := Self;
@@ -329,14 +459,63 @@ begin
   FFatChk.Height := 24;
   FFatChk.Caption := LangStr('CreateImageForm', 'Format',
     'Create a preformated image');
-  FFatChk.Checked := DiskImageCreatorFATAvailable;
-  if not FFatChk.Checked then
-    FFatChk.Hint := 'mkfs.vfat/mkdosfs not found; a plain (unformatted) image will be created.';
+  FFatChk.Checked := True;
+  FFatChk.OnChange := @FormatChange;
+
+  FMakeBootableChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable', 'Make image bootable'),
+    12, 314, 500, @FormatChange);
+  FMakeBootableChk.Checked := True;
+
+  FKeyboardChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithKeyboardDriver',
+    'Use DOSBox default keyboard layout'), 24, 340, 250, nil);
+  FKeyboardChk.Checked := True;
+  FMouseChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithMouseDriver', 'Include mouse driver'),
+    24, 364, 250, nil);
+  FMouseChk.Checked := True;
+  FMemMgrChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithMemoryManager',
+    'Use memory manager on disk image'), 24, 388, 250, nil);
+  FMemMgrChk.Checked := True;
+
+  FDiskToolsChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithDiskUtilities',
+    'Add disk management utilities'), 280, 340, 260, nil);
+  FDiskToolsChk.Checked := True;
+  FEditChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithEdit', 'Add text editor'),
+    280, 364, 260, nil);
+  FEditChk.Checked := True;
+  FDoszipChk := MkCheck(LangStr('CreateImageForm',
+    'MakeDiskImageBootable.WithDosZip', 'Add DosZip file manager'),
+    280, 388, 260, nil);
+  FDoszipChk.Checked := True;
+
+  FCreateProfileChk := MkCheck(LangStr('CreateImageForm', 'CreateProfile',
+    'Create DOSBox profile for booting the image'),
+    24, 414, 500, nil);
+
+  FNeedFreeDOSLbl := TLabel.Create(Self);
+  FNeedFreeDOSLbl.Parent := Self;
+  FNeedFreeDOSLbl.Left := 24;
+  FNeedFreeDOSLbl.Top := 440;
+  FNeedFreeDOSLbl.Width := 510;
+  FNeedFreeDOSLbl.Height := 34;
+  FNeedFreeDOSLbl.WordWrap := True;
+  FNeedFreeDOSLbl.Caption := LangStr('ProfileEditorForm', 'NeedFreeDOS',
+    'This feature uses the FreeDOS command line tools. The FreeDOS directory can be configured in the "DOSBox" section of the setup dialog.');
+  if (PrgSetup <> nil) and DirectoryExists(IncludeTrailingPathDelimiter(
+      MakeAbsPath(Trim(PrgSetup.PathToFREEDOS), PrgSetup.BaseDir))) then
+    FNeedFreeDOSLbl.Font.Color := clGrayText
+  else
+    FNeedFreeDOSLbl.Font.Color := clRed;
 
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 12;
-  Btn.Top := 322;
+  Btn.Top := 480;
   Btn.Width := 90;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Help', 'Help');
@@ -346,7 +525,7 @@ begin
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 340;
-  Btn.Top := 322;
+  Btn.Top := 480;
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'OK', 'OK');
@@ -356,7 +535,7 @@ begin
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 448;
-  Btn.Top := 322;
+  Btn.Top := 480;
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Cancel', 'Cancel');
@@ -365,6 +544,7 @@ begin
 
   TypeChange(Self);
   HDSizeChange(Self);
+  FormatChange(Self);
 end;
 
 function TCreateImageForm.Execute: string;
@@ -374,11 +554,13 @@ begin
     Result := Trim(FFileEdit.Text);
 end;
 
-function ShowCreateImageDialog(AOwner: TComponent): string;
+function ShowCreateImageDialog(AOwner: TComponent;
+  const AProfileBaseDir: string): string;
 var
   F: TCreateImageForm;
 begin
-  F := TCreateImageForm.Create(AOwner);
+  NewProfileFromImageCreator := nil;
+  F := TCreateImageForm.Create(AOwner, AProfileBaseDir);
   try
     Result := F.Execute;
   finally

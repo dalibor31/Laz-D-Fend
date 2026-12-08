@@ -81,6 +81,7 @@ function RenameAllFiles(const Folder, Expression, GameName: string;
   out Err: string): Boolean;
 function ProfileChecksumMismatch(AProfile: TGameProfile; ASetup: Boolean;
   out AStored, AActual: string): Boolean;
+function MakeFileSysOKFolderName(const AName: string): string;
 
 implementation
 
@@ -1821,7 +1822,9 @@ begin
       Lines.Add('IPXNET STARTSERVER ' + IniS('ipx', 'port', '213'));
 
     // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
-    FreeDriveLetters := '---DEFGHIJKLMNOPQRSTUVWXY-';
+    { A,B,C su zauzeti (C = default mount), Y je rezervisan u DOSBox
+      Stagingu (automount resources/drives/y.conf), Z je interni }
+    FreeDriveLetters := '---DEFGHIJKLMNOPQRSTUVWX--';
     if not AProfile.AutoexecOverrideMount then
     begin
       if AProfile.Mounts.Count = 0 then
@@ -2755,8 +2758,10 @@ begin
   if Trim(CleanExe) = '' then
   begin
     { autoexec-only lansiranje (npr. DOSBox output test):
-      bez exe-a ali sa autoexec komandama je dozvoljeno }
-    if Trim(AProfile.Autoexec) = '' then
+      bez exe-a ali sa autoexec komandama je dozvoljeno;
+      boot-image profil ne mora imati autoexec (boot linija je dovoljna) }
+    if (Trim(AProfile.Autoexec) = '') and
+       (Trim(AProfile.AutoexecBootImage) = '') then
     begin
       AError := 'No executable set for profile: ' + AProfile.Name;
       RunLog('FAIL: ' + AError);

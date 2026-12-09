@@ -10,9 +10,11 @@ unit CreateImageToolsUnit;
     mkfs.vfat se koristi ako postoji, inace nas formatter.
   - Bootable/FreeDOS nadogradnje: FreeDOS boot sektor, kopiranje
     FreeDOS alata i ctmouse/keyb/config.sys/autoexec.bat preko
-    DOSBox temp profila (floppy direktno, HD uz temp boot
-    floppy sa grub4dos/bootlace). Kopiranje foldera (CopyFolders)
-    i AutoexecAdd koriste isti put (za ImageFromProfile).
+    DOSBox temp profila. Floppy: WriteFloppyBootSector + DOSBox copy.
+    HD: sys.com u DOSBox shellu pise VBR particije, a sopstveni mali
+    MBR (int 13h CHS) upisujemo direktno (bez boot floppy/fdisk
+    /reboot petlje koja u DOSBox Stagingu restarta proces). Kopiranje
+    foldera (CopyFolders) i AutoexecAdd koriste isti put.
     (DOSBox COPY putanja je ostala i za ISO/CD ekstrakciju,
     tip 2, preko ParseDosDirList.)
   NTFS kompresija (oracle CompressImage) je Windows-only i
@@ -79,6 +81,9 @@ function DosZipAvailable: Boolean;
   capture folder sa IgnoreDirectoryCollisions zastitom. }
 function CreateProfileForImage(const AImageFile, AName,
   AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
+{ Capture folder za novi profil (CaptureDefaultPath + SFN ime, sa
+  IgnoreDirectoryCollisions suffixom); vraca putanju relativnu na BaseDir. }
+function MakeProfileCaptureDir(const AName, AProfileBaseDir: string): string;
 
 implementation
 
@@ -308,6 +313,16 @@ begin
     Ord(AFatBits = 16));
   RootSecs := (ARootEntries * 32) div 512;
   Clusters := (ATotalSec - 1 - 2 * FatSize - RootSecs) div ASecPerClus;
+  { DOSBox (kao i nas TFatFS.Load) odredjuje FAT12/16 po broju
+    klastera, ne po labeli u BPB: mali HD (npr. 3 MB) sa FAT16
+    tabelom bi bio citan kao FAT12 i pokvario fajlove. Zato prebaci
+    na FAT12 kad je klastera <= 4084 i preradunaj velicinu FAT-a. }
+  if (AFatBits >= 16) and (Clusters <= 4084) then
+  begin
+    AFatBits := 12;
+    FatSize := CalcFatSize(ATotalSec, ASecPerClus, ARootEntries, 0);
+    Clusters := (ATotalSec - 1 - 2 * FatSize - RootSecs) div ASecPerClus;
+  end;
   if Clusters < 10 then Exit;
 
   { plain fajl tacne velicine }
@@ -1791,7 +1806,7 @@ begin
         P.Mounts.Add(AdditionalFolders[i] + ';DRIVE;' +
           Chr(Ord('E') + i + Add) + ';False;;1000');
     if Autoexec <> nil then
-      P.Autoexec := Autoexec.Text;
+      P.Autoexec := 'C:' + LineEnding + Autoexec.Text;
     P.Cycles := 'max';
     Result := RunTempDOSBox(P, 120000, Err);
   finally
@@ -1933,61 +1948,42 @@ begin
   end;
 end;
 
-function DiskImageCreatorFloppyForHDSetup(const ImageFileName: string): Boolean;
-var
-  St: TStringList;
-begin
-  Result := False;
-  if not DiskImageCreatorFloppy(80, 2, 18, ImageFileName, True) then Exit;
-  try
-    WriteFloppyBootSector(80, 2, 18, ImageFileName);
-  except
-    Exit;
-  end;
-  St := TStringList.Create;
-  try
-    St.Add('copy C:\kernel.sys A:\');
-    St.Add('copy C:\command.com A:\');
-    St.Add('copy C:\fdisk.exe A:\');
-    St.Add('copy C:\sys.com A:\');
-    St.Add('copy C:\bootlace.com A:\');
-    St.Add('copy C:\grldr A:\');
-    St.Add('echo default 0 > A:\menu.lst');
-    St.Add('echo timeout 0 >> A:\menu.lst');
-    St.Add('echo title FreeDOS >> A:\menu.lst');
-    St.Add('echo root (hd0,0) >> A:\menu.lst');
-    St.Add('echo chainloader (hd0,0)/kernel.sys >> A:\menu.lst');
-    St.Add('echo boot >> A:\menu.lst');
-    St.Add('echo. > A:\config.sys');
-    St.Add('echo bootlace 0x80 > A:\Autoexec.bat');
-    St.Add('echo sys C: >> A:\Autoexec.bat');
-    St.Add('echo copy grldr C: >> A:\Autoexec.bat');
-    St.Add('echo copy menu.lst C: >> A:\Autoexec.bat');
-    St.Add('echo fdisk /reboot >> A:\Autoexec.bat');
-    St.Add('exit');
-    Result := DiskImageCreatorRunDOSBoxCommandsOnFloppyImage(
-      ImageFileName, St, nil);
-  finally
-    St.Free;
-  end;
-end;
+{ Minimalni MBR koji ucita VBR aktivne particije preko CHS citanja
+  (BIOS int 13h AH=02h) i skoci na 0000:7C00. Ne zavisi od GRLDR/bootlace
+  (u FreeDOS folderu na Linuxu bootlace.com zna biti ELF, ne DOS COM) i
+  izbjegava DOSBox Staging restart-petlju pri fdisk /reboot. }
+const
+  HDMBRCode: array[0..90] of Byte = (
+    $FA, $31, $C0, $8E, $D8, $8E, $C0, $8E, $D0, $BC, $00, $7B, $FB, $A0, $BF, $7D,
+    $A2, $00, $05, $A0, $C0, $7D, $A2, $01, $05, $A0, $C1, $7D, $A2, $02, $05, $BE,
+    $00, $7C, $BF, $00, $06, $B9, $00, $01, $FC, $F3, $A5, $EA, $30, $06, $00, $00,
+    $8A, $36, $00, $05, $8A, $0E, $01, $05, $8A, $2E, $02, $05, $B2, $80, $BB, $00,
+    $7C, $B8, $01, $02, $CD, $13, $72, $0F, $81, $3E, $FE, $7D, $55, $AA, $75, $07,
+    $B2, $80, $EA, $00, $7C, $00, $00, $FA, $F4, $EB, $FC
+  );
 
-function DiskImageCreatorRunBootdiskOnHD(const ImageFileName,
-  FloppyFileName: string): Boolean;
+function InstallHDMBR(const AImageFile: string): Boolean;
 var
-  P: TGameProfile;
-  Err: string;
+  F: TFileStream;
+  B: Byte;
 begin
   Result := False;
-  P := BaseProfile(PrgSetup.BaseDir);
   try
-    P.Mounts.Add(ImageFileName + ';IMAGE;2;;;' +
-      GetGeometryFromFile(ImageFileName));
-    P.AutoexecBootImage := FloppyFileName;
-    P.Cycles := 'max';
-    Result := RunTempDOSBox(P, 120000, Err);
-  finally
-    P.Free;
+    F := TFileStream.Create(AImageFile, fmOpenReadWrite);
+    try
+      if F.Size < 512 then Exit;
+      F.Position := 0;
+      F.WriteBuffer(HDMBRCode[0], Length(HDMBRCode));
+      { aktivna particija 0 (standardni MBR/BIOS alati) }
+      B := $80;
+      F.Position := 446;
+      F.WriteBuffer(B, 1);
+      Result := True;
+    finally
+      F.Free;
+    end;
+  except
+    Result := False;
   end;
 end;
 
@@ -1996,30 +1992,22 @@ function DiskImageCreatorUpgradeHD(const ImageFileName: string;
   const CopyFolders, CopyFoldersDest: TStringList;
   const AutoexecAdd: TStringList; const Game: TGameProfile): Boolean;
 var
-  TempFloppyImage, Err: string;
   St, St2: TStringList;
   lh, CtMouseParameters: string;
   i, j, Add: Integer;
   C: Char;
 begin
   Result := False;
-  if dicuMakeBootable in Upgrades then
-  begin
-    TempFloppyImage := IncludeTrailingPathDelimiter(GetTempDir) +
-      'DFR-Floppy-Bootimage.img';
-    if not DiskImageCreatorFloppyForHDSetup(TempFloppyImage) then Exit;
-    try
-      if not DiskImageCreatorRunBootdiskOnHD(ImageFileName, TempFloppyImage) then
-        Exit;
-    finally
-      if FileExists(TempFloppyImage) then SysUtils.DeleteFile(TempFloppyImage);
-    end;
-  end;
-
   St := TStringList.Create;
   try
     if dicuMakeBootable in Upgrades then
     begin
+      { FreeDOS VBR + sistemski fajlovi na particiju. Staging restart
+        na reboot (fdisk /reboot) vise ne koristimo: sys.com u DOSBox
+        shellu pise boot sektor, a MBR upisujemo direktno ispod. }
+      St.Add('C:\sys.com D:');
+      St.Add('copy C:\kernel.sys D:\');
+      St.Add('copy C:\command.com D:\');
       St.Add('echo LASTDRIVE=Z > D:\config.sys');
       AddSoundConfig(St, 'echo ', ' >> D:\config.sys', Game);
       St.Add('echo BUFFERS=20 >> D:\config.sys');
@@ -2163,6 +2151,8 @@ begin
   finally
     St.Free;
   end;
+  if dicuMakeBootable in Upgrades then
+    if not InstallHDMBR(ImageFileName) then Exit;
   Result := True;
 end;
 
@@ -2345,23 +2335,11 @@ begin
 end;
 
 
-function CreateProfileForImage(const AImageFile, AName,
-  AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
+function MakeProfileCaptureDir(const AName, AProfileBaseDir: string): string;
 var
   CaptureBase, CS: string;
   i: Integer;
 begin
-  Result := TGameProfile.Create;
-  Result.Name := AName;
-  Result.BaseDir := AProfileBaseDir;
-  if not AIsHD then
-    Result.AutoexecBootImage := MakeRelPath(AImageFile, AProfileBaseDir)
-  else
-  begin
-    Result.Mounts.Add(MakeRelPath(AImageFile, AProfileBaseDir) +
-      ';IMAGE;2;;;' + GetGeometryFromFile(AImageFile));
-    Result.AutoexecBootImage := '2';
-  end;
   CaptureBase := '';
   if PrgSetup <> nil then
     CaptureBase := MakeAbsPath(PrgSetup.CaptureDefaultPath, PrgSetup.BaseDir);
@@ -2378,7 +2356,24 @@ begin
     CS := IncludeTrailingPathDelimiter(CaptureBase) +
       MakeFileSysOKFolderName(AName) + IntToStr(i) + PathDelim;
   end;
-  Result.CaptureDir := MakeRelPath(CS, AProfileBaseDir);
+  Result := MakeRelPath(CS, AProfileBaseDir);
+end;
+
+function CreateProfileForImage(const AImageFile, AName,
+  AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
+begin
+  Result := TGameProfile.Create;
+  Result.Name := AName;
+  Result.BaseDir := AProfileBaseDir;
+  if not AIsHD then
+    Result.AutoexecBootImage := MakeRelPath(AImageFile, AProfileBaseDir)
+  else
+  begin
+    Result.Mounts.Add(MakeRelPath(AImageFile, AProfileBaseDir) +
+      ';IMAGE;2;;;' + GetGeometryFromFile(AImageFile));
+    Result.AutoexecBootImage := '2';
+  end;
+  Result.CaptureDir := MakeProfileCaptureDir(AName, AProfileBaseDir);
 end;
 
 end.

@@ -117,6 +117,7 @@ type
     MenuExtrasCreateImage: TMenuItem;
     MenuExtrasImageFromFolder: TMenuItem;
     MenuExtrasExtractImage: TMenuItem;
+    MenuExtrasImageFromProfile: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
@@ -323,6 +324,7 @@ type
     procedure TransferClick(Sender: TObject);
     procedure CreateImageClick(Sender: TObject);
     procedure ImageFromFolderClick(Sender: TObject);
+    procedure ImageFromProfileClick(Sender: TObject);
     procedure ExtractImageClick(Sender: TObject);
     procedure CheckProfilesClick(Sender: TObject);
     procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
@@ -586,6 +588,7 @@ uses
   PackageManagerFormUnit, ShortcutUnit, LclIntf, LCLType, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
   AutoSetupUnit, IconLibraryUnit, TransferFormUnit, CreateImageFormUnit,
+  MakeBootImageFromProfileFormUnit,
   FirstRunWizardFormUnit, QuickStartFormUnit;
 
 {$R *.lfm}
@@ -2262,6 +2265,8 @@ begin
     'Create image file from folder content...');
   MI(MenuExtrasExtractImage, 'Extras.ExtractImage',
     'Extract image file to folder...');
+  MI(MenuExtrasImageFromProfile, 'Extras.ImageFromProfile',
+    'Create image file based profile from normal &profile...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
@@ -4351,6 +4356,29 @@ procedure TMainForm.ImageFromFolderClick(Sender: TObject);
 begin
   if ShowImageFromFolderDialog(Self) then
     SetStatus('Image created.');
+end;
+
+procedure TMainForm.ImageFromProfileClick(Sender: TObject);
+var
+  P: TGameProfile;
+  BaseDir: string;
+begin
+  BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
+  P := ShowMakeBootImageFromProfileDialog(Self, FProfiles, SelectedProfile,
+    BaseDir);
+  if P = nil then Exit;
+  if SaveNewProfile(P) then
+  begin
+    FillTree;
+    RefreshList;
+    SelectProfileInList(P);
+    SetStatus('Profile created: ' + P.ProfileFile);
+  end
+  else
+  begin
+    ShowMessage('Could not save profile file in ' + FProfilesDir);
+    P.Free;
+  end;
 end;
 
 procedure TMainForm.ExtractImageClick(Sender: TObject);

@@ -1075,6 +1075,10 @@ object MainForm: TMainForm
           Caption = 'Extract image file to folder...'
           OnClick = ExtractImageClick
         end
+        object MenuExtrasImageFromProfile: TMenuItem
+          Caption = 'Create image file based profile from normal profile...'
+          OnClick = ImageFromProfileClick
+        end
       end
       object MenuExtrasPackages: TMenuItem
         Caption = 'Pac&kage manager...'

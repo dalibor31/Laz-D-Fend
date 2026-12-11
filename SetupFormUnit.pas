@@ -31,6 +31,7 @@ type
   private
     FInitialCategory: Integer;
     FInitialPage: string;
+    FLanguageEditorMode: Integer;
     FProfilesDir: string;
     FPages: TList;
     FCurrentPage: TSetupPage;
@@ -47,6 +48,7 @@ type
     procedure SelectFirstPage;
     function GetServiceChangedProfiles: Boolean;
     procedure SetProfilesDir(AValue: string);
+    procedure OpenLanguageEditorRequest(const Mode: Integer);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -54,6 +56,7 @@ type
     property InitialPage: string read FInitialPage write SetInitialPage;
     property ProfilesDir: string read FProfilesDir write SetProfilesDir;
     property ServiceChangedProfiles: Boolean read GetServiceChangedProfiles;
+    property LanguageEditorMode: Integer read FLanguageEditorMode;
   end;
 
 var
@@ -71,6 +74,7 @@ constructor TSetupForm.Create(AOwner: TComponent);
 begin
   FInitialCategory := -1;
   FInitialPage := '';
+  FLanguageEditorMode := 0;
   FCurrentPage := nil;
   FPages := TList.Create;
   inherited Create(AOwner);
@@ -202,6 +206,7 @@ end;
 procedure TSetupForm.BuildPages;
 var
   Root, N: TTreeNode;
+  LP: TLanguagePage;
 begin
   Root := AddPage(nil, TBasePage.Create(Self));
   AddPage(Root, TDirectoriesPage.Create(Self));
@@ -213,7 +218,9 @@ begin
   Root.Expanded := True;
 
   Root := AddPage(nil, TUserInterfacePage.Create(Self));
-  AddPage(Root, TLanguagePage.Create(Self));
+  LP := TLanguagePage.Create(Self);
+  LP.OnOpenLanguageEditor := @OpenLanguageEditorRequest;
+  AddPage(Root, LP);
   AddPage(Root, TMenuBarPage.Create(Self));
   AddPage(Root, TSetupToolbarPage.Create(Self));
   N := AddPage(Root, TSetupGamesListPage.Create(Self));
@@ -339,6 +346,12 @@ begin
     SetInitialCategory(FInitialCategory)
   else
     SelectFirstPage;
+end;
+
+procedure TSetupForm.OpenLanguageEditorRequest(const Mode: Integer);
+begin
+  FLanguageEditorMode := Mode;
+  btnOkClick(nil);
 end;
 
 procedure TSetupForm.btnOkClick(Sender: TObject);

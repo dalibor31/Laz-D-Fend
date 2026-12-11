@@ -1084,6 +1084,20 @@ object MainForm: TMainForm
         Caption = 'Pac&kage manager...'
         OnClick = PackagesClick
       end
+      object SepExtrasTranslation: TMenuItem
+        Caption = '-'
+      end
+      object MenuExtrasTranslation: TMenuItem
+        Caption = '&Translation editor'
+        object MenuExtrasTranslationDFendReloaded: TMenuItem
+          Caption = 'D-Fend Reloaded translation editor...'
+          OnClick = LanguageEditorDFendClick
+        end
+        object MenuExtrasTranslationDOSBox: TMenuItem
+          Caption = 'DOSBox translation editor...'
+          OnClick = LanguageEditorDOSBoxClick
+        end
+      end
     end
     object MenuHelp: TMenuItem
       Caption = '&Help'

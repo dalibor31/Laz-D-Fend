@@ -17,6 +17,8 @@ uses
   Buttons, Spin, IniFiles, Forms, PrgSetupUnit;
 
 type
+  TLanguageEditorModeEvent = procedure(const Mode: Integer) of object;
+
   TSetupPage = class(TScrollBox)
   private
     FTitle: string;
@@ -594,12 +596,16 @@ type
     FProgLangCombo: TComboBox;
     FInstallerCombo: TComboBox;
     FFiles: TStringList;
+    FOnOpenLanguageEditor: TLanguageEditorModeEvent;
+    procedure OpenLanguageEditorClick(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure LoadSettings; override;
     procedure SaveSettings; override;
     procedure RestoreDefaults; override;
+    property OnOpenLanguageEditor: TLanguageEditorModeEvent
+      read FOnOpenLanguageEditor write FOnOpenLanguageEditor;
   protected
     procedure BuildPage; override;
   end;
@@ -4321,20 +4327,22 @@ begin
   B.Top := 134;
   B.Width := 220;
   B.Height := 28;
-  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditor', 'Open language editor');
-  B.Enabled := False;
-  B.Hint := 'Language editor arrives in a later phase';
-  B.ShowHint := True;
+  B.Tag := 0;
+  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditor',
+    'Open language editor');
+  B.OnClick := @OpenLanguageEditorClick;
+  SetBtnGlyph(B, 'page_world.gif');
   B := TBitBtn.Create(Self);
   B.Parent := Self;
   B.Left := 244;
   B.Top := 134;
   B.Width := 220;
   B.Height := 28;
-  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditorNew', 'Add new language');
-  B.Enabled := False;
-  B.Hint := 'Language editor arrives in a later phase';
-  B.ShowHint := True;
+  B.Tag := 1;
+  B.Caption := LangStr('SetupForm', 'ProgramLanguage.OpenEditorNew',
+    'Add new language');
+  B.OnClick := @OpenLanguageEditorClick;
+  SetBtnGlyph(B, 'page_world.gif');
   AddLabel('The selected language is applied to menus and buttons when you click OK.',
     16, 176, 470, True, 36);
   AddLabel(LangStr('SetupForm', 'InstallerLanguage', 'Installer language:'), 16, 224, 470);
@@ -4394,6 +4402,18 @@ begin
     FProgLangCombo.ItemIndex := 0;
   if FInstallerCombo.Items.Count > 0 then
     FInstallerCombo.ItemIndex := FInstallerCombo.Items.Count - 1;
+end;
+
+procedure TLanguagePage.OpenLanguageEditorClick(Sender: TObject);
+var
+  Mode: Integer;
+begin
+  if MessageDlg(LangStr('SetupForm', 'ProgramLanguage.OpenEditorConfirmation',
+    'If you continue, the setup dialog will be closed and all changed settings will be saved. The language editor will then be opened.'),
+    mtConfirmation, [mbOK, mbCancel], 0) <> mrOK then Exit;
+  Mode := TComponent(Sender).Tag + 1;
+  if Assigned(FOnOpenLanguageEditor) then
+    FOnOpenLanguageEditor(Mode);
 end;
 
 { TViewerPage }

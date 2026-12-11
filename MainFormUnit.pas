@@ -119,6 +119,10 @@ type
     MenuExtrasExtractImage: TMenuItem;
     MenuExtrasImageFromProfile: TMenuItem;
     MenuExtrasCheckProfiles: TMenuItem;
+    SepExtrasTranslation: TMenuItem;
+    MenuExtrasTranslation: TMenuItem;
+    MenuExtrasTranslationDFendReloaded: TMenuItem;
+    MenuExtrasTranslationDOSBox: TMenuItem;
     MenuHelp: TMenuItem;
     MenuProfileEditMultiple: TMenuItem;
     MenuHelpContents: TMenuItem;
@@ -326,6 +330,10 @@ type
     procedure ImageFromFolderClick(Sender: TObject);
     procedure ImageFromProfileClick(Sender: TObject);
     procedure ExtractImageClick(Sender: TObject);
+    procedure LanguageEditorDFendClick(Sender: TObject);
+    procedure LanguageEditorDOSBoxClick(Sender: TObject);
+    procedure ReloadLanguageAfterEdit;
+    procedure OpenLanguageEditorAfterSetup(Mode: Integer);
     procedure CheckProfilesClick(Sender: TObject);
     procedure ShowInfoTextDialog(const ACaption: string; ALines: TStringList);
     procedure CopyClick(Sender: TObject);
@@ -588,7 +596,8 @@ uses
   PackageManagerFormUnit, ShortcutUnit, LclIntf, LCLType, Clipbrd, UninstallFormUnit, HistoryUnit, HistoryFormUnit,
   LinkFileUnit, ConfOptUnit, Grids,
   AutoSetupUnit, IconLibraryUnit, TransferFormUnit, CreateImageFormUnit,
-  MakeBootImageFromProfileFormUnit,
+  MakeBootImageFromProfileFormUnit, LanguageEditorFormUnit,
+  DOSBoxLangEditFormUnit,
   FirstRunWizardFormUnit, QuickStartFormUnit;
 
 {$R *.lfm}
@@ -1161,6 +1170,7 @@ begin
   SetMenuIcon(MenuExtrasPackages, 'folder.gif');
   SetMenuIcon(MenuExtrasSetup, 'wrench.gif');
   SetMenuIcon(MenuExtrasIcons, 'folder_camera.gif');
+  SetMenuIcon(MenuExtrasTranslation, 'page_world.gif');
   SetMenuIcon(MenuHelpContents, 'folder_page.gif');
   SetMenuIcon(ScrPopOpen, 'picture.gif');
   SetMenuIcon(ScrPopOpenCaptureFolder, 'folder.gif');
@@ -2267,6 +2277,12 @@ begin
     'Extract image file to folder...');
   MI(MenuExtrasImageFromProfile, 'Extras.ImageFromProfile',
     'Create image file based profile from normal &profile...');
+  MI(MenuExtrasTranslation, 'Extras.TranslationEditor', '&Translation editor');
+  MI(MenuExtrasTranslationDFendReloaded,
+    'Extras.TranslationEditor.DFendReloaded',
+    'D-Fend Reloaded translation editor...');
+  MI(MenuExtrasTranslationDOSBox,
+    'Extras.TranslationEditor.DOSBox', 'DOSBox translation editor...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
   MI(MenuProfileFavorite, 'Profile.MarkAsFavorite', 'Mark as &favorite');
   MI(MenuProfileCreatePackage, 'Profile.MakeZipArchive', 'Create &package...');
@@ -3429,7 +3445,9 @@ end;
 procedure TMainForm.SetupClick(Sender: TObject);
 var
   F: TSetupForm;
+  EditorMode: Integer;
 begin
+  EditorMode := 0;
   F := TSetupForm.Create(Self);
   try
     F.ProfilesDir := FProfilesDir;
@@ -3439,6 +3457,7 @@ begin
       F.InitialCategory := FSetupInitialCategory;
     if F.ShowModal = mrOk then
     begin
+      EditorMode := F.LanguageEditorMode;
       LoadMenuLanguage;
       // Service akcije su direktno mijenjale .prof fajlove na disku;
       // reloadaj listu da UI vidi nove vrijednosti
@@ -3459,6 +3478,8 @@ begin
   finally
     F.Free;
   end;
+  if EditorMode > 0 then
+    OpenLanguageEditorAfterSetup(EditorMode);
 end;
 
 procedure TMainForm.ScanClick(Sender: TObject);
@@ -4379,6 +4400,53 @@ begin
     ShowMessage('Could not save profile file in ' + FProfilesDir);
     P.Free;
   end;
+end;
+
+procedure TMainForm.ReloadLanguageAfterEdit;
+begin
+  LoadLanguage;
+  LoadMenuLanguage;
+  ApplyToolbarIcons;
+  FillTree;
+  RefreshList;
+end;
+
+procedure TMainForm.LanguageEditorDFendClick(Sender: TObject);
+var
+  S: string;
+begin
+  if not ShowLanguageEditorStartDialog(Self, S) then Exit;
+  ShowLanguageEditorDialog(Self, S);
+  if SameText(ExtractFileName(S), LangCurrentFile) then
+    ReloadLanguageAfterEdit;
+end;
+
+procedure TMainForm.LanguageEditorDOSBoxClick(Sender: TObject);
+var
+  S, T: string;
+begin
+  if not ShowDOSBoxLangStartDialog(Self, S, T) then Exit;
+  ShowDOSBoxLangEditDialog(Self, S, T);
+end;
+
+procedure TMainForm.OpenLanguageEditorAfterSetup(Mode: Integer);
+var
+  S: string;
+begin
+  if Mode = 1 then
+  begin
+    S := LangDir + LangCurrentFile;
+    ShowLanguageEditorDialog(Self, S);
+    if SameText(ExtractFileName(S), LangCurrentFile) then
+      ReloadLanguageAfterEdit;
+  end
+  else if Mode = 2 then
+    if ShowLanguageEditorStartDialog(Self, S, True) then
+    begin
+      ShowLanguageEditorDialog(Self, S);
+      if SameText(ExtractFileName(S), LangCurrentFile) then
+        ReloadLanguageAfterEdit;
+    end;
 end;
 
 procedure TMainForm.ExtractImageClick(Sender: TObject);

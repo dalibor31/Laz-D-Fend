@@ -903,30 +903,48 @@ end;
 
 procedure TSecurityPage.BuildPage;
 begin
-  FAskBeforeDelete := AddCheckBox(LangStr('SetupForm', 'AskBeforeDelete', 'Ask before deleting game records'), 16, 78, 460);
-  FDeleteOnlyInBaseDir := AddCheckBox(LangStr('SetupForm', 'DeleteOnlyInBaseDir', 'Never delete files outside the base folder when uninstalling games'), 16, 102, 460);
-  AddLabel(LangStr('SetupForm', 'DeleteOnlyInBaseDir.Info', 'Prevents deleting files outside the base folder on uninstall.'),
-    32, 122, 450, True, 20);
-  FUseChecksums := AddCheckBox(LangStr('SetupForm', 'UseChecksums', 'Monitor changes of the DOS program files by using checksums'), 16, 148, 460);
-  AddLabel(LangStr('SetupForm', 'UseChecksums.Info', 'Detects imported profiles and changed program files.'),
-    32, 168, 450, True, 20);
+  FAskBeforeDelete := AddCheckBox(LangStr('SetupForm', 'AskBeforeDelete',
+    'Ask before deleting game records'), 16, 78, 460);
+  FDeleteOnlyInBaseDir := AddCheckBox(LangStr('SetupForm',
+    'DeleteOnlyInBaseDir',
+    'Never delete files outside the base folder when uninstalling games'),
+    16, 106, 460);
+  AddLabel(LangStr('SetupForm', 'DeleteOnlyInBaseDir.Info',
+    'This option ensures that, when uninstalling incorrectly configured games, no files outside the base folder will be deleted.'),
+    32, 128, 450, True, 44);
+  FUseChecksums := AddCheckBox(LangStr('SetupForm', 'UseChecksums',
+    'Monitor changes of the DOS program files by using checksums'),
+    16, 180, 460);
+  AddLabel(LangStr('SetupForm', 'UseChecksums.Info',
+    'A checksum is calculated for the program file and (if available) for the setup file. With these checksums the program can detect whether an imported profile was made for this speciffic game and whether the program files of the game have changed.'),
+    32, 202, 450, True, 64);
 
-  AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin', 'Move files to recycle bin when deleting:'), 16, 198, 470);
+  AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin',
+    'Move files to recycle bin when deleting:'), 16, 274, 470);
   FRecycleBin := TCheckListBox.Create(Self);
   FRecycleBin.Parent := Self;
   FRecycleBin.Left := 32;
-  FRecycleBin.Top := 216;
+  FRecycleBin.Top := 294;
   FRecycleBin.Width := 450;
-  FRecycleBin.Height := 120;
-  FRecycleBin.Items.Add('Profiles and configuration files');
-  FRecycleBin.Items.Add('Captured screenshots, sounds and videos');
-  FRecycleBin.Items.Add('Files from game data folders');
-  FRecycleBin.Items.Add('Game files when uninstalling games');
-  FRecycleBin.Items.Add('Files deleted in quick starter');
-  FRecycleBin.Items.Add('Temporary folders when using archive files as drives');
-  FRecycleBin.Items.Add('Temporary files');
+  FRecycleBin.Height := 170;
+  FRecycleBin.ItemHeight := 24;
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Profiles',
+    'Profiles and configuration files'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.MediaViewer',
+    'Captured screenshots, sounds and videos'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.DataViewer',
+    'Files from game data folders'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Uninstall',
+    'Game files when uninstalling games'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.QuickStart',
+    'Files deleted in quick starter'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.ZipOperation',
+    'Temporary folders when using archive files as drives'));
+  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Temp',
+    'Temporary files'));
 
-  FOfferRunAsAdmin := AddCheckBox(LangStr('SetupForm', 'OfferRunAsAdmin', 'Offer to run DOSBox etc. as admin in profile editor'), 16, 344, 460);
+  FOfferRunAsAdmin := AddCheckBox(LangStr('SetupForm', 'OfferRunAsAdmin',
+    'Offer to run DOSBox etc. as admin in profile editor'), 16, 474, 460);
 end;
 
 procedure TSecurityPage.LoadSettings;

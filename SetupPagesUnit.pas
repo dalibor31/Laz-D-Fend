@@ -905,28 +905,33 @@ procedure TSecurityPage.BuildPage;
 begin
   FAskBeforeDelete := AddCheckBox(LangStr('SetupForm', 'AskBeforeDelete',
     'Ask before deleting game records'), 16, 78, 460);
+  FAskBeforeDelete.Height := 22;
+
   FDeleteOnlyInBaseDir := AddCheckBox(LangStr('SetupForm',
     'DeleteOnlyInBaseDir',
     'Never delete files outside the base folder when uninstalling games'),
     16, 106, 460);
+  FDeleteOnlyInBaseDir.Height := 22;
   AddLabel(LangStr('SetupForm', 'DeleteOnlyInBaseDir.Info',
     'This option ensures that, when uninstalling incorrectly configured games, no files outside the base folder will be deleted.'),
-    32, 128, 450, True, 44);
+    32, 132, 450, True, 52);
+
   FUseChecksums := AddCheckBox(LangStr('SetupForm', 'UseChecksums',
     'Monitor changes of the DOS program files by using checksums'),
-    16, 180, 460);
+    16, 190, 460);
+  FUseChecksums.Height := 22;
   AddLabel(LangStr('SetupForm', 'UseChecksums.Info',
     'A checksum is calculated for the program file and (if available) for the setup file. With these checksums the program can detect whether an imported profile was made for this speciffic game and whether the program files of the game have changed.'),
-    32, 202, 450, True, 64);
+    32, 216, 450, True, 76);
 
   AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin',
-    'Move files to recycle bin when deleting:'), 16, 274, 470);
+    'Move files to recycle bin when deleting:'), 16, 298, 470, True, 20);
   FRecycleBin := TCheckListBox.Create(Self);
   FRecycleBin.Parent := Self;
   FRecycleBin.Left := 32;
-  FRecycleBin.Top := 294;
+  FRecycleBin.Top := 324;
   FRecycleBin.Width := 450;
-  FRecycleBin.Height := 170;
+  FRecycleBin.Height := 172;
   FRecycleBin.ItemHeight := 24;
   FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Profiles',
     'Profiles and configuration files'));
@@ -944,7 +949,8 @@ begin
     'Temporary files'));
 
   FOfferRunAsAdmin := AddCheckBox(LangStr('SetupForm', 'OfferRunAsAdmin',
-    'Offer to run DOSBox etc. as admin in profile editor'), 16, 474, 460);
+    'Offer to run DOSBox etc. as admin in profile editor'), 16, 504, 460);
+  FOfferRunAsAdmin.Height := 22;
 end;
 
 procedure TSecurityPage.LoadSettings;

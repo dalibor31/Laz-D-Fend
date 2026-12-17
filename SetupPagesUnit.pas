@@ -86,7 +86,8 @@ type
     FAskBeforeDelete: TCheckBox;
     FDeleteOnlyInBaseDir: TCheckBox;
     FUseChecksums: TCheckBox;
-    FRecycleBin: TCheckListBox;
+    FRecycleBinPanel: TPanel;
+    FRecycleBin: array[0..6] of TCheckBox;
     FOfferRunAsAdmin: TCheckBox;
   public
     constructor Create(AOwner: TComponent); override;
@@ -902,6 +903,26 @@ begin
 end;
 
 procedure TSecurityPage.BuildPage;
+const
+  RecycleCaptions: array[0..6] of string = (
+    'Profiles and configuration files',
+    'Captured screenshots, sounds and videos',
+    'Files from game data folders',
+    'Game files when uninstalling games',
+    'Files deleted in quick starter',
+    'Temporary folders when using archive files as drives',
+    'Temporary files');
+  RecycleKeys: array[0..6] of string = (
+    'DeleteToRecycleBin.Profiles',
+    'DeleteToRecycleBin.MediaViewer',
+    'DeleteToRecycleBin.DataViewer',
+    'DeleteToRecycleBin.Uninstall',
+    'DeleteToRecycleBin.QuickStart',
+    'DeleteToRecycleBin.ZipOperation',
+    'DeleteToRecycleBin.Temp');
+var
+  i: Integer;
+  C: TCheckBox;
 begin
   FAskBeforeDelete := AddCheckBox(LangStr('SetupForm', 'AskBeforeDelete',
     'Ask before deleting game records'), 16, 78, 460);
@@ -910,46 +931,46 @@ begin
   FDeleteOnlyInBaseDir := AddCheckBox(LangStr('SetupForm',
     'DeleteOnlyInBaseDir',
     'Never delete files outside the base folder when uninstalling games'),
-    16, 106, 460);
+    16, 104, 460);
   FDeleteOnlyInBaseDir.Height := 22;
   AddLabel(LangStr('SetupForm', 'DeleteOnlyInBaseDir.Info',
     'This option ensures that, when uninstalling incorrectly configured games, no files outside the base folder will be deleted.'),
-    32, 132, 450, True, 52);
+    32, 128, 450, True, 40);
 
   FUseChecksums := AddCheckBox(LangStr('SetupForm', 'UseChecksums',
     'Monitor changes of the DOS program files by using checksums'),
-    16, 190, 460);
+    16, 172, 460);
   FUseChecksums.Height := 22;
   AddLabel(LangStr('SetupForm', 'UseChecksums.Info',
     'A checksum is calculated for the program file and (if available) for the setup file. With these checksums the program can detect whether an imported profile was made for this speciffic game and whether the program files of the game have changed.'),
-    32, 216, 450, True, 76);
+    32, 196, 450, True, 76);
 
   AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin',
-    'Move files to recycle bin when deleting:'), 16, 298, 470, True, 20);
-  FRecycleBin := TCheckListBox.Create(Self);
-  FRecycleBin.Parent := Self;
-  FRecycleBin.Left := 32;
-  FRecycleBin.Top := 324;
-  FRecycleBin.Width := 450;
-  FRecycleBin.Height := 172;
-  FRecycleBin.ItemHeight := 24;
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Profiles',
-    'Profiles and configuration files'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.MediaViewer',
-    'Captured screenshots, sounds and videos'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.DataViewer',
-    'Files from game data folders'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Uninstall',
-    'Game files when uninstalling games'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.QuickStart',
-    'Files deleted in quick starter'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.ZipOperation',
-    'Temporary folders when using archive files as drives'));
-  FRecycleBin.Items.Add(LangStr('SetupForm', 'DeleteToRecycleBin.Temp',
-    'Temporary files'));
+    'Move files to recycle bin when deleting:'), 16, 274, 470, True, 20);
+  { Prave TCheckBox kontrole u panelu umjesto TCheckListBox-a: GTK2
+    listbox glif/crtez ume da odsece ili preklopi tekst sa kvadraticem. }
+  FRecycleBinPanel := TPanel.Create(Self);
+  FRecycleBinPanel.Parent := Self;
+  FRecycleBinPanel.Left := 32;
+  FRecycleBinPanel.Top := 296;
+  FRecycleBinPanel.Width := 450;
+  FRecycleBinPanel.Height := 164;
+  FRecycleBinPanel.BevelOuter := bvLowered;
+  FRecycleBinPanel.BevelInner := bvNone;
+  for i := 0 to 6 do
+  begin
+    C := TCheckBox.Create(Self);
+    C.Parent := FRecycleBinPanel;
+    C.Left := 8;
+    C.Top := 4 + i * 22;
+    C.Width := 430;
+    C.Height := 22;
+    C.Caption := LangStr('SetupForm', RecycleKeys[i], RecycleCaptions[i]);
+    FRecycleBin[i] := C;
+  end;
 
   FOfferRunAsAdmin := AddCheckBox(LangStr('SetupForm', 'OfferRunAsAdmin',
-    'Offer to run DOSBox etc. as admin in profile editor'), 16, 504, 460);
+    'Offer to run DOSBox etc. as admin in profile editor'), 16, 464, 460);
   FOfferRunAsAdmin.Height := 22;
 end;
 
@@ -970,7 +991,7 @@ begin
   S := Copy(PrgSetup.DeleteToRecycleBin, 1, 7);
   S := S + Copy('1011110', Length(S) + 1, MaxInt);
   for i := 0 to 6 do
-    FRecycleBin.Checked[i] := S[UiToBit[i] + 1] = '1';
+    FRecycleBin[i].Checked := S[UiToBit[i] + 1] = '1';
   FOfferRunAsAdmin.Checked := PrgSetup.OfferRunAsAdmin;
 end;
 
@@ -986,7 +1007,7 @@ begin
   PrgSetup.UseChecksumsForProfiles := FUseChecksums.Checked;
   S := '1011110';
   for i := 0 to 6 do
-    if FRecycleBin.Checked[i] then S[UiToBit[i] + 1] := '1'
+    if FRecycleBin[i].Checked then S[UiToBit[i] + 1] := '1'
     else S[UiToBit[i] + 1] := '0';
   PrgSetup.DeleteToRecycleBin := S;
   PrgSetup.OfferRunAsAdmin := FOfferRunAsAdmin.Checked;
@@ -999,8 +1020,8 @@ begin
   FAskBeforeDelete.Checked := True;
   FDeleteOnlyInBaseDir.Checked := True;
   FUseChecksums.Checked := True;
-  for i := 0 to 4 do FRecycleBin.Checked[i] := True;
-  for i := 5 to 6 do FRecycleBin.Checked[i] := False;
+  for i := 0 to 4 do FRecycleBin[i].Checked := True;
+  for i := 5 to 6 do FRecycleBin[i].Checked := False;
   FOfferRunAsAdmin.Checked := False;
 end;
 

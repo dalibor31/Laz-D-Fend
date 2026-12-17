@@ -1774,13 +1774,14 @@ procedure TUserInterfacePage.BuildPage;
   var
     L: TLabel;
   begin
-    L := AddLabel(ATitle, AX, AY, 220);
+    L := AddLabel(ATitle, AX, AY, 230);
     L.Font.Style := [fsBold];
-    AddLabel(LangStr('SetupForm', 'Font.Size', 'Font size:'), AX, AY + 20, 90);
+    AddLabel(LangStr('SetupForm', 'Font.Size', 'Font size') + ':', AX,
+      AY + 21, 108);
     ASize := TSpinEdit.Create(Self);
     ASize.Parent := Self;
-    ASize.Left := AX + 92;
-    ASize.Top := AY + 16;
+    ASize.Left := AX + 112;
+    ASize.Top := AY + 18;
     ASize.Width := 64;
     ASize.Height := 24;
     ASize.MinValue := 0;
@@ -1788,13 +1789,15 @@ procedure TUserInterfacePage.BuildPage;
     ASize.Value := 9;
     if AWithFontColor then
     begin
-      AddLabel(LangStr('SetupForm', 'Font.Color', 'Font color:'), AX, AY + 48, 90);
-      AFontBtn := AddColorBtn(AX + 92, AY + 44);
+      AddLabel(LangStr('SetupForm', 'Font.Color', 'Font color') + ':', AX,
+        AY + 47, 108);
+      AFontBtn := AddColorBtn(AX + 112, AY + 44);
     end
     else
       AFontBtn := nil;
-    AddLabel(LangStr('SetupForm', 'BackgroundColor.Color', 'Background:'), AX, AY + 76, 90);
-    ABgBtn := AddColorBtn(AX + 92, AY + 72);
+    AddLabel(LangStr('SetupForm', 'BackgroundColor.Color', 'Background color') +
+      ':', AX, AY + 73, 108);
+    ABgBtn := AddColorBtn(AX + 112, AY + 70);
   end;
 
 begin
@@ -1829,8 +1832,8 @@ begin
   FPreviewImage.Width := 113;
   FPreviewImage.Height := 20;
   FPreviewImage.Stretch := False;
-  AddLabel(LangStr('SetupForm', 'IconSets.Author', 'Author:'), 16, 232, 60);
-  FAuthorLabel := AddLabel('', 64, 232, 220);
+  AddLabel(LangStr('SetupForm', 'IconSets.Author', 'Author:'), 16, 232, 58);
+  FAuthorLabel := AddLabel('', 78, 232, 220);
 
   AddLabel('Appearance (fonts and colors):', 16, 258, 470);
   AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.ListAppearance', 'Games list'), 16, 280, True,

@@ -3006,15 +3006,15 @@ begin
   FFallbackCheck := AddCheckBox(
     LangStr('SetupForm', 'TextEditor.Default.Fallback.Short',
       'Use default text editor as fallback'),
-    16, 124, 470);
+    16, 130, 470);
   FFallbackCheck.Height := 22;
   AddLabel(LangStr('SetupForm', 'TextEditor.Default.Fallback',
     'If no default editor is registered for a given file type, the default text editor is used'),
-    32, 148, 464, True, 40);
+    32, 158, 464, True, 40);
   FFixWrapCheck := AddCheckBox(
     LangStr('SetupForm', 'TextEditor.FixLineWrap',
       'Automatically fix line wrap on opening files if needed'),
-    16, 194, 470);
+    16, 208, 470);
   FFixWrapCheck.Height := 24;
 end;
 
@@ -3139,7 +3139,7 @@ procedure TZipProgramsPage.BuildPage;
     Result := TBitBtn.Create(Self);
     Result.Parent := Self;
     Result.Left := AX;
-    Result.Top := 124;
+    Result.Top := 130;
     Result.Width := 80;
     Result.Height := 26;
     Result.Caption := ACaption;
@@ -3161,16 +3161,16 @@ begin
   FBtnDel := AddSmallBtn(100, 'Delete', 'delete.gif', @DelClick);
   FBtnUp := AddSmallBtn(184, 'Up', 'arrow_up.gif', @UpClick);
   FBtnDown := AddSmallBtn(268, 'Down', 'arrow_down.gif', @DownClick);
-  AddPathRow(LangStr('SetupForm', 'ExternalPackers.Filename', 'Program file:'), 156, 0, FFileNameEdit, @FileBrowseClick);
-  AddLabel(LangStr('SetupForm', 'ExternalPackers.Extensions', 'File extensions handled:'), 16, 206, 470);
+  AddPathRow(LangStr('SetupForm', 'ExternalPackers.Filename', 'Program file:'), 162, 0, FFileNameEdit, @FileBrowseClick);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.Extensions', 'File extensions handled:'), 16, 210, 470);
   FExtensionsEdit := AddEdit(16, 228, 470);
   AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandExtract', 'Extract command parameters (extract archive):'), 16, 258, 470, True, 34);
-  FExtractEdit := AddEdit(16, 296, 470);
-  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandCreate', 'Create command parameters (create archive):'), 16, 326, 470, True, 34);
-  FCreateEdit := AddEdit(16, 364, 470);
-  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandAdd', 'Update command parameters (add to archive):'), 16, 394, 470, True, 34);
-  FUpdateEdit := AddEdit(16, 432, 470);
-  FTrailingChk := AddCheckBox(LangStr('SetupForm', 'ExternalPackers.TrailingBackslash', 'Trailing backslash on folder names'), 16, 462, 470);
+  FExtractEdit := AddEdit(16, 294, 470);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandCreate', 'Create command parameters (create archive):'), 16, 324, 470, True, 34);
+  FCreateEdit := AddEdit(16, 360, 470);
+  AddLabel(LangStr('SetupForm', 'ExternalPackers.CommandAdd', 'Update command parameters (add to archive):'), 16, 390, 470, True, 36);
+  FUpdateEdit := AddEdit(16, 428, 470);
+  FTrailingChk := AddCheckBox(LangStr('SetupForm', 'ExternalPackers.TrailingBackslash', 'Trailing backslash on folder names'), 16, 460, 470);
   FTrailingChk.Height := 22;
 end;
 

@@ -2,7 +2,7 @@ object SetupForm: TSetupForm
   Left = 0
   Top = 0
   ClientHeight = 534
-  ClientWidth = 737
+  ClientWidth = 760
   Caption = 'Program options'
   Position = poScreenCenter
   OnCreate = FormCreate
@@ -31,7 +31,7 @@ object SetupForm: TSetupForm
   object PanelRight: TPanel
     Left = 248
     Top = 0
-    Width = 489
+    Width = 512
     Height = 486
     Align = alClient
     BevelOuter = bvNone
@@ -40,7 +40,7 @@ object SetupForm: TSetupForm
   object PanelButtons: TPanel
     Left = 0
     Top = 486
-    Width = 737
+    Width = 760
     Height = 48
     Align = alBottom
     BevelOuter = bvNone
@@ -55,7 +55,7 @@ object SetupForm: TSetupForm
       TabOrder = 0
     end
     object btnOk: TBitBtn
-      Left = 500
+      Left = 523
       Top = 10
       Width = 100
       Height = 28
@@ -65,7 +65,7 @@ object SetupForm: TSetupForm
       TabOrder = 1
     end
     object btnCancel: TBitBtn
-      Left = 608
+      Left = 631
       Top = 10
       Width = 100
       Height = 28

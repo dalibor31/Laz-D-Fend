@@ -15,10 +15,6 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 > **Napomena o nastanku projekta:** projekat je razvijen primenom AI
 > tehnologija (AI-asistirani razvoj). Arhitektura, odluke, testiranje i
 > održavanje su vođeni od strane autora projekta.
->
-> U kodu i komentarima izraz „oracle” označava originalni D-Fend Reloaded
-> izvorni kod kao referentnu implementaciju (nema veze sa Oracle
-> korporacijom).
 
 **Autor:** Dalibor Marković
 
@@ -27,9 +23,9 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 - **Laz-D-Fend** je naziv ovog programa i projekta. Koristi se u interfejsu
   programa i u projektnoj dokumentaciji.
 - **D-Fend Reloaded** je originalni projekat autora Alexandera Herzoga, koji
-  služi kao referentna implementacija („oracle”). Njegov naziv se zadržava u
-  atribuciji, izjavama o kompatibilnosti i u preuzetoj originalnoj pomoći u
-  folderu `Help/`.
+  služi kao referentna implementacija. Njegov naziv se zadržava u atribuciji,
+  izjavama o kompatibilnosti i u preuzetoj originalnoj pomoći u folderu
+  `Help/`.
 
 ## Licenca i atribucija
 
@@ -54,8 +50,8 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 - Detaljan spisak svih trećih strana i licenci je u
   [`THIRD_PARTY_NOTICES.sr.md`](THIRD_PARTY_NOTICES.sr.md) (engleski original:
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
-- Ovaj projekat nije zvanični D-Fend Reloaded, niti je povezan sa Oracle
-  korporacijom ili njen zvanični proizvod.
+- Ovaj projekat nije zvanični D-Fend Reloaded niti je povezan sa autorom
+  originalnog projekta.
 
 ## Build i pokretanje
 

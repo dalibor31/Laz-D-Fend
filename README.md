@@ -15,10 +15,6 @@ Lazarus project is built that runs on both Linux and Windows.
 > **Project origin note:** this project was developed with the use of AI
 > technologies (AI-assisted development). Architecture, decisions, testing and
 > maintenance are led by the project author.
->
-> In code and comments the term “oracle” means the original D-Fend Reloaded
-> source code as the reference implementation (not affiliated with Oracle
-> Corporation).
 
 **Author:** Dalibor Marković
 
@@ -27,9 +23,8 @@ Lazarus project is built that runs on both Linux and Windows.
 - **Laz-D-Fend** is the name of this application and project. It is used in the
   program UI and in the project documentation.
 - **D-Fend Reloaded** is the original project by Alexander Herzog, used as the
-  reference implementation ("oracle"). Its name is kept in attribution,
-  compatibility statements and in the inherited original help files under
-  `Help/`.
+  reference implementation. Its name is kept in attribution, compatibility
+  statements and in the inherited original help files under `Help/`.
 
 ## License and attribution
 
@@ -53,8 +48,8 @@ Lazarus project is built that runs on both Linux and Windows.
   https://github.com/dosbox-staging/dosbox-staging/releases/tag/v0.83.1.
 - A detailed list of all third parties and licenses is in
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- This project is not the official D-Fend Reloaded, nor is it affiliated with
-  Oracle Corporation or an official Oracle product.
+- This project is not the official D-Fend Reloaded and is not affiliated with
+  its author.
 
 ## Build and run
 

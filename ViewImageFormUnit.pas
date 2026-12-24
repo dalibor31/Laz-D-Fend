@@ -1,8 +1,8 @@
 unit ViewImageFormUnit;
 
-{ Viewer slika - po ugledu na originalni ViewImageFormUnit
-  (734x434+, toolbar Previous/Next...). Ovdje minimalno:
-  slika 1:1 u scrollboxu, Previous/Next kroz folder, Close. }
+{ Image viewer - modeled after the original ViewImageFormUnit
+  (734x434+, toolbar Previous/Next...). Here minimal:
+  1:1 image in a scrollbox, Previous/Next through the folder, Close. }
 
 {$mode objfpc}{$H+}
 
@@ -31,7 +31,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    { AFiles: puna lista putanja u folderu; AIndex: pocetna slika }
+    { AFiles: full list of paths in the folder; AIndex: starting image }
     procedure ShowFileList(AFiles: TStringList; AIndex: Integer);
     class procedure ShowImage(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
     class procedure ShowImageModeless(AParent: TComponent; AFiles: TStringList; AIndex: Integer);
@@ -73,7 +73,7 @@ begin
   try
     ImgView.Picture.LoadFromFile(FFiles[FIndex]);
   except
-    lblInfo.Caption := 'Could not load image.';
+    lblInfo.Caption := LangStr('LazDFend', 'CouldNotLoadImage', 'Could not load image.');
     Exit;
   end;
   Caption := ExtractFileName(FFiles[FIndex]);

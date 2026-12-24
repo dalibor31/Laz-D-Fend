@@ -1,24 +1,24 @@
 unit CreateImageToolsUnit;
 
-{ Disk image kreiranje - pandan oracle CreateImageToolsUnit.pas:
-  - Plain: rijedak (sparse) fajl tacne velicine
-  - FAT formatiranje: nas BPB/FAT16/12 formatter
-    (DiskImageCreatorFATFloppy/FATHD, HD = MBR particija od
-    sektora 63) + vlastiti FAT upis/citanje (TFatFS,
-    FatWriteFiles/FatExtractFiles) za ImageFromFolder i
-    ekstrakciju tipova 0/1 - deterministicki, bez DOSBox-a.
-    mkfs.vfat se koristi ako postoji, inace nas formatter.
-  - Bootable/FreeDOS nadogradnje: FreeDOS boot sektor, kopiranje
-    FreeDOS alata i ctmouse/keyb/config.sys/autoexec.bat preko
-    DOSBox temp profila. Floppy: WriteFloppyBootSector + DOSBox copy.
-    HD: sys.com u DOSBox shellu pise VBR particije, a sopstveni mali
-    MBR (int 13h CHS) upisujemo direktno (bez boot floppy/fdisk
-    /reboot petlje koja u DOSBox Stagingu restarta proces). Kopiranje
-    foldera (CopyFolders) i AutoexecAdd koriste isti put.
-    (DOSBox COPY putanja je ostala i za ISO/CD ekstrakciju,
-    tip 2, preko ParseDosDirList.)
-  NTFS kompresija (oracle CompressImage) je Windows-only i
-  ovdje se ignorise. }
+{ Disk image creation - counterpart of oracle CreateImageToolsUnit.pas:
+  - Plain: sparse file of exact size
+  - FAT formatting: our BPB/FAT16/12 formatter
+    (DiskImageCreatorFATFloppy/FATHD, HD = MBR partition starting at
+    sector 63) + our own FAT write/read (TFatFS,
+    FatWriteFiles/FatExtractFiles) for ImageFromFolder and
+    extraction of types 0/1 - deterministic, without DOSBox.
+    mkfs.vfat is used if present, otherwise our formatter.
+  - Bootable/FreeDOS upgrades: FreeDOS boot sector, copying
+    FreeDOS tools and ctmouse/keyb/config.sys/autoexec.bat via
+    DOSBox temp profiles. Floppy: WriteFloppyBootSector + DOSBox copy.
+    HD: sys.com in the DOSBox shell writes the partition VBR, while we write
+    our own small MBR (int 13h CHS) directly (without the boot floppy/fdisk
+    /reboot loop which restarts the process in DOSBox Staging). Copying
+    folders (CopyFolders) and AutoexecAdd use the same path.
+    (The DOSBox COPY path has also remained for ISO/CD extraction,
+    type 2, via ParseDosDirList.)
+  NTFS compression (oracle CompressImage) is Windows-only and
+  is ignored here. }
 
 {$mode objfpc}{$H+}
 
@@ -41,30 +41,30 @@ function DiskImageCreatorFloppy(Cylinders, Heads, SPT: Integer;
   const AFileName: string; AFAT: Boolean): Boolean;
 function DiskImageCreatorHD(ASizeMB: Integer;
   const AFileName: string; AFAT: Boolean): Boolean;
-{ Oracle GetGemoetryFromMB prikaz: '512,63,16,<MB*2>' }
+{ Oracle GetGemoetryFromMB calculation: '512,63,16,<MB*2>' }
 function HDGeometryText(ASizeMB: Integer): string;
 function HDSectorCount(ASizeMB: Integer): Integer;
-{ FAT formatiranje (BPB + FAT tabele); vraca False kad
-  mkfs.vfat nije dostupan i AFATFallbackPlain nije tacno }
+{ FAT formatting (BPB + FAT tables); returns False when
+  mkfs.vfat is unavailable and AFATFallbackPlain is not true }
 function DiskImageCreatorFATFloppy(Cylinders, Heads, SPT: Integer;
   const AFileName: string): Boolean;
 function DiskImageCreatorFATHD(ASizeMB: Integer;
   const AFileName: string): Boolean;
 function FatWriteFiles(const AImageFile, AFolder: string): Boolean;
 function FatExtractFiles(const AImageFile, ADestDir: string): Boolean;
-{ Parsira DOSBox `dir /s` izlaz: ADirs (rel. putanje sa '\'),
-  AFiles (rel. putanje fajlova). }
+{ Parses DOSBox `dir /s` output: ADirs (relative paths with '\'),
+  AFiles (relative paths of files). }
 procedure ParseDosDirList(ALines, ADirs, AFiles: TStringList);
-{ Kopira stablo foldera u FAT sliku preko DOSBox-a (bez FreeDOS-a:
-  DOSBox COPY/MD komande po folderima). }
+{ Copies the folder tree into the FAT image via DOSBox (without FreeDOS:
+  DOSBox COPY/MD commands folder by folder). }
 function ImageFromFolder(const AFold, AImageFile: string;
   AIsHD: Boolean; AFreeMB: Integer; out AError: string): Boolean;
-{ Vadi sadrzaj slike u folder (tip: 0 floppy, 1 hd, 2 iso/cd). }
+{ Extracts image contents into a folder (type: 0 floppy, 1 hd, 2 iso/cd). }
 function ExtractImageToFolder(const AImageFile, ADestDir: string;
   AImageType: Integer; out AError: string): Boolean;
-{ Oracle ImageTools.GetGeometryFromFile: CHS geometrija po velicini slike }
+{ Oracle ImageTools.GetGeometryFromFile: CHS geometry based on image size }
 function GetGeometryFromFile(const AFileName: string): string;
-{ Bootable/FreeDOS nadogradnje slike (oracle CreateImageToolsUnit) }
+{ Bootable/FreeDOS image upgrades (oracle CreateImageToolsUnit) }
 function DiskImageCreatorUpgrade(const ImageFileName: string;
   IsHDImage: Boolean; Upgrades: TDiskImageCreatorUpgrades;
   CopyFolders: TStringList = nil; CopyFoldersDest: TStringList = nil;
@@ -76,13 +76,13 @@ function DiskImageCreatorUpgradeSize(IsHDImage: Boolean;
   AddMB: Integer = 0): Integer;
 function FD11ToolsAvailable: Boolean;
 function DosZipAvailable: Boolean;
-{ Oracle CreateImageUnit.CreateProfile: novi profil za boot sliku
-  (floppy -> BootImage, HD -> mount IMAGE;2 + BootImage='2') i
-  capture folder sa IgnoreDirectoryCollisions zastitom. }
+{ Oracle CreateImageUnit.CreateProfile: new profile for a boot image
+  (floppy -> BootImage, HD -> mount IMAGE;2 + BootImage='2') and
+  capture folder with IgnoreDirectoryCollisions protection. }
 function CreateProfileForImage(const AImageFile, AName,
   AProfileBaseDir: string; AIsHD: Boolean): TGameProfile;
-{ Capture folder za novi profil (CaptureDefaultPath + SFN ime, sa
-  IgnoreDirectoryCollisions suffixom); vraca putanju relativnu na BaseDir. }
+{ Capture folder for the new profile (CaptureDefaultPath + SFN name, with
+  IgnoreDirectoryCollisions suffix); returns a path relative to BaseDir. }
 function MakeProfileCaptureDir(const AName, AProfileBaseDir: string): string;
 
 implementation
@@ -255,7 +255,7 @@ begin
 end;
 
 
-{ --- FAT formatter (deterministicki, bez eksternih alata) --- }
+{ --- FAT formatter (deterministic, without external tools) --- }
 
 procedure PutWord(var Buf: array of Byte; AOff: Integer; AVal: Word);
 begin
@@ -276,7 +276,7 @@ begin
   Result := ADataSec div ASecPerClus;
 end;
 
-{ Racuna velicinu FAT tabele (sektori) za zadate parametre }
+{ Calculates FAT table size (sectors) for the given parameters }
 function CalcFatSize(ATotalSec, ASecPerClus, ARootEntries, AIs16: Integer): Integer;
 var
   RootSecs, DataSec, Clusters, FatBytes, Sz, Prev: Integer;
@@ -313,10 +313,10 @@ begin
     Ord(AFatBits = 16));
   RootSecs := (ARootEntries * 32) div 512;
   Clusters := (ATotalSec - 1 - 2 * FatSize - RootSecs) div ASecPerClus;
-  { DOSBox (kao i nas TFatFS.Load) odredjuje FAT12/16 po broju
-    klastera, ne po labeli u BPB: mali HD (npr. 3 MB) sa FAT16
-    tabelom bi bio citan kao FAT12 i pokvario fajlove. Zato prebaci
-    na FAT12 kad je klastera <= 4084 i preradunaj velicinu FAT-a. }
+  { DOSBox (as well as our TFatFS.Load) determines FAT12/16 by the number
+    of clusters, not by the label in the BPB: a small HD (e.g. 3 MB) with a
+    FAT16 table would be read as FAT12 and corrupt files. Therefore switch
+    to FAT12 when clusters <= 4084 and recalculate the FAT size. }
   if (AFatBits >= 16) and (Clusters <= 4084) then
   begin
     AFatBits := 12;
@@ -325,7 +325,7 @@ begin
   end;
   if Clusters < 10 then Exit;
 
-  { plain fajl tacne velicine }
+  { plain file of exact size }
   if not DiskImageCreatorPlainSecCount(ATotalSec, AFileName) then Exit;
   Dec(ATotalSec, APartitionOffsetSec);
 
@@ -454,14 +454,14 @@ begin
   else
     Spc := 32;
   end;
-  { HD: MBR particija od sektora 63 (DOSBox imgmount ne prima
-    superfloppy HD slike pouzdano) }
+  { HD: MBR partition starting at sector 63 (DOSBox imgmount does not
+    accept superfloppy HD images reliably) }
   Result := FormatFATImage(AFileName, HDSectorCount(ASizeMB), Spc,
     512, 16, $F8, 16, 63, 63);
 end;
 
 
-{ --- DOSBox copy putanje (FromFolder / Extract) --- }
+{ --- DOSBox copy paths (FromFolder / Extract) --- }
 
 procedure ParseDosDirList(ALines, ADirs, AFiles: TStringList);
 var
@@ -480,7 +480,7 @@ begin
       if Copy(Line, 1, 13) = 'Directory of ' then
       begin
         Cur := Trim(Copy(Line, 14, MaxInt));
-        { 'A:\SUB\DIR' -> 'SUB\DIR'; korijen -> '' }
+        { 'A:\SUB\DIR' -> 'SUB\DIR'; root -> '' }
         if (Length(Cur) >= 2) and (Cur[2] = ':') then
           Cur := Copy(Cur, 4, MaxInt);
         while (Length(Cur) > 0) and (Cur[1] = '\') do
@@ -493,9 +493,9 @@ begin
       St.DelimitedText := Line;
       if St.Count < 4 then Continue;
       Tok2 := St[1];
-      { stroga pravila: dir -> token2='<DIR>'; fajl -> token2 je
-        ekstenzija (<=3 znaka) ili velicina (broj), token3 velicina
-        (broj), token4 datum sa '/' - odbacuje Volume/summary linije }
+      { strict rules: dir -> token2='<DIR>'; file -> token2 is
+        extension (<=3 chars) or size (number), token3 size
+        (number), token4 date with '/' - rejects Volume/summary lines }
       if Tok2 = '<DIR>' then
       begin
         if Cur = '' then
@@ -554,8 +554,8 @@ var
   FS: TFileStream;
   Tries: Integer;
 begin
-  { DOSBox moze jos drzati sliku otvorenu poslije naseg polling-a
-    (npr. hideconsole shell grana); cekaj dok je ne pusti }
+  { DOSBox may still keep the image open after our polling
+    (e.g. hideconsole shell branch); wait until it releases it }
   for Tries := 0 to 50 do
   begin
     FS := nil;
@@ -592,7 +592,8 @@ begin
   if DOSBoxProcessActive then
   begin
     TerminateLastDOSBoxProcess;
-    AError := 'DOSBox did not finish in time.';
+    AError := LangStr('LazDFend', 'CreateImageDOSBoxTimeout',
+      'DOSBox did not finish in time.');
     Exit;
   end;
   Result := True;
@@ -710,7 +711,7 @@ begin
   Result := True;
 end;
 
-{ --- FAT upis/citanje (deterministicki, bez DOSBox-a) --- }
+{ --- FAT write/read (deterministic, without DOSBox) --- }
 
 type
   TFatFS = class
@@ -936,7 +937,7 @@ begin
     if F.Size < 512 then Exit;
     F.Position := 0;
     F.ReadBuffer(Boot, SizeOf(Boot));
-    { MBR? particija tipa FAT (01/04/06/0B/0E) na offsetu iz unosa 0 }
+    { MBR? FAT-type partition (01/04/06/0B/0E) at the offset from entry 0 }
     if (Boot[510] = $55) and (Boot[511] = $AA) and
        (Boot[450] in [$01, $04, $06, $0B, $0E]) then
     begin
@@ -1005,8 +1006,8 @@ begin
   ATimeW := Word((Hh shl 11) or (Mi shl 5) or (Ss div 2));
 end;
 
-{ Nalazi offset slobodnog slota (0x00) u direktorijumu; za root
-  podrucje je linearno, za subdir se prati lanac klastera. }
+{ Finds the offset of a free slot (0x00) in a directory; for the root
+  area it is linear, for a subdir it follows the cluster chain. }
 function TFatFS.FindDirEnd(ADirOff: Int64; AIsRoot: Boolean): Int64;
 var
   Entry: array[0..31] of Byte;
@@ -1085,14 +1086,14 @@ begin
       repeat
         if (Rec.Name = '.') or (Rec.Name = '..') then Continue;
         Entries.AddObject(Rec.Name, TObject(PtrInt(Rec.Attr)));
-        { Rec.Time je DOS-datum/vrijeme (FileDateToDateTime oblik) }
+        { Rec.Time is DOS date/time (FileDateToDateTime form) }
         Times.AddObject(Rec.Name, TObject(PtrInt(Rec.Time)));
       until FindNext(Rec) <> 0;
     finally
       SysUtils.FindClose(Rec);
     end;
     Entries.Sort;
-    { Times ostaje nesortiran; vrijeme se trazi po imenu (IndexOf) }
+    { Times stays unsorted; the time is looked up by name (IndexOf) }
     ClusBytes := SecPerClus * BytesPerSec;
 
     SlotOff := FindDirEnd(ADirOff, IsRoot);
@@ -1145,7 +1146,7 @@ begin
         F.Position := SlotOff;
         F.WriteBuffer(Entry, SizeOf(Entry));
         Inc(SlotOff, 32);
-        { '.' i '..' unosi }
+        { '.' and '..' entries }
         FillChar(Entry, SizeOf(Entry), 0);
         for j := 0 to 10 do
           Entry[j] := Ord(' ');
@@ -1180,7 +1181,7 @@ begin
           IncludeTrailingPathDelimiter(AHostDir) + Entries[i],
           fmOpenRead);
         try
-          { DateW/TimeW su izracunati iz Rec.Time iznad }
+          { DateW/TimeW are calculated from Rec.Time above }
           EntryFileSize := Integer(FIn.Size);
           if EntryFileSize > 0 then
           begin
@@ -1353,7 +1354,8 @@ begin
     if SizeMB > 1000 then SizeMB := 1000;
     if not DiskImageCreatorFATHD(SizeMB, AImageFile) then
     begin
-      AError := Format('Could not create the image file "%s".', [AImageFile]);
+      AError := Format(LangStr('LazDFend', 'CreateImageCouldNotCreateImageNamed',
+        'Could not create the image file "%s".'), [AImageFile]);
       Exit;
     end;
   end
@@ -1361,20 +1363,22 @@ begin
   begin
     if Total > 1400000 then
     begin
-      AError := Format(
-        'The selected folder is too large for a floppy image (%d KB needed, 1425 KB available).',
+      AError := Format(LangStr('LazDFend', 'CreateImageFolderTooLargeForFloppy',
+        'The selected folder is too large for a floppy image (%d KB needed, 1425 KB available).'),
         [Integer(Total div 1024)]);
       Exit;
     end;
     if not DiskImageCreatorFATFloppy(80, 2, 18, AImageFile) then
     begin
-      AError := Format('Could not create the image file "%s".', [AImageFile]);
+      AError := Format(LangStr('LazDFend', 'CreateImageCouldNotCreateImageNamed',
+        'Could not create the image file "%s".'), [AImageFile]);
       Exit;
     end;
   end;
   Result := FatWriteFiles(AImageFile, AFold);
   if not Result then
-    AError := 'Could not write the folder contents into the image.';
+    AError := LangStr('LazDFend', 'CreateImageCouldNotWriteContents',
+      'Could not write the folder contents into the image.');
 end;
 
 function ExtractImageToFolder(const AImageFile, ADestDir: string;
@@ -1410,7 +1414,8 @@ begin
   begin
     Result := FatExtractFiles(AImageFile, ADestDir);
     if not Result then
-      AError := 'Could not extract the image contents.';
+      AError := LangStr('LazDFend', 'CreateImageCouldNotExtractContents',
+        'Could not extract the image contents.');
     Exit;
   end;
   ListFile := '';
@@ -1430,7 +1435,7 @@ begin
     ImgMount := AImageFile + ';FLOPPYIMAGE;A;;;';
   end;
 
-  { Faza 1: listaj sadrzaj slike u LIST.TXT na destinaciji }
+  { Phase 1: list the image contents into LIST.TXT at the destination }
   P := BaseProfile(ADestDir);
   try
     P.Mounts.Add(ImgMount);
@@ -1445,7 +1450,8 @@ begin
   ListFile := IncludeTrailingPathDelimiter(ADestDir) + 'LIST.TXT';
   if not FileExists(ListFile) then
   begin
-    AError := 'Could not list the image contents.';
+    AError := LangStr('LazDFend', 'CreateImageCouldNotListContents',
+      'Could not list the image contents.');
     Exit;
   end;
 
@@ -1460,8 +1466,8 @@ begin
   end;
   SysUtils.DeleteFile(ListFile);
 
-  { Faza 2: md + copy po fajlu u jednoj rundi, pa verifikacija
-    i retry nedostajucih (vidi ImageFromFolder) }
+  { Phase 2: md + copy per file in one round, then verification
+    and retry for missing ones (see ImageFromFolder) }
   Result := False;
   for Phase := 0 to 1 do
   begin
@@ -1512,7 +1518,8 @@ begin
     if not FileExists(IncludeTrailingPathDelimiter(ADestDir) +
         StringReplace(Files[i], '\', '/', [rfReplaceAll])) then
     begin
-      AError := 'Some files could not be extracted: ' + Files[i];
+      AError := Format(LangStr('LazDFend', 'CreateImageSomeFilesNotExtracted',
+        'Some files could not be extracted: %s'), [Files[i]]);
       Result := False;
       Exit;
     end;
@@ -1521,7 +1528,7 @@ begin
 end;
 
 
-{ --- I5 batch 21: bootable/FreeDOS nadogradnje slike --- }
+{ --- I5 batch 21: bootable/FreeDOS image upgrades --- }
 
 function GetGeometryFromFile(const AFileName: string): string;
 var
@@ -1593,7 +1600,7 @@ begin
     MSt.Position := 1 * 512; MSt.WriteBuffer(B, 1);
     MSt.Position := 10 * 512; MSt.WriteBuffer(B, 1);
 
-    { FAT pocetak }
+    { FAT start }
     MSt.Position := 1 * 512 + 2; B := $FF; MSt.WriteBuffer(B, 1);
     MSt.Position := 1 * 512 + 4; B := $00; MSt.WriteBuffer(B, 1);
     MSt.Position := 1 * 512 + 5; B := $00; MSt.WriteBuffer(B, 1);
@@ -1948,10 +1955,10 @@ begin
   end;
 end;
 
-{ Minimalni MBR koji ucita VBR aktivne particije preko CHS citanja
-  (BIOS int 13h AH=02h) i skoci na 0000:7C00. Ne zavisi od GRLDR/bootlace
-  (u FreeDOS folderu na Linuxu bootlace.com zna biti ELF, ne DOS COM) i
-  izbjegava DOSBox Staging restart-petlju pri fdisk /reboot. }
+{ Minimal MBR that loads the VBR of the active partition via CHS read
+  (BIOS int 13h AH=02h) and jumps to 0000:7C00. It does not depend on GRLDR/bootlace
+  (in the FreeDOS folder on Linux bootlace.com can be an ELF, not a DOS COM) and
+  avoids the DOSBox Staging restart loop on fdisk /reboot. }
 const
   HDMBRCode: array[0..90] of Byte = (
     $FA, $31, $C0, $8E, $D8, $8E, $C0, $8E, $D0, $BC, $00, $7B, $FB, $A0, $BF, $7D,
@@ -1974,7 +1981,7 @@ begin
       if F.Size < 512 then Exit;
       F.Position := 0;
       F.WriteBuffer(HDMBRCode[0], Length(HDMBRCode));
-      { aktivna particija 0 (standardni MBR/BIOS alati) }
+      { active partition 0 (standard MBR/BIOS tools) }
       B := $80;
       F.Position := 446;
       F.WriteBuffer(B, 1);
@@ -2002,9 +2009,9 @@ begin
   try
     if dicuMakeBootable in Upgrades then
     begin
-      { FreeDOS VBR + sistemski fajlovi na particiju. Staging restart
-        na reboot (fdisk /reboot) vise ne koristimo: sys.com u DOSBox
-        shellu pise boot sektor, a MBR upisujemo direktno ispod. }
+      { FreeDOS VBR + system files onto the partition. We no longer use Staging's restart
+        on reboot (fdisk /reboot): sys.com in the DOSBox
+        shell writes the boot sector, and we write the MBR directly below. }
       St.Add('C:\sys.com D:');
       St.Add('copy C:\kernel.sys D:\');
       St.Add('copy C:\command.com D:\');

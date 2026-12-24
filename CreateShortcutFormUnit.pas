@@ -1,9 +1,9 @@
 unit CreateShortcutFormUnit;
 
-{ Create shortcut dijalog + batch forma - pandan oracle
-  CreateShortcutFormUnit / CreateShortcutsFormUnit, prilagodjeno
-  Linux .desktop precicama (Windows .lnk se ne radi, TODO G9).
-  Forme se grade u kodu, kao DataReaderForm. }
+{ Create shortcut dialog + batch form - counterpart of oracle
+  CreateShortcutFormUnit / CreateShortcutsFormUnit, adapted to
+  Linux .desktop shortcuts (Windows .lnk is not done, TODO G9).
+  Forms are built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -135,7 +135,6 @@ begin
   FRadDesktop.Top := 112;
   FRadDesktop.Width := 200;
   FRadDesktop.Height := 22;
-  FRadDesktop.Height := 26;
   FRadDesktop.Caption := LangStr('CreateShortcutForm', 'Desktop', 'Desktop');
   FRadDesktop.Checked := True;
   FRadDesktop.OnClick := @RadioClick;
@@ -146,7 +145,6 @@ begin
   FRadStartmenu.Top := 136;
   FRadStartmenu.Width := 200;
   FRadStartmenu.Height := 22;
-  FRadStartmenu.Height := 26;
   FRadStartmenu.Caption := LangStr('CreateShortcutForm', 'Startmenu', 'Start menu (applications)');
   FRadStartmenu.OnClick := @RadioClick;
 
@@ -182,7 +180,7 @@ var
 begin
   if Trim(FEdtName.Text) = '' then
   begin
-    ShowMessage('Link name is empty.');
+    ShowMessage(LangStr('LazDFend', 'LinkNameIsEmpty', 'Link name is empty.'));
     Exit;
   end;
   if FRadDesktop.Checked then
@@ -192,7 +190,7 @@ begin
       FEdtStartmenuSub.Text);
   if not ForceDirectories(Dir) then
   begin
-    ShowMessage('Could not create folder: ' + Dir);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotCreateFolder', 'Could not create folder: %s'), [Dir]));
     Exit;
   end;
   Dest := Dir + MakeFileSysOKName(Trim(FEdtName.Text)) + '.desktop';
@@ -219,7 +217,8 @@ var
 begin
   FProfile := AProfile;
   FEdtName.Text := AProfile.Name;
-  FEdtComment.Text := 'Run ' + AProfile.Name + ' in DOSBox';
+  FEdtComment.Text := Format(LangStr('CreateShortcutForm', 'RunGameInDOSBox',
+    'Run %s in DOSBox'), [AProfile.Name]);
   IconPath := ProfileIconAbsPath(AProfile);
   FChkIcon.Enabled := IconPath <> '';
   FChkIcon.Checked := IconPath <> '';
@@ -262,7 +261,7 @@ begin
   Lbl.Parent := Self;
   Lbl.Left := 8;
   Lbl.Top := 8;
-  Lbl.Caption := 'Games:';
+  Lbl.Caption := LangStr('LazDFend', 'Games', 'Games:');
 
   FCheckList := TCheckListBox.Create(Self);
   FCheckList.Parent := Self;
@@ -307,7 +306,7 @@ var
 begin
   Dlg := TSelectDirectoryDialog.Create(Self);
   try
-    Dlg.Title := 'Target folder';
+    Dlg.Title := LangStr('LazDFend', 'TargetFolder', 'Target folder');
     Dlg.InitialDir := FEdtFolder.Text;
     if Dlg.Execute then
       FEdtFolder.Text := Dlg.FileName;
@@ -326,12 +325,12 @@ begin
   Dir := IncludeTrailingPathDelimiter(Trim(FEdtFolder.Text));
   if Dir = '' then
   begin
-    ShowMessage('Target folder is empty.');
+    ShowMessage(LangStr('LazDFend', 'TargetFolderIsEmpty', 'Target folder is empty.'));
     Exit;
   end;
   if not ForceDirectories(Dir) then
   begin
-    ShowMessage('Could not create folder: ' + Dir);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotCreateFolder', 'Could not create folder: %s'), [Dir]));
     Exit;
   end;
   OkCount := 0;
@@ -345,7 +344,8 @@ begin
       IconFile := ProfileIconAbsPath(P);
     Dest := Dir + MakeFileSysOKName(P.Name) + '.desktop';
     if WriteDOSBoxShortcut(P, Dest, P.Name,
-        'Run ' + P.Name + ' in DOSBox', IconFile,
+        Format(LangStr('CreateShortcutForm', 'RunGameInDOSBox',
+          'Run %s in DOSBox'), [P.Name]), IconFile,
         ProfileIsScummVM(P), Err) then
       Inc(OkCount)
     else
@@ -355,12 +355,11 @@ begin
     end;
   end;
   if OkCount = 0 then
-    ShowMessage('No shortcuts created.' + LineEnding + Failed)
+    ShowMessage(Format(LangStr('LazDFend', 'NoShortcutsCreated', 'No shortcuts created.[13][10]%s'), [Failed]))
   else if Failed <> '' then
-    ShowMessage('Created ' + IntToStr(OkCount) + ' shortcut(s).' +
-      LineEnding + 'Failures:' + LineEnding + Failed)
+    ShowMessage(Format(LangStr('LazDFend', 'CreatedShortcutSFailures', 'Created %s shortcut(s).[13][10]Failures:[13][10]%s'), [IntToStr(OkCount), Failed]))
   else
-    ShowMessage('Created ' + IntToStr(OkCount) + ' shortcut(s) in ' + Dir);
+    ShowMessage(Format(LangStr('LazDFend', 'CreatedShortcutSIn', 'Created %s shortcut(s) in %s'), [IntToStr(OkCount), Dir]));
   ModalResult := mrOk;
 end;
 
@@ -396,11 +395,11 @@ begin
   if AProfile = nil then Exit;
   if ProfileIsScummVM(AProfile) then
   begin
-    ShowMessage('Linux shortcuts are not available for ScummVM profiles.');
+    ShowMessage(LangStr('LazDFend', 'LinuxShortcutsAreNotAvailableForScummVM', 'Linux shortcuts are not available for ScummVM profiles.'));
     Exit;
   end;
 {$IFDEF WINDOWS}
-  ShowMessage('Linux shortcuts (.desktop) are only created on Linux in this build.');
+  ShowMessage(LangStr('LazDFend', 'LinuxShortcutsDesktopAreOnlyCreatedOn', 'Linux shortcuts (.desktop) are only created on Linux in this build.'));
   Exit;
 {$ELSE}
   F := TCreateShortcutForm.Create(AOwner);
@@ -420,7 +419,7 @@ begin
   Result := False;
   if (AProfiles = nil) or (AProfiles.Count = 0) then Exit;
 {$IFDEF WINDOWS}
-  ShowMessage('Linux shortcuts (.desktop) are only created on Linux in this build.');
+  ShowMessage(LangStr('LazDFend', 'LinuxShortcutsDesktopAreOnlyCreatedOn', 'Linux shortcuts (.desktop) are only created on Linux in this build.'));
 {$ELSE}
   F := TCreateShortcutsForm.Create(AOwner);
   try

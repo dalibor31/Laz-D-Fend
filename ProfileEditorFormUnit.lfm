@@ -2,7 +2,7 @@ object ProfileEditorForm: TProfileEditorForm
   Left = 0
   Top = 0
   ClientHeight = 654
-  ClientWidth = 778
+  ClientWidth = 940
   Caption = 'Profile editor'
   Position = poScreenCenter
   OnShow = FormShow
@@ -10,13 +10,13 @@ object ProfileEditorForm: TProfileEditorForm
   object PageControl1: TPageControl
     Left = 8
     Top = 8
-    Width = 762
+    Width = 924
     Height = 510
     Anchors = [akLeft, akTop, akRight, akBottom]
     TabOrder = 0
     object TabGameInfo: TTabSheet
       Caption = 'Game info'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 476
       object lblName: TLabel
         Left = 16
@@ -145,7 +145,7 @@ object ProfileEditorForm: TProfileEditorForm
     end
     object TabProgram: TTabSheet
       Caption = 'Program'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 476
       object lblGameExe: TLabel
         Left = 16
@@ -270,7 +270,7 @@ object ProfileEditorForm: TProfileEditorForm
     end
     object TabDOSBox: TTabSheet
       Caption = 'DOSBox'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 476
       object chkFullscreen: TCheckBox
         Left = 16
@@ -398,7 +398,7 @@ object ProfileEditorForm: TProfileEditorForm
     end
     object TabSound: TTabSheet
       Caption = 'Sound'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 476
       object lblSBType: TLabel
         Left = 16
@@ -470,7 +470,7 @@ object ProfileEditorForm: TProfileEditorForm
     end
     object TabScummVM: TTabSheet
       Caption = 'ScummVM'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 556
       object lblSvmGameHdr: TLabel
         Left = 16
@@ -489,7 +489,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Game name (id):'
       end
       object edtSvmGameName: TEdit
-        Left = 124
+        Left = 276
         Top = 36
         Width = 236
         Height = 24
@@ -503,14 +503,14 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Game path:'
       end
       object edtSvmGamePath: TEdit
-        Left = 124
+        Left = 276
         Top = 72
         Width = 236
         Height = 24
         TabOrder = 1
       end
       object btnSvmGamePath: TBitBtn
-        Left = 368
+        Left = 520
         Top = 71
         Width = 28
         Height = 26
@@ -527,14 +527,14 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Zip file:'
       end
       object edtSvmGameZip: TEdit
-        Left = 124
+        Left = 276
         Top = 108
         Width = 236
         Height = 24
         TabOrder = 3
       end
       object btnSvmGameZip: TBitBtn
-        Left = 368
+        Left = 520
         Top = 107
         Width = 28
         Height = 26
@@ -550,7 +550,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Platform:'
       end
       object cbSvmPlatform: TComboBox
-        Left = 124
+        Left = 276
         Top = 144
         Width = 236
         Height = 24
@@ -565,7 +565,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Language:'
       end
       object cbSvmLanguage: TComboBox
-        Left = 124
+        Left = 276
         Top = 180
         Width = 236
         Height = 24
@@ -580,14 +580,14 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Save path:'
       end
       object edtSvmSavePath: TEdit
-        Left = 124
+        Left = 276
         Top = 216
         Width = 236
         Height = 24
         TabOrder = 7
       end
       object btnSvmSavePath: TBitBtn
-        Left = 368
+        Left = 520
         Top = 215
         Width = 28
         Height = 26
@@ -604,14 +604,14 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Extra path:'
       end
       object edtSvmExtraPath: TEdit
-        Left = 124
+        Left = 276
         Top = 252
         Width = 236
         Height = 24
         TabOrder = 9
       end
       object btnSvmExtraPath: TBitBtn
-        Left = 368
+        Left = 520
         Top = 251
         Width = 28
         Height = 26
@@ -628,7 +628,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Autosave (sec):'
       end
       object spinSvmAutosave: TSpinEdit
-        Left = 124
+        Left = 276
         Top = 288
         Width = 80
         Height = 24
@@ -645,7 +645,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Talk speed:'
       end
       object spinSvmTalkSpeed: TSpinEdit
-        Left = 124
+        Left = 276
         Top = 324
         Width = 80
         Height = 24
@@ -662,7 +662,7 @@ object ProfileEditorForm: TProfileEditorForm
         Caption = 'Parameters:'
       end
       object edtSvmParams: TEdit
-        Left = 124
+        Left = 276
         Top = 360
         Width = 236
         Height = 24
@@ -725,7 +725,7 @@ object ProfileEditorForm: TProfileEditorForm
         TabOrder = 20
       end
       object lblSvmGraphicsHdr: TLabel
-        Left = 400
+        Left = 580
         Top = 8
         Width = 200
         Height = 15
@@ -734,37 +734,37 @@ object ProfileEditorForm: TProfileEditorForm
         ParentFont = False
       end
       object lblSvmFilter: TLabel
-        Left = 400
+        Left = 580
         Top = 40
         Width = 104
         Height = 15
         Caption = 'Filter:'
       end
       object cbSvmFilter: TComboBox
-        Left = 508
+        Left = 786
         Top = 36
-        Width = 230
+        Width = 120
         Height = 24
         Style = csDropDown
         TabOrder = 21
       end
       object lblSvmRenderMode: TLabel
-        Left = 400
+        Left = 580
         Top = 76
         Width = 104
         Height = 15
         Caption = 'Render mode:'
       end
       object cbSvmRenderMode: TComboBox
-        Left = 508
+        Left = 786
         Top = 72
-        Width = 230
+        Width = 120
         Height = 24
         Style = csDropDown
         TabOrder = 22
       end
       object lblSvmSoundHdr: TLabel
-        Left = 400
+        Left = 580
         Top = 112
         Width = 200
         Height = 15
@@ -773,14 +773,14 @@ object ProfileEditorForm: TProfileEditorForm
         ParentFont = False
       end
       object lblSvmMusicVol: TLabel
-        Left = 400
+        Left = 580
         Top = 140
         Width = 104
         Height = 15
         Caption = 'Music volume:'
       end
       object spinSvmMusicVol: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 136
         Width = 80
         Height = 24
@@ -790,14 +790,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 192
       end
       object lblSvmSpeechVol: TLabel
-        Left = 400
+        Left = 580
         Top = 176
         Width = 104
         Height = 15
         Caption = 'Speech volume:'
       end
       object spinSvmSpeechVol: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 172
         Width = 80
         Height = 24
@@ -807,14 +807,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 192
       end
       object lblSvmSFXVol: TLabel
-        Left = 400
+        Left = 580
         Top = 212
         Width = 104
         Height = 15
         Caption = 'SFX volume:'
       end
       object spinSvmSFXVol: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 208
         Width = 80
         Height = 24
@@ -824,14 +824,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 192
       end
       object lblSvmMIDIGain: TLabel
-        Left = 400
+        Left = 580
         Top = 248
         Width = 104
         Height = 15
         Caption = 'MIDI gain:'
       end
       object spinSvmMIDIGain: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 244
         Width = 80
         Height = 24
@@ -841,16 +841,16 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 100
       end
       object lblSvmSampleRate: TLabel
-        Left = 400
+        Left = 580
         Top = 284
         Width = 104
         Height = 15
         Caption = 'Sample rate:'
       end
       object cbSvmSampleRate: TComboBox
-        Left = 508
+        Left = 786
         Top = 280
-        Width = 230
+        Width = 120
         Height = 24
         Style = csDropDownList
         TabOrder = 27
@@ -861,29 +861,29 @@ object ProfileEditorForm: TProfileEditorForm
         )
       end
       object lblSvmMusicDriver: TLabel
-        Left = 400
+        Left = 580
         Top = 320
         Width = 104
         Height = 15
         Caption = 'Music driver:'
       end
       object cbSvmMusicDriver: TComboBox
-        Left = 508
+        Left = 786
         Top = 316
-        Width = 230
+        Width = 120
         Height = 24
         Style = csDropDown
         TabOrder = 28
       end
       object lblSvmWalkspeed: TLabel
-        Left = 400
+        Left = 580
         Top = 356
         Width = 104
         Height = 15
         Caption = 'Walk speed:'
       end
       object spinSvmWalkspeed: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 352
         Width = 80
         Height = 24
@@ -893,14 +893,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 2
       end
       object lblSvmGFXDetails: TLabel
-        Left = 400
+        Left = 580
         Top = 384
         Width = 104
         Height = 15
         Caption = 'GFX details:'
       end
       object spinSvmGFXDetails: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 380
         Width = 80
         Height = 24
@@ -910,14 +910,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 3
       end
       object lblSvmCDROM: TLabel
-        Left = 400
+        Left = 580
         Top = 412
         Width = 104
         Height = 15
         Caption = 'CD drive (-1 saves off):'
       end
       object spinSvmCDROM: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 408
         Width = 80
         Height = 24
@@ -927,14 +927,14 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 0
       end
       object lblSvmJoystick: TLabel
-        Left = 400
+        Left = 580
         Top = 440
         Width = 104
         Height = 15
         Caption = 'Joystick (-1 saves off):'
       end
       object spinSvmJoystick: TSpinEdit
-        Left = 508
+        Left = 786
         Top = 436
         Width = 80
         Height = 24
@@ -944,7 +944,7 @@ object ProfileEditorForm: TProfileEditorForm
         Value = 0
       end
       object chkSvmNativeMT32: TCheckBox
-        Left = 400
+        Left = 580
         Top = 464
         Width = 180
         Height = 20
@@ -952,7 +952,7 @@ object ProfileEditorForm: TProfileEditorForm
         TabOrder = 32
       end
       object chkSvmEnableGS: TCheckBox
-        Left = 400
+        Left = 580
         Top = 484
         Width = 180
         Height = 20
@@ -960,7 +960,7 @@ object ProfileEditorForm: TProfileEditorForm
         TabOrder = 33
       end
       object chkSvmMultiMIDI: TCheckBox
-        Left = 400
+        Left = 580
         Top = 504
         Width = 180
         Height = 20
@@ -968,7 +968,7 @@ object ProfileEditorForm: TProfileEditorForm
         TabOrder = 34
       end
       object chkSvmSpeechMute: TCheckBox
-        Left = 400
+        Left = 580
         Top = 524
         Width = 180
         Height = 20
@@ -978,12 +978,12 @@ object ProfileEditorForm: TProfileEditorForm
     end
     object TabDOSBoxExt: TTabSheet
       Caption = 'DOSBox extended'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 556
     end
     object TabAutoexec: TTabSheet
       Caption = 'Mounting / Autoexec'
-      ClientWidth = 754
+      ClientWidth = 916
       ClientHeight = 476
       object lblMounts: TLabel
         Left = 16
@@ -1054,13 +1054,13 @@ object ProfileEditorForm: TProfileEditorForm
   object PanelButtons: TPanel
     Left = 0
     Top = 526
-    Width = 778
+    Width = 940
     Height = 48
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 1
     object btnOk: TBitBtn
-      Left = 560
+      Left = 722
       Top = 10
       Width = 100
       Height = 28
@@ -1070,7 +1070,7 @@ object ProfileEditorForm: TProfileEditorForm
       TabOrder = 0
     end
     object btnCancel: TBitBtn
-      Left = 668
+      Left = 830
       Top = 10
       Width = 100
       Height = 28

@@ -1,13 +1,13 @@
 unit MultipleProfilesEditorFormUnit;
 
-{ Multiple profiles editor - pandan oracle
+{ Multiple profiles editor - counterpart of oracle
   MultipleProfilesEditorFormUnit (ShowMultipleProfilesEditorDialog),
-  pojednostavljeno na tipizirana polja naseg modela: tab 1 je
-  checklist profila, tab 2 su registry redovi (checkbox + combo/
-  edit); OK primjenjuje oznacene vrijednosti na oznacene profile.
-  Passthrough polja (cpu/mixer sekcije i sl) i TemplateMode iz
-  oraclea nisu preneseni.
-  Forma se gradi u kodu, kao DataReaderForm. }
+  simplified to the typed fields of our model: tab 1 is a
+  checklist of profiles, tab 2 are registry rows (checkbox + combo/
+  edit); OK applies the checked values to the selected profiles.
+  Passthrough fields (cpu/mixer sections etc.) and TemplateMode from
+  oracle were not carried over.
+  The form is built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -24,14 +24,14 @@ type
     Caption: string;
     Kind: TMultiFieldKind;
     FieldId: Integer;
-    ComboSection: string; // ConfOpt sekcija za combo stavke ('' = bez)
+    ComboSection: string; // ConfOpt section for combo items ('' = none)
   end;
 
   TMultiRow = record
     Def: TMultiFieldDef;
     Chk: TCheckBox;
-    Combo: TComboBox; // koristi se za mfCombo i mfYesNo
-    Edit: TEdit;      // koristi se za mfEdit
+    Combo: TComboBox; // used for mfCombo and mfYesNo
+    Edit: TEdit;      // used for mfEdit
   end;
 
   TMultipleProfilesEditorForm = class(TForm)
@@ -205,8 +205,10 @@ procedure TMultipleProfilesEditorForm.BuildRows;
           if AKind = mfYesNo then
           begin
             Row.Combo.Style := csDropDownList;
-            Row.Combo.Items.Add('Yes');
-            Row.Combo.Items.Add('No');
+            Row.Combo.Items.Add(StringReplace(
+              LangStr('Global', 'Yes', 'Yes'), '&', '', [rfReplaceAll]));
+            Row.Combo.Items.Add(StringReplace(
+              LangStr('Global', 'No', 'No'), '&', '', [rfReplaceAll]));
           end
           else
           begin
@@ -348,7 +350,7 @@ begin
     end;
   if not AnyProfile then
   begin
-    MessageDlg('Select at least one profile on the Profiles tab.',
+    MessageDlg(LangStr('LazDFend', 'SelectAtLeastOneProfileOnThe', 'Select at least one profile on the Profiles tab.'),
       mtWarning, [mbOK], 0);
     Exit;
   end;
@@ -361,7 +363,7 @@ begin
     end;
   if not AnySetting then
   begin
-    MessageDlg('Check at least one setting on the Settings tab.',
+    MessageDlg(LangStr('LazDFend', 'CheckAtLeastOneSettingOnThe', 'Check at least one setting on the Settings tab.'),
       mtWarning, [mbOK], 0);
     Exit;
   end;
@@ -375,8 +377,8 @@ begin
     begin
       if not FRows[j].Chk.Checked then Continue;
       V := RowValue(FRows[j]);
-      { Prazna vrijednost (edit/combo prazno, YesNo neodabrano)
-        znaci 'ne mijenjaj' }
+      { An empty value (edit/combo empty, YesNo not selected)
+        means 'do not change' }
       if V = '' then Continue;
       ApplyToProfile(P, FRows[j].Def, V);
     end;

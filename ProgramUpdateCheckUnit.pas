@@ -1,11 +1,11 @@
 unit ProgramUpdateCheckUnit;
 
-{ Program update check - pandan oracle ProgramUpdateCheckUnit.pas.
-  Skida PrgSetup.UpdateCheckURL (prva linija fajla je verzija) i
-  poredi sa nasom verzijom. Oracle poslije toga pokrece eksterni
-  updater (UpdateCheck.exe / DFendReloadedUpdate.exe); mi updater
-  nemamo, pa check samo prijavljuje da je novija verzija dostupna
-  (status/dijalog), bez instalacije. }
+{ Program update check - counterpart of oracle ProgramUpdateCheckUnit.pas.
+  Downloads PrgSetup.UpdateCheckURL (the first line of the file is the version) and
+  compares it with our version. Oracle then starts an external
+  updater (UpdateCheck.exe / DFendReloadedUpdate.exe); we don't
+  have an updater, so the check only reports that a newer version is available
+  (status/dialog), without installation. }
 
 {$mode objfpc}{$H+}
 
@@ -15,29 +15,29 @@ uses
   Classes, SysUtils;
 
 const
-  { Nas razvoji broj verzije za update poredjenje (oracle koristi
-    verziju iz fajla; mi je jos nemamo u resursima) }
+  { Our development version number for update comparison (oracle uses
+    the version from the file; we don't have it in resources yet) }
   LazDFendVersion = '0.1.0';
 
 type
   TUpdateResult = (urNoUpdatesAvailable, urUpdateAvailable, urCheckFailed);
 
-{ oracle CommonTools.VersionToInt: tačkama razdvojeni brojevi,
-  svaki *100 }
+{ oracle CommonTools.VersionToInt: dot-separated numbers,
+  each *100 }
 function VersionToInt(const AVersion: string): Integer;
-{ Da li je automatski check dospio (CheckForUpdates: 0=nikad,
-  1=sedmicno, 2=dnevno, 3=svaki start; LastUpdateCheck je
-  Round(Int(Date)) od posljednjeg uspjesnog skidanja) }
+{ Whether the automatic check is due (CheckForUpdates: 0=never,
+  1=weekly, 2=daily, 3=every start; LastUpdateCheck is
+  Round(Int(Date)) of the last successful download) }
 function ProgramUpdateDue: Boolean;
-{ Bez UI-ja (pozivalac prikazuje dijalog/status): skida URL,
-  azurira LastUpdateCheck i cuva setup; AError nosi poruku greske
-  za nedohvatni URL/necitljiv fajl. }
+{ No UI (the caller shows a dialog/status): downloads the URL,
+  updates LastUpdateCheck and saves setup; AError carries the error
+  message for an unreachable URL/unreadable file. }
 function CheckForProgramUpdate(out AFoundVersion, AError: string): TUpdateResult;
 
 implementation
 
 uses
-  PrgSetupUnit, DataReaderTGDBUnit;
+  PrgSetupUnit, DataReaderTGDBUnit, LanguageSetupUnit;
 
 function VersionToInt(const AVersion: string): Integer;
 var
@@ -77,7 +77,7 @@ end;
 function CheckForProgramUpdate(out AFoundVersion, AError: string): TUpdateResult;
 var
   URL, TempFile, Err, Latest: string;
-  // Err (download) se mapira u AError; URL se koristi u poruci
+  // Err (download) is mapped to AError; URL is used in the message
   Lines: TStringList;
 begin
   Result := urCheckFailed;
@@ -85,7 +85,8 @@ begin
   AError := '';
   if PrgSetup = nil then
   begin
-    AError := 'Program settings are not loaded.';
+    AError := LangStr('LazDFend', 'UpdateProgramSettingsNotLoaded',
+      'Program settings are not loaded.');
     Exit;
   end;
   URL := PrgSetup.UpdateCheckURL;
@@ -94,7 +95,8 @@ begin
   TempFile := GetTempDir + 'lazdfend-updateinfo.txt';
   if not TGDBDownloadFile(URL, TempFile, Err) then
   begin
-    AError := 'Update check failed: ' + Err + ' (' + URL + ')';
+    AError := Format(LangStr('LazDFend', 'UpdateCheckFailed',
+      'Update check failed: %s (%s)'), [Err, URL]);
     Exit;
   end;
   Lines := TStringList.Create;
@@ -104,7 +106,8 @@ begin
     except
       on E: Exception do
       begin
-        AError := 'Could not read update info: ' + E.Message;
+        AError := Format(LangStr('LazDFend', 'UpdateCouldNotReadInfo',
+          'Could not read update info: %s'), [E.Message]);
         Exit;
       end;
     end;

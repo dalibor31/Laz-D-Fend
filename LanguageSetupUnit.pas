@@ -1,12 +1,13 @@
 unit LanguageSetupUnit;
 
-{ Jezik korisničkog interfejsa (Faza H) - pandan oracle
-  LanguageSetupUnit: stringovi iz Lang/<jezik>.ini u oracle
-  formatu ([Sekcija] Kljuc=Vrijednost). Pretraga ide ključem
-  sekcija.ključ; nedostajući prevod pada na English.ini, pa
-  na hardkodirani default pozivaoca.
-  Fajlovi su Windows-1252 kodirani (kao oracleovi); učitavanje
-  konvertuje u UTF-8 da bi natpisi sa dijakritikama bili tačni. }
+{ User interface language (Phase H) - counterpart of oracle
+  LanguageSetupUnit: strings from Lang/<language>.ini in oracle
+  format ([Section] Key=Value). Lookup uses the key
+  section.key; a missing translation falls back to English.ini, then
+  to the caller's hardcoded default.
+  Language files may be UTF-8 (with or without BOM) or use the
+  legacy fixed code pages (CP1250/CP1251/CP1252/CP1254/CP936/CP949/CP950);
+  loading converts them to UTF-8 so that labels with diacritics are accurate. }
 
 {$mode objfpc}{$H+}
 
@@ -22,16 +23,19 @@ function LangListFiles: TStringList;
 function LangDisplayName(const AFileName: string): string;
 function LangNSISID(const AFileName: string): Integer;
 function LangCurrentFile: string;
+{ Best matching language file for the current system locale (currently maps
+  Serbian locales to Serbian.ini when that file exists; English otherwise). }
+function LangDetectSystemFile: string;
 
 implementation
 
 uses
-  PrgSetupUnit;
+  PrgSetupUnit, LConvEncoding;
 
 var
-  { Hash tabele (kljuc -> vrijednost): TStringList.Values[...] je linearan
-    pa je ucitavanje ~2200 stringova trajalo ~2.4 s po jeziku (i to dva
-    puta na startu); hash tabela ucitava za par ms. }
+  { Hash tables (key -> value): TStringList.Values[...] is linear
+    so loading ~2200 strings took ~2.4 s per language (and that twice
+    at startup); a hash table loads in a few ms. }
   GLang: TFPStringHashTable = nil;
   GEnglish: TFPStringHashTable = nil;
   GLoadedIsEnglish: Boolean = False;
@@ -42,7 +46,7 @@ begin
   Result := FindProgramDir + 'Lang' + PathDelim;
 end;
 
-function CP1252ToUTF8(const S: string): string;
+function LegacyCP1252ToUTF8(const S: string): string;
 var
   i: Integer;
   B: Byte;
@@ -78,26 +82,128 @@ begin
   end;
 end;
 
+{ Validates a strict UTF-8 byte sequence (rejects overlongs, surrogates and
+  code points above U+10FFFF). Used to auto-detect UTF-8 language files:
+  old D-Fend translations use legacy code pages, new ones (e.g. Serbian) are UTF-8. }
+function IsValidUTF8Bytes(const S: string): Boolean;
+var
+  i, need, n: Integer;
+  B: Byte;
+  CP, MinCP: LongWord;
+begin
+  Result := False;
+  i := 1;
+  n := Length(S);
+  while i <= n do
+  begin
+    B := Ord(S[i]);
+    if B < $80 then
+    begin
+      Inc(i);
+      Continue;
+    end
+    else if (B and $E0) = $C0 then
+    begin
+      need := 1;
+      CP := B and $1F;
+      MinCP := $80;
+    end
+    else if (B and $F0) = $E0 then
+    begin
+      need := 2;
+      CP := B and $0F;
+      MinCP := $800;
+    end
+    else if (B and $F8) = $F0 then
+    begin
+      need := 3;
+      CP := B and $07;
+      MinCP := $10000;
+    end
+    else
+      Exit;
+    Inc(i);
+    while need > 0 do
+    begin
+      if i > n then Exit;
+      B := Ord(S[i]);
+      if (B and $C0) <> $80 then Exit;
+      CP := (CP shl 6) or (B and $3F);
+      Inc(i);
+      Dec(need);
+    end;
+    if (CP < MinCP) or (CP > $10FFFF) or
+       ((CP >= $D800) and (CP <= $DFFF)) then Exit;
+  end;
+  Result := True;
+end;
+
+function DecodeLegacyLangText(const AFile, Raw: string): string;
+var
+  Name: string;
+begin
+  Name := LowerCase(ExtractFileName(AFile));
+  if (Name = 'czech.ini') or (Name = 'polish.ini') then
+    Result := CP1250ToUTF8(Raw)
+  else if Name = 'russian.ini' then
+    Result := CP1251ToUTF8(Raw)
+  else if Name = 'turkish.ini' then
+    Result := CP1254ToUTF8(Raw)
+  else if Name = 'korean.ini' then
+    Result := CP949ToUTF8(Raw)
+  else if Name = 'simplified chinese.ini' then
+    Result := CP936ToUTF8(Raw)
+  else if Name = 'traditional chinese.ini' then
+    Result := CP950ToUTF8(Raw)
+  else
+    Result := LegacyCP1252ToUTF8(Raw);
+end;
+
+function ReadLangFileText(const AFile: string): string;
+var
+  FS: TFileStream;
+  Raw: string;
+begin
+  Result := '';
+  if not FileExists(AFile) then Exit;
+  try
+    FS := TFileStream.Create(AFile, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Raw, FS.Size);
+      if FS.Size > 0 then
+        FS.ReadBuffer(Raw[1], FS.Size);
+    finally
+      FS.Free;
+    end;
+  except
+    Exit;
+  end;
+  { UTF-8 BOM -> UTF-8; valid UTF-8 -> keep; otherwise decode legacy code page. }
+  if Copy(Raw, 1, 3) = #$EF#$BB#$BF then
+    Result := Copy(Raw, 4, MaxInt)
+  else if IsValidUTF8Bytes(Raw) then
+    Result := Raw
+  else
+    Result := DecodeLegacyLangText(AFile, Raw);
+end;
+
 procedure LoadLangFileInto(const AFile: string; AValues: TFPStringHashTable);
 var
   Lines: TStringList;
   i: Integer;
-  Line, Section, Rest: string;
+  Line, Section, Rest, Text: string;
   Eq: Integer;
 begin
   AValues.Clear;
   if (AFile = '') or (not FileExists(AFile)) then Exit;
+  Text := ReadLangFileText(AFile);
   Lines := TStringList.Create;
   try
-    try
-      Lines.LoadFromFile(AFile);
-    except
-      Exit;
-    end;
+    Lines.Text := Text;
     Section := '';
     for i := 0 to Lines.Count - 1 do
     begin
-      Line := Trim(CP1252ToUTF8(Lines[i]));
+      Line := Trim(Lines[i]);
       if Line = '' then Continue;
       if (Line[1] = '[') and (Pos(']', Line) > 0) then
       begin
@@ -125,6 +231,21 @@ begin
     Result := 'English.ini';
 end;
 
+function LangDetectSystemFile: string;
+var
+  Loc: string;
+begin
+  Loc := LowerCase(Trim(GetEnvironmentVariable('LC_ALL')));
+  if Loc = '' then
+    Loc := LowerCase(Trim(GetEnvironmentVariable('LC_MESSAGES')));
+  if Loc = '' then
+    Loc := LowerCase(Trim(GetEnvironmentVariable('LANG')));
+  Result := 'English.ini';
+  if (Copy(Loc, 1, 2) = 'sr') and
+     FileExists(LangDir + 'Serbian.ini') then
+    Result := 'Serbian.ini';
+end;
+
 procedure LoadLanguage;
 var
   Cur: string;
@@ -139,6 +260,12 @@ begin
   else
     GLang.Clear;
   GLoadedFile := Cur;
+end;
+
+function DecodeLangString(const S: string): string;
+begin
+  Result := StringReplace(S, '[13]', #13, [rfReplaceAll]);
+  Result := StringReplace(Result, '[10]', #10, [rfReplaceAll]);
 end;
 
 function LangStr(const ASection, AKey, ADefault: string): string;
@@ -158,6 +285,7 @@ begin
   end;
   if Result = '' then
     Result := ADefault;
+  Result := DecodeLangString(Result);
 end;
 
 function LangListFiles: TStringList;
@@ -189,17 +317,17 @@ begin
   Lines := TStringList.Create;
   try
     try
-      Lines.LoadFromFile(LangDir + AFileName);
+      Lines.Text := ReadLangFileText(LangDir + AFileName);
     except
       Exit;
     end;
-    { Trazi samo [LanguageFileInfo] LocalLanguageName (blizu pocetka
-      fajla) i staje cim ga nadje - puni parse cijelog fajla po
-      svakom jeziku (16x) je prespor. }
+    { Searches only for [LanguageFileInfo] LocalLanguageName (near the start
+      of the file) and stops as soon as it is found - a full parse of the whole file for
+      each language (16x) is too slow. }
     Section := '';
     for i := 0 to Lines.Count - 1 do
     begin
-      Line := Trim(CP1252ToUTF8(Lines[i]));
+      Line := Trim(Lines[i]);
       if Line = '' then Continue;
       if (Line[1] = '[') and (Pos(']', Line) > 0) then
       begin
@@ -220,8 +348,8 @@ begin
   end;
 end;
 
-{ NSIS kod jezika iz [LanguageFileInfo] NSISLanguageID u jezičkom
-  fajlu (oracle GetLanguageInfo); -1 kad fali/neispravan }
+{ NSIS language code from [LanguageFileInfo] NSISLanguageID in the language
+  file (oracle GetLanguageInfo); -1 when missing/invalid }
 function LangNSISID(const AFileName: string): Integer;
 var
   Lines: TStringList;
@@ -232,14 +360,14 @@ begin
   Lines := TStringList.Create;
   try
     try
-      Lines.LoadFromFile(LangDir + AFileName);
+      Lines.Text := ReadLangFileText(LangDir + AFileName);
     except
       Exit;
     end;
     Section := '';
     for i := 0 to Lines.Count - 1 do
     begin
-      Line := Trim(CP1252ToUTF8(Lines[i]));
+      Line := Trim(Lines[i]);
       if Line = '' then Continue;
       if (Line[1] = '[') and (Pos(']', Line) > 0) then
       begin

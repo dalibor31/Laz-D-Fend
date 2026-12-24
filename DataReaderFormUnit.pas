@@ -1,18 +1,18 @@
 unit DataReaderFormUnit;
 
-{ Dijalog za preuzimanje podataka o igri - pandan oracle
-  DataReaderFormUnit.pas. Izvori: TheGamesDB (DataReaderTGDBUnit)
-  i MobyGames API (DataReaderMobyUnit), bira se combo-om na vrhu
-  (DataReaderSource se cuva). Pretraga po imenu -> izbor igre ->
-  detalji (zanr/developer/publisher/godina/opis) + opciono
-  skidanje slika u capture folder.
-  Forma se gradi u kodu (bez .lfm), kao SetupPages.
-  F1: DataReaderAllPlatforms -> DOS-only checkbox; aktivna polja
-  (ActiveDataReaderFields) se ucitavaju/snimaju; broj slika cap-ovan
-  sa DataReaderMaxImages kad je AllImages ukljucen.
-  CheckForUpdates raspored je kod oracle-a vezan za download
-  XML configa Moby scrapera; API izvori nemaju config fajl pa
-  polje ostaje samo storage. }
+{ Game data download dialog - oracle
+  DataReaderFormUnit.pas counterpart. Sources: TheGamesDB (DataReaderTGDBUnit)
+  and MobyGames API (DataReaderMobyUnit), selected via the combo at the top
+  (DataReaderSource is saved). Search by name -> select game ->
+  details (genre/developer/publisher/year/description) + optionally
+  downloading images to the capture folder.
+  Form is built in code (no .lfm), like SetupPages.
+  F1: DataReaderAllPlatforms -> DOS-only checkbox; active fields
+  (ActiveDataReaderFields) are loaded/saved; image count is capped
+  with DataReaderMaxImages when AllImages is enabled.
+  CheckForUpdates layout in oracle is tied to downloading
+  the Moby scraper XML config; API sources have no config file so
+  the field remains storage only. }
 
 {$mode objfpc}{$H+}
 
@@ -53,9 +53,9 @@ type
     FDetails: TTGDBDetails;
     FHasDetails: Boolean;
     FSource: Integer; // 0=TheGamesDB, 1=MobyGames (DataReaderSource)
-    { Ujedinjeni detalji za Insert (iz bilo kog izvora); FImageURLs
-      je pozajmljena lista (vlasnik je cache/hit) - forma je NE
-      oslobadja }
+    { Unified details for Insert (from any source); FImageURLs
+      is a borrowed list (owned by cache/hit) - the form does NOT
+      free it }
     FTitle, FGenre, FDeveloper, FPublisher, FYear, FOverview: string;
     FImageURLs: TStringList;
     FPreviewURL: string;
@@ -158,7 +158,8 @@ var
   end;
 
 begin
-  lblApiKey := MkLabel('TheGamesDB API key (saved in LazDFend.ini):', 8, 8);
+  lblApiKey := MkLabel(LangStr('LazDFend', 'TheGamesDBAPIKeySavedInLazDFendIni',
+    'TheGamesDB API key (saved in LazDFend.ini):'), 8, 8);
   edtApiKey := MkEdit(8, 26, 480);
   edtApiKey.EchoMode := emPassword;
 
@@ -179,7 +180,7 @@ begin
   LoadKeyForCurrentSource;
   cbSource.OnChange := @SourceChange;
 
-  MkLabel('Game name:', 8, 56);
+  MkLabel(LangStr('LazDFend', 'DataReaderGameNameLabel', 'Game name:'), 8, 56);
   edtSearch := MkEdit(8, 74, 340);
   btnSearch := TBitBtn.Create(Self);
   btnSearch.Parent := Self;
@@ -190,9 +191,9 @@ begin
   btnSearch.Caption := LangStr('Global', 'Search', 'Search');
   btnSearch.OnClick := @SearchClick;
   SetBtnGlyph(btnSearch, 'find.gif');
-  chkDOSOnly := MkCheck('DOS only', 480, 78, True);
+  chkDOSOnly := MkCheck(LangStr('LazDFend', 'DataReaderDOSOnly', 'DOS only'), 480, 78, True);
   chkDOSOnly.Width := 160;
-  { F1: DOS-only dolazi iz DataReaderAllPlatforms (oracle
+  { F1: DOS-only comes from DataReaderAllPlatforms (oracle
     SearchTypeCheckBox.Checked := not DataReaderAllPlatforms) }
   if PrgSetup <> nil then
     chkDOSOnly.Checked := not PrgSetup.DataReaderAllPlatforms;
@@ -216,7 +217,7 @@ begin
   imgCover.Proportional := True;
   imgCover.Stretch := True;
 
-  MkLabel('Details:', 502, 108);
+  MkLabel(LangStr('LazDFend', 'DataReaderDetailsLabel', 'Details:'), 502, 108);
   memoInfo := TMemo.Create(Self);
   memoInfo.Parent := Self;
   memoInfo.Left := 502;
@@ -226,7 +227,7 @@ begin
   memoInfo.ReadOnly := True;
   memoInfo.WordWrap := True;
 
-  MkLabel('Description:', 320, 306);
+  MkLabel(LangStr('LazDFend', 'DataReaderDescriptionLabel', 'Description:'), 320, 306);
   memoOverview := TMemo.Create(Self);
   memoOverview.Parent := Self;
   memoOverview.Left := 320;
@@ -236,20 +237,20 @@ begin
   memoOverview.ReadOnly := True;
   memoOverview.WordWrap := True;
 
-  chkName := MkCheck('Name', 8, 466, True);
-  chkGenre := MkCheck('Genre', 168, 466, True);
-  chkDeveloper := MkCheck('Developer', 328, 466, True);
-  chkPublisher := MkCheck('Publisher', 488, 466, True);
-  chkYear := MkCheck('Year', 8, 490, True);
-  chkDescription := MkCheck('Description', 168, 490, True);
+  chkName := MkCheck(LangStr('LazDFend', 'DataReaderCheckName', 'Name'), 8, 466, True);
+  chkGenre := MkCheck(LangStr('LazDFend', 'DataReaderCheckGenre', 'Genre'), 168, 466, True);
+  chkDeveloper := MkCheck(LangStr('LazDFend', 'DataReaderCheckDeveloper', 'Developer'), 328, 466, True);
+  chkPublisher := MkCheck(LangStr('LazDFend', 'DataReaderCheckPublisher', 'Publisher'), 488, 466, True);
+  chkYear := MkCheck(LangStr('LazDFend', 'DataReaderCheckYear', 'Year'), 8, 490, True);
+  chkDescription := MkCheck(LangStr('LazDFend', 'DataReaderCheckDescription', 'Description'), 168, 490, True);
   chkDescription.Width := 180;
-  chkCover := MkCheck('Download cover', 328, 490, True);
+  chkCover := MkCheck(LangStr('LazDFend', 'DataReaderCheckDownloadCover', 'Download cover'), 328, 490, True);
   chkCover.Width := 180;
-  chkAllImages := MkCheck('All images (media library)', 488, 490, False);
+  chkAllImages := MkCheck(LangStr('LazDFend', 'DataReaderCheckAllImages', 'All images'), 488, 490, False);
   chkAllImages.Width := 220;
   chkCover.OnClick := @CoverClick;
 
-  { F1: aktivna polja iz ActiveDataReaderFields (oracle redoslijed
+  { F1: active fields from ActiveDataReaderFields (oracle order
     Name/Genre/Developer/Publisher/Year/Cover/CoverAll/Description) }
   if PrgSetup <> nil then
   begin
@@ -308,12 +309,12 @@ begin
   if PrgSetup = nil then Exit;
   if FSource = 1 then
   begin
-    lblApiKey.Caption := 'MobyGames API key (saved in LazDFend.ini):';
+    lblApiKey.Caption := LangStr('LazDFend', 'MobyGamesAPIKeySavedInLazDFendIni', 'MobyGames API key (saved in LazDFend.ini):');
     edtApiKey.Text := PrgSetup.MobyGamesApiKey;
   end
   else
   begin
-    lblApiKey.Caption := 'TheGamesDB API key (saved in LazDFend.ini):';
+    lblApiKey.Caption := LangStr('LazDFend', 'TheGamesDBAPIKeySavedInLazDFendIni', 'TheGamesDB API key (saved in LazDFend.ini):');
     edtApiKey.Text := PrgSetup.TheGamesDBApiKey;
   end;
 end;
@@ -339,7 +340,7 @@ end;
 procedure TDataReaderForm.SourceChange(Sender: TObject);
 begin
   if cbSource.ItemIndex = FSource then Exit;
-  SaveApiKey; // sacuvaj kljuc starog izvora
+  SaveApiKey; // save the old source's key
   FSource := cbSource.ItemIndex;
   LoadKeyForCurrentSource;
   FHits.Clear;
@@ -353,16 +354,16 @@ begin
   FHasDetails := False;
   FImageURLs := nil;
   FPreviewURL := '';
-  SetStatus('Source changed - press Search.');
+  SetStatus(LangStr('LazDFend', 'SourceChangedPressSearch', 'Source changed - press Search.'));
   SaveDataReaderSettings;
 end;
 
 procedure TDataReaderForm.SaveDataReaderSettings;
 begin
   if PrgSetup = nil then Exit;
-  { F1 (oracle FormDestroy/SearchTypeCheckBoxClick): AllPlatforms i
-    aktivna polja se cuvaju pri zatvaranju dijaloga i odmah pri
-    promjeni DOS-only checkboxa }
+  { F1 (oracle FormDestroy/SearchTypeCheckBoxClick): AllPlatforms and
+    active fields are saved when the dialog closes and immediately on
+    DOS-only checkbox change }
   PrgSetup.DataReaderSource := FSource;
   PrgSetup.DataReaderAllPlatforms := not chkDOSOnly.Checked;
   PrgSetup.ActiveDataReaderFields := EncodeDataReaderFields(
@@ -379,7 +380,7 @@ end;
 
 procedure TDataReaderForm.CoverClick(Sender: TObject);
 begin
-  { oracle DownloadCoverCheckBoxClick: samo Enabled, stanje se ne dira }
+  { oracle DownloadCoverCheckBoxClick: only Enabled, state is not touched }
   chkAllImages.Enabled := chkCover.Checked;
 end;
 
@@ -396,11 +397,9 @@ begin
   if Trim(edtApiKey.Text) = '' then
   begin
     if FSource = 1 then
-      MessageDlg('MobyGames API key is not set.' + LineEnding +
-        'Paste your key in the field above.', mtWarning, [mbOK], 0)
+      MessageDlg(LangStr('LazDFend', 'MobyGamesAPIKeyIsNotSetPaste', 'MobyGames API key is not set.[13][10]Paste your key in the field above.'), mtWarning, [mbOK], 0)
     else
-      MessageDlg('TheGamesDB API key is not set.' + LineEnding +
-        'Paste your key (format: 64 hex characters) in the field above.', mtWarning, [mbOK], 0);
+      MessageDlg(LangStr('LazDFend', 'TheGamesDBAPIKeyIsNotSetPaste', 'TheGamesDB API key is not set.[13][10]Paste your key (format: 64 hex characters) in the field above.'), mtWarning, [mbOK], 0);
     edtApiKey.SetFocus;
     Exit;
   end;
@@ -419,7 +418,7 @@ begin
         Trim(edtApiKey.Text), chkDOSOnly.Checked, FHits, Err);
     if not SearchOk then
     begin
-      MessageDlg('Search failed: ' + Err, mtError, [mbOK], 0);
+      MessageDlg(Format(LangStr('LazDFend', 'SearchFailed', 'Search failed: %s'), [Err]), mtError, [mbOK], 0);
       Exit;
     end;
   finally
@@ -450,7 +449,7 @@ begin
   finally
     lstResults.Items.EndUpdate;
   end;
-  SetStatus(IntToStr(HitCount) + ' result(s)');
+  SetStatus(Format(LangStr('LazDFend', 'ResultS', '%s result(s)'), [IntToStr(HitCount)]));
   if HitCount > 0 then
     lstResults.ItemIndex := 0;
 end;
@@ -519,7 +518,7 @@ begin
       FHasDetails := Err = '';
       if not FHasDetails then
       begin
-        MessageDlg('Could not load game data: ' + Err, mtError, [mbOK], 0);
+        MessageDlg(Format(LangStr('LazDFend', 'CouldNotLoadGameData', 'Could not load game data: %s'), [Err]), mtError, [mbOK], 0);
         Exit;
       end;
     finally
@@ -547,7 +546,7 @@ begin
       FHasDetails := Err = '';
       if not FHasDetails then
       begin
-        MessageDlg('Could not load game data: ' + Err, mtError, [mbOK], 0);
+        MessageDlg(Format(LangStr('LazDFend', 'CouldNotLoadGameData', 'Could not load game data: %s'), [Err]), mtError, [mbOK], 0);
         Exit;
       end;
     finally
@@ -563,10 +562,10 @@ begin
     FPreviewURL := '';
   end;
   memoInfo.Text :=
-    'Genre: ' + FGenre + LineEnding +
-    'Developer: ' + FDeveloper + LineEnding +
-    'Publisher: ' + FPublisher + LineEnding +
-    'Year: ' + FYear;
+    LangStr('GameSetup', 'Genre', 'Genre:') + ' ' + FGenre + LineEnding +
+    LangStr('GameSetup', 'Developer', 'Developer:') + ' ' + FDeveloper + LineEnding +
+    LangStr('GameSetup', 'Publisher', 'Publisher:') + ' ' + FPublisher + LineEnding +
+    LangStr('GameSetup', 'Year', 'Year:') + ' ' + FYear;
   memoOverview.Text := FOverview;
 
   imgCover.Picture.Clear;
@@ -583,7 +582,7 @@ begin
       try
         imgCover.Picture.LoadFromFile(PrevFile);
       except
-        { preview je opcionalan }
+        { preview is optional }
       end;
     end;
   end;
@@ -596,12 +595,12 @@ var
 begin
   if (FSelected = nil) and (FSelectedMoby = nil) then
   begin
-    MessageDlg('Select a game from the results list first.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'SelectAGameFromTheResultsList', 'Select a game from the results list first.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   if not FHasDetails then
   begin
-    MessageDlg('Game details are not loaded yet.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'GameDetailsAreNotLoadedYet', 'Game details are not loaded yet.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   SaveApiKey;
@@ -625,11 +624,11 @@ begin
     ForceDirectories(CaptureDir);
     DestFolder := IncludeTrailingPathDelimiter(CaptureDir);
     Downloaded := 0;
-    { F1 (oracle thread Execute): bez AllImages samo 1 slika, sa
-      AllImages do DataReaderMaxImages. DownloadCompleteMediaLibrary
-      je Moby-specifičan (dodatni covers fetch u MobyGetDetails);
-      cap važi u oba slucaja. TGDBDownloadFile je genericki HTTP
-      download i koristi se za oba izvora. }
+    { F1 (oracle thread Execute): without AllImages only 1 image, with
+      AllImages up to DataReaderMaxImages. DownloadCompleteMediaLibrary
+      is Moby-specific (additional covers fetch in MobyGetDetails);
+      cap applies in both cases. TGDBDownloadFile is generic HTTP
+      download and is used for both sources. }
     MaxCount := 1;
     if chkAllImages.Checked and (PrgSetup <> nil) and
        (PrgSetup.DataReaderMaxImages >= 1) then
@@ -642,17 +641,16 @@ begin
       begin
         U := FImageURLs[i];
         DestFile := DestFolder + ExtractFileName(U);
-        SetStatus('Downloading image ' + IntToStr(i + 1) + ': ' +
-          ExtractFileName(U));
+        SetStatus(Format(LangStr('LazDFend', 'DownloadingImage', 'Downloading image %s: %s'), [IntToStr(i + 1), ExtractFileName(U)]));
         if TGDBDownloadFile(U, DestFile, Err) then
           Inc(Downloaded)
         else
-          SetStatus('Download failed: ' + Err);
+          SetStatus(Format(LangStr('LazDFend', 'DownloadFailed', 'Download failed: %s'), [Err]));
       end;
     finally
       Screen.Cursor := crDefault;
     end;
-    SetStatus('Downloaded ' + IntToStr(Downloaded) + ' image(s) to ' + DestFolder);
+    SetStatus(Format(LangStr('LazDFend', 'DownloadedImageSTo', 'Downloaded %s image(s) to %s'), [IntToStr(Downloaded), DestFolder]));
   end;
 
   ModalResult := mrOk;

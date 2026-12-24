@@ -1,11 +1,11 @@
 unit WizardFormUnit;
 
-{ Wizard za dodavanje igre - po ugledu na originalni WizardForm
-  sa frame-ovima: WizardPrgFileFrame (program + setup + folderi),
-  WizardGameInfoFrame (ime, zanr, izdavac, godina, favorite, notes),
-  WizardFinishFrame (pregled + mountovi).
-  Ovdje: 3 koraka u jednoj formi, auto-detekcija setup fajla u istom
-  folderu, mont C: se pravi od foldera programa. }
+{ Wizard for adding a game - modeled after the original WizardForm
+  with frames: WizardPrgFileFrame (program + setup + folders),
+  WizardGameInfoFrame (name, genre, publisher, year, favorite, notes),
+  WizardFinishFrame (summary + mounts).
+  Here: 3 steps in a single form, auto-detection of the setup file in the same
+  folder, mount C: is created from the program folder. }
 
 {$mode objfpc}{$H+}
 
@@ -73,8 +73,8 @@ type
     function GameFavorite: Boolean;
     function GameNotes: string;
     function OpenEditorAfter: Boolean;
-    { MainForm postavi: roditelj Confs foldera (BaseDir novog profila);
-      StoredCaptureDir: relativna captures putanja kad se slike skinu }
+    { MainForm sets: parent of the Confs folder (BaseDir of the new profile);
+      StoredCaptureDir: relative captures path when images are downloaded }
   public
     ProfilesBaseDir: string;
     StoredCaptureDir: string;
@@ -91,24 +91,21 @@ uses
 {$R *.lfm}
 
 const
-  StepTitles: array[0..2] of string = (
-    '1. Program file',
-    '2. Game information',
-    '3. Finish'
-  );
-  StepDescs: array[0..2] of string = (
-    'Choose the main executable file of the game (EXE, COM or BAT). The setup program in the same folder is detected automatically.',
-    'Enter information about the game. This is shown in the games list.',
-    'Check the summary. Click Finish to create the profile. Settings can be changed later in the profile editor.'
-  );
   SetupCandidates: array[0..4] of string = (
     'setup.exe', 'install.exe', 'setup.bat', 'install.bat', 'setup.com');
 
 procedure TWizardForm.FormCreate(Sender: TObject);
 begin
-  { H1: natpisi iz jezika (oracle [WizardForm]/[GameSetup] kljucevi;
-    nas 3-step toc je nas, StepTitles ostaju literali) }
+  { H1: labels from the language (oracle [WizardForm]/[GameSetup] keys;
+    our 3-step flow is ours, StepTitles remain literals) }
   Caption := LangStr('WizardForm', 'Caption', 'Add game with wizard');
+  lblWizardTitle.Caption := LangStr('LazDFend', 'WizardTitle', 'Add a new game');
+  btnBrowse.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnBrowseSetup.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnFinish.Caption := LangStr('LazDFend', 'WizardButtonFinish', 'Finish');
+  OpenDialogExe.Title := LangStr('Global', 'ChooseFile', 'Choose file');
+  OpenDialogExe.Filter := LangStr('LazDFend', 'FilterExecutablesUpperAll',
+    'Executable files (*.EXE;*.COM;*.BAT)|*.EXE;*.COM;*.BAT|All files (*.*)|*.*');
   lblGameExe.Caption := LangStr('ProfileEditorForm', 'GameEXE', 'Game executable:');
   lblSetupExe.Caption := LangStr('ProfileEditorForm', 'SetupEXE', 'Setup executable (optional):');
   lblGameName.Caption := LangStr('ProfileEditorForm', 'ProfileName', 'Name:');
@@ -170,17 +167,15 @@ begin
   Folder := ExtractFilePath(Trim(edtGameExe.Text));
   if Folder = '' then
   begin
-    lblFolderInfo.Caption := 'No file chosen yet.';
+    lblFolderInfo.Caption := LangStr('LazDFend', 'NoFileChosenYet', 'No file chosen yet.');
     Exit;
   end;
   SetupName := DetectedSetupFile;
-  lblFolderInfo.Caption := 'Folder: ' + Folder;
+  lblFolderInfo.Caption := Format(LangStr('LazDFend', 'Folder', 'Folder: %s'), [Folder]);
   if SetupName <> '' then
-    lblFolderInfo.Caption := lblFolderInfo.Caption + LineEnding +
-      'Setup program found in the same folder: ' + SetupName
+    lblFolderInfo.Caption := Format(LangStr('LazDFend', 'SetupProgramFoundInTheSameFolder', '%s[13][10]Setup program found in the same folder: %s'), [lblFolderInfo.Caption, SetupName])
   else
-    lblFolderInfo.Caption := lblFolderInfo.Caption + LineEnding +
-      'No setup program found in this folder.';
+    lblFolderInfo.Caption := Format(LangStr('LazDFend', 'NoSetupProgramFoundInThisFolder', '%s[13][10]No setup program found in this folder.'), [lblFolderInfo.Caption]);
 end;
 
 procedure TWizardForm.InternetClick(Sender: TObject);
@@ -213,8 +208,24 @@ begin
   IsStep0 := FStep = 0;
   IsStep1 := FStep = 1;
   IsStep2 := FStep = 2;
-  lblStep.Caption := StepTitles[FStep];
-  lblStepDesc.Caption := StepDescs[FStep];
+  case FStep of
+    0: begin
+      lblStep.Caption := LangStr('LazDFend', 'WizardStep1Title', '1. Program file');
+      lblStepDesc.Caption := LangStr('LazDFend', 'WizardStep1Desc',
+        'Choose the main executable file of the game (EXE, COM or BAT). The setup program in the same folder is detected automatically.');
+    end;
+    1: begin
+      lblStep.Caption := LangStr('LazDFend', 'WizardStep2Title', '2. Game information');
+      lblStepDesc.Caption := LangStr('LazDFend', 'WizardStep2Desc',
+        'Enter information about the game. This is shown in the games list.');
+    end;
+  else
+    begin
+      lblStep.Caption := LangStr('LazDFend', 'WizardStep3Title', '3. Finish');
+      lblStepDesc.Caption := LangStr('LazDFend', 'WizardStep3Desc',
+        'Check the summary. Click Finish to create the profile. Settings can be changed later in the profile editor.');
+    end;
+  end;
   btnBack.Enabled := FStep > 0;
   btnNext.Enabled := FStep < 2;
   btnFinish.Enabled := IsStep2;
@@ -266,7 +277,7 @@ procedure TWizardForm.btnNextClick(Sender: TObject);
 begin
   if (FStep = 0) and (Trim(edtGameExe.Text) = '') then
   begin
-    ShowMessage('Please choose the main executable file of the game first.');
+    ShowMessage(LangStr('LazDFend', 'PleaseChooseTheMainExecutableFileOf', 'Please choose the main executable file of the game first.'));
     Exit;
   end;
   if FStep < 2 then
@@ -289,7 +300,7 @@ procedure TWizardForm.btnFinishClick(Sender: TObject);
 begin
   if Trim(edtGameExe.Text) = '' then
   begin
-    ShowMessage('Please choose the main executable file of the game first.');
+    ShowMessage(LangStr('LazDFend', 'PleaseChooseTheMainExecutableFileOf', 'Please choose the main executable file of the game first.'));
     Exit;
   end;
   ModalResult := mrOk;

@@ -1,13 +1,13 @@
 unit QuickStartFormUnit;
 
-{ Quick starter - pandan oracle QuickStartFormUnit (pojednostavljeno):
-  stablo foldera (Games / Capture / Data / svi folderi), lista fajlova sa
-  tipom, pokretanje/otvaranje, pravljenje profila (normalno ili wizard),
-  preimenovanje/brisanje/kreiranje foldera i DOSBox pokretanje iz foldera.
-  Uprošćenja u odnosu na oracle: nema drag&drop kopiranja, nema automatskog
-  osvježavanja promjenama na disku (Update dugme), nema izbora template-a
-  za DOSBox start, a zvuk/video idu kroz callback ka glavnoj formi.
-  Forma se gradi u kodu. }
+{ Quick starter - counterpart of oracle QuickStartFormUnit (simplified):
+  folder tree (Games / Capture / Data / all folders), file list with
+  type, run/open, create profile (normal or wizard),
+  rename/delete/create folder and DOSBox run from folder.
+  Simplifications compared to oracle: no drag&drop copying, no automatic
+  refresh on disk changes (Update button), no template selection
+  for DOSBox start, and sound/video go through a callback to the main form.
+  The form is built in code. }
 
 {$mode objfpc}{$H+}
 
@@ -267,7 +267,7 @@ end;
 constructor TQuickStartForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Quick starter';
+  Caption := LangStr('QuickStarter', 'Caption', 'Quick starter');
   Width := 780;
   Height := 540;
   Position := poDesigned;
@@ -435,23 +435,23 @@ begin
   FList.HideSelection := False;
   FList.OnSelectItem := @ListSelect;
   FList.OnDblClick := @ListDblClick;
-  Col := FList.Columns.Add; Col.Caption := 'Name'; Col.Width := 280;
-  Col := FList.Columns.Add; Col.Caption := 'Size'; Col.Width := 90;
-  Col := FList.Columns.Add; Col.Caption := 'Type'; Col.Width := 180;
+  Col := FList.Columns.Add; Col.Caption := LangStr('ProfileEditorForm', 'Mounting.Label', 'Name'); Col.Width := 280;
+  Col := FList.Columns.Add; Col.Caption := LangStr('QuickStarter', 'Columns.Size', 'Size'); Col.Width := 90;
+  Col := FList.Columns.Add; Col.Caption := LangStr('ProfileEditorForm', 'Sound.SoundBlaster.Type', 'Type'); Col.Width := 180;
 
   FTreePopup := TPopupMenu.Create(Self);
   FTreePopup.Name := 'TreePopup';
   FTreePopup.OnPopup := @TreePopupPopup;
-  ViewMenu := NewMenuItem(FTreePopup.Items, 'View mode', 0, nil);
+  ViewMenu := NewMenuItem(FTreePopup.Items, LangStr('QuickStarter', 'Menu.ViewMode', 'View mode'), 0, nil);
   FTreeModeGames := NewMenuItem(ViewMenu, 'Games folder', 11, @MenuWork, True);
   FTreeModeCapture := NewMenuItem(ViewMenu, 'Capture folder', 12, @MenuWork, True);
   FTreeModeData := NewMenuItem(ViewMenu, 'Games data folder', 13, @MenuWork, True);
   FTreeModeFull := NewMenuItem(ViewMenu, 'All folders', 14, @MenuWork, True);
   NewMenuItem(FTreePopup.Items, '-', 0, nil);
-  NewMenuItem(FTreePopup.Items, 'Open folder in Explorer', 15, @MenuWork);
-  NewMenuItem(FTreePopup.Items, 'Open folder in DOSBox', 16, @MenuWork);
+  NewMenuItem(FTreePopup.Items, LangStr('QuickStarter', 'Menu.OpenFolderInExplorer', 'Open folder in Explorer'), 15, @MenuWork);
+  NewMenuItem(FTreePopup.Items, LangStr('QuickStarter', 'Menu.OpenFolderInDOSBox', 'Open folder in DOSBox'), 16, @MenuWork);
   NewMenuItem(FTreePopup.Items, '-', 0, nil);
-  NewMenuItem(FTreePopup.Items, 'Create folder...', 19, @MenuWork);
+  NewMenuItem(FTreePopup.Items, LangStr('QuickStarter', 'Menu.CreateFolder', 'Create folder...'), 19, @MenuWork);
   FTreeRename := NewMenuItem(FTreePopup.Items, 'Rename', 17, @MenuWork);
   FTreeDelete := NewMenuItem(FTreePopup.Items, 'Delete', 18, @MenuWork);
 
@@ -466,12 +466,12 @@ begin
   FListMakeProfile := NewMenuItem(FListPopup.Items, 'Make profile from file...', 22, @MenuWork);
   FListMakeProfileWizard := NewMenuItem(FListPopup.Items, 'Make profile from file (wizard)...', 23, @MenuWork);
   NewMenuItem(FListPopup.Items, '-', 0, nil);
-  NewMenuItem(FListPopup.Items, 'Create folder...', 19, @MenuWork);
+  NewMenuItem(FListPopup.Items, LangStr('QuickStarter', 'Menu.CreateFolder', 'Create folder...'), 19, @MenuWork);
   FListRename := NewMenuItem(FListPopup.Items, 'Rename', 25, @MenuWork);
   FListDelete := NewMenuItem(FListPopup.Items, 'Delete', 26, @MenuWork);
   NewMenuItem(FListPopup.Items, '-', 0, nil);
-  NewMenuItem(FListPopup.Items, 'Open folder in Explorer', 15, @MenuWork);
-  NewMenuItem(FListPopup.Items, 'Open folder in DOSBox', 16, @MenuWork);
+  NewMenuItem(FListPopup.Items, LangStr('QuickStarter', 'Menu.OpenFolderInExplorer', 'Open folder in Explorer'), 15, @MenuWork);
+  NewMenuItem(FListPopup.Items, LangStr('QuickStarter', 'Menu.OpenFolderInDOSBox', 'Open folder in DOSBox'), 16, @MenuWork);
   FTree.PopupMenu := FTreePopup;
   FList.PopupMenu := FListPopup;
 end;
@@ -734,14 +734,14 @@ begin
   Result := CanEditOf(FList.Selected);
 end;
 
-{ Brisanje/preimenovanje/kreiranje je dozvoljeno samo u games/capture/data
-  stablu (Full mod je za pregled i pokretanje, ne za mijenjanje sistema). }
+{ Deleting/renaming/creating is allowed only in the games/capture/data
+  tree (Full mode is for viewing and running, not for modifying the system). }
 function TQuickStartForm.AllowedToModify(const APath: string): Boolean;
 begin
   Result := IsUnderBase(APath, FGameDir) or IsUnderBase(APath, FCaptureDir) or
     IsUnderBase(APath, FDataDir);
   if not Result then
-    MessageDlg('Changing files outside the games/capture/data folders is not allowed.',
+    MessageDlg(LangStr('LazDFend', 'ChangingFilesOutsideTheGamesCaptureData', 'Changing files outside the games/capture/data folders is not allowed.'),
       mtError, [mbOK], 0);
 end;
 
@@ -897,8 +897,7 @@ begin
          if FileExists(HFile) then
            OpenDocument(HFile)
          else
-           ShowMessage('Help files could not be opened.' + LineEnding +
-             'The help pages are in the Help folder next to the program.');
+           ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpenedThe', 'Help files could not be opened.[13][10]The help pages are in the Help folder next to the program.'));
        end;
   end;
 end;

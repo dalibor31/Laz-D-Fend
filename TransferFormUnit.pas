@@ -1,10 +1,10 @@
 unit TransferFormUnit;
 
-{ Transfer programs dijalog - pandan oracle TransferFormUnit.pas
-  (pojednostavljeno za portable destinacije: ciljni BaseDir je
-  izabrani folder; logika kopiranja je u TransferCopyUnit).
-  Izbor profila checklist-om, Select by genre/emulation popup,
-  CopyDFR opcija pravi portable instalaciju u destinaciji. }
+{ Transfer programs dialog - counterpart of oracle TransferFormUnit.pas
+  (simplified for portable destinations: the target BaseDir is
+  the selected folder; copy logic is in TransferCopyUnit).
+  Profile selection with a checklist, Select by genre/emulation popup,
+  the CopyDFR option creates a portable installation in the destination. }
 
 {$mode objfpc}{$H+}
 
@@ -57,7 +57,7 @@ begin
   if FileExists(IndexFile) then
     if OpenURL('file://' +
         StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then Exit;
-  ShowMessage('Help files could not be opened.');
+  ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure BuildSelectByPopup(APopup: TPopupMenu;
@@ -121,7 +121,7 @@ begin
   inherited CreateNew(AOwner);
   FProfiles := AProfiles;
   Caption := LangStr('TransferForm', 'Caption',
-    'Transfer programs to another D-Fend Reloaded installation');
+    'Transfer programs to another Laz-D-Fend installation');
   BorderStyle := bsDialog;
   Position := poScreenCenter;
   Width := 600;
@@ -235,7 +235,7 @@ begin
   FCopyChk.Width := 560;
   FCopyChk.Height := 24;
   FCopyChk.Caption := LangStr('TransferForm', 'CopyDFendReloadedPrgFiles',
-    'Create portable D-Fend Reloaded installation in destination folder');
+    'Create portable Laz-D-Fend installation in destination folder');
 
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
@@ -267,8 +267,8 @@ begin
   Btn.ModalResult := mrCancel;
   SetBtnGlyph(Btn, 'door_in.gif');
 
-  { Select-by popup: Select/Unselect roditelji sa podmenijima
-    po poljima (zanr/developer/publisher/godina/emulacija) }
+  { Select-by popup: Select/Unselect parents with submenus
+    per field (genre/developer/publisher/year/emulation) }
   FGenrePopup := TPopupMenu.Create(Self);
   BuildSelectByPopup(FGenrePopup, FFieldValues, @SelectByClick);
 end;
@@ -375,7 +375,7 @@ begin
   if Dest = '' then
   begin
     ShowMessage(LangStr('Messages', 'NoInstallationSelected',
-      'No D-Fend Reloaded installation selected.'));
+      'No Laz-D-Fend installation selected.'));
     Exit;
   end;
   Dest := IncludeTrailingPathDelimiter(Dest);
@@ -390,7 +390,7 @@ begin
   else if not FileExists(Dest + 'Settings' + PathDelim + 'LazDFend.ini') then
   begin
     ShowMessage(Format(LangStr('Messages', 'NoSetupFileFound',
-      'No D-Fend Reloaded setup file found at %s.'),
+      'No Laz-D-Fend setup file found at %s.'),
       [Dest + 'Settings' + PathDelim]));
     Exit;
   end;

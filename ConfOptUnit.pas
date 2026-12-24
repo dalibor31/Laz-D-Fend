@@ -1,11 +1,11 @@
 unit ConfOptUnit;
 
-{ ConfOpt liste - pandan oracle GameDBUnit TConfOpt (Settings/ConfOpt.dat):
-  editabilne combo liste za profile editor (prijedlozi vrijednosti po
-  poljima) i Default values setup stranicu. Fajl cuva sekciju po kljucu
-  (oracle nazivi sekcija) sa 'value' = zarezom spojena lista; nedostajuca
-  sekcija pada na oracle DefaultValues* konstante.
-  Putanja: Settings/ConfOpt.dat pored programa (kao oracle
+{ ConfOpt lists - counterpart of oracle GameDBUnit TConfOpt (Settings/ConfOpt.dat):
+  editable combo lists for the profile editor (suggested values per
+  field) and the Default values setup page. The file stores a section per key
+  (oracle section names) with 'value' = comma-separated list; a missing
+  section falls back to the oracle DefaultValues* constants.
+  Path: Settings/ConfOpt.dat next to the program (like oracle
   PrgDataDir+SettingsFolder+ConfOptFile). }
 
 {$mode objfpc}{$H+}
@@ -29,7 +29,7 @@ type
     destructor Destroy; override;
     procedure Load;
     procedure Save;
-    { Lista za sekciju; ako sekcija ne postoji u fajlu, oracle default }
+    { List for a section; if the section does not exist in the file, oracle default }
     function GetList(const ASection: string): string;
     procedure SetList(const ASection, AValue: string);
     procedure ResetList(const ASection: string);
@@ -42,8 +42,8 @@ var
 
 procedure EnsureConfOpt;
 function ConfOptFilePath: string;
-{ Oracle redoslijed sekcija (0..52) i njihove default liste -
-  koristi Default values stranica }
+{ Oracle section order (0..52) and their default lists -
+  used by the Default values page }
 function ConfOptSectionName(AIndex: Integer): string;
 function ConfOptDefaultList(AIndex: Integer): string;
 
@@ -320,8 +320,8 @@ var
   i: Integer;
   S: string;
 begin
-  { Dopuni nedostajuce sekcije oracle defaultima (kao oracle
-    CacheAllStrings sa AddStringRec defaultima) }
+  { Fill in missing sections with oracle defaults (like oracle
+    CacheAllStrings with AddStringRec defaults) }
   for i := 0 to 52 do
   begin
     S := FIni.ReadString(ConfOptSections[i], 'value', '');

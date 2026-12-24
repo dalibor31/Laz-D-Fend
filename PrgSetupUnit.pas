@@ -1,15 +1,15 @@
 unit PrgSetupUnit;
 
-{ Podesavanja programa - pandan originalnom PrgSetupUnit.pas.
-  Cuvaju se u INI fajlu (kod nas LazDFend.ini u korijenu programa;
-  original: DFend.ini prema operation mode-u) sa istim imenima
-  sekcija/kljuceva kao u originalu:
+{ Program settings - counterpart of the original PrgSetupUnit.pas.
+  Stored in an INI file (in our case LazDFend.ini in the program root;
+  original: DFend.ini according to operation mode) with the same names
+  of sections/keys as in the original:
     [ProgramSets] Location        - DOSBoxSettings[0].DosBoxDir
-                                    (kod nas: exe ili folder emulatora;
-                                     prazno = bundlovani DOSBox Staging)
-    [ProgramSets] DefLoc          - osnovni folder (base dir)
-    [ProgramSets] DefGameLoc      - podrazumijevani folder igara
-    [ProgramSets] DefDataLoc      - folder dodatnih podataka
+                                    (in our case: emulator exe or folder;
+                                     empty = bundled DOSBox Staging)
+    [ProgramSets] DefLoc          - base folder (base dir)
+    [ProgramSets] DefGameLoc      - default games folder
+    [ProgramSets] DefDataLoc      - additional data folder
     [ProgramSets] CaptureDefaultPath
     [ProgramSets] ScummVMPath, ScummVMAdditionalCommandLine
     [ProgramSets] MinimizeToTray, StartWithWindows, SingleInstanceOnly
@@ -19,14 +19,14 @@ unit PrgSetupUnit;
                   DisableScreensaver, WaitOnError
     [ProgramSets] MinimizeOnScummVMStart, CenterScummVMWindow,
                   HideScummVMConsole, RestoreWhenScummVMCloses
-    [ProgramSets] LanguageFile, VideoPlayer/ImageViewer/SoundPlayer (''/Internal/Default/putanja), NonModalViewer
+    [ProgramSets] LanguageFile, VideoPlayer/ImageViewer/SoundPlayer (''/Internal/Default/path), NonModalViewer
     [ProgramSets] ShowFilterTree / ShowSearchBox / ShowThumbNails
     [ProgramSets] ShowMainMenu, ShowToolbar, ShowToolbarButton*,
                   Favorites.Bold/Italic/Underline,
                   NonFavorites.Bold/Italic/Underline,
                   RestoreLastSelectedProfile, LastSelectedProfile
     [ProgramSets] AskBeforeDelete
-  Nepoznati kljucevi u fajlu se cuvaju (TMemIniFile). }
+  Unknown keys in the file are preserved (TMemIniFile). }
 
 {$mode objfpc}{$H+}
 
@@ -36,8 +36,8 @@ uses
   Classes, SysUtils, IniFiles;
 
 type
-  { Jedna DOSBox instalacija (oracle TDOSBoxSetting): Nr=0 se cuva u
-    [ProgramSets], Nr>0 u [DOSBox-<Nr+1>]. }
+  { One DOSBox installation (oracle TDOSBoxSetting): Nr=0 is stored in
+    [ProgramSets], Nr>0 in [DOSBox-<Nr+1>]. }
   TDOSBoxSetting = class
   public
     Name: string;
@@ -53,15 +53,15 @@ type
     CenterWindow: Boolean;
     DisableScreensaver: Boolean;
     WaitOnError: Boolean;
-    { LazDFend-specific: dozvoli DOSBox CPU hotkeys (Ctrl+F11/F12);
-      default iskljuceno da se ne sudaraju sa sistemskim precicama }
+    { LazDFend-specific: allow DOSBox CPU hotkeys (Ctrl+F11/F12);
+      default disabled so they don't clash with system shortcuts }
     CycleHotkeys: Boolean;
     constructor Create;
     procedure LoadFromIni(AIni: TMemIniFile; ANr: Integer);
     procedure SaveToIni(AIni: TMemIniFile; ANr: Integer);
   end;
 
-  { ZIP/RAR program (oracle TPackerSetting): sekcija Packer-<Nr+1> }
+  { ZIP/RAR program (oracle TPackerSetting): section Packer-<Nr+1> }
   TPackerSetting = class
   public
     Name: string;
@@ -180,7 +180,7 @@ type
     function DeletePackerSetting(AIndex: Integer): Boolean;
     function SwapPackerSetting(A1, A2: Integer): Boolean;
   public
-    { Paralelne liste (oracle indexed strings 500..1199):
+    { Parallel lists (oracle indexed strings 500..1199):
       Interpreters Program/Parameters/Extensions 1..100,
       WindowsBasedEmulators Name/Program/Parameters/Extensions 1..100 }
     DOSBoxBasedUserInterpretersPrograms: TStringList;
@@ -358,19 +358,19 @@ type
 var
   PrgSetup: TPrgSetup;
 
-{ Pronalazi folder programa (korijen projekta sa DOSBoxStaging/),
-  odnosno folderu exe-a ako ga nema }
+{ Finds the program folder (project root with DOSBoxStaging/),
+  or the exe folder if it doesn't exist }
 function FindProgramDir: string;
 procedure EnsurePrgSetup;
 
-{ Pretvara relativnu putanju (kao u originalnim INI fajlovima, npr.
-  ".\Capture\") u apsolutnu u odnosu na ABaseDir i obrnuto. }
+{ Converts a relative path (as in the original INI files, e.g.
+  ".\Capture\") to an absolute one relative to ABaseDir and vice versa. }
 function MakeAbsPath(const APath, ABaseDir: string): string;
 function MakeRelPath(const APath, ABaseDir: string): string;
 
-{ ActiveDataReaderFields (oracle DataReaderActiveSettings, 8 znakova
-  X/-): redoslijed Name, Genre, Developer, Publisher, Year, Cover,
-  CoverAll, Description. Kraci string se dopunjava sa 'X' (oracle) }
+{ ActiveDataReaderFields (oracle DataReaderActiveSettings, 8 characters
+  X/-): order Name, Genre, Developer, Publisher, Year, Cover,
+  CoverAll, Description. A shorter string is padded with 'X' (oracle) }
 function EncodeDataReaderFields(AName, AGenre, ADeveloper, APublisher,
   AYear, ACover, ACoverAll, ADescription: Boolean): string;
 procedure DecodeDataReaderFields(const S: string;
@@ -488,9 +488,9 @@ begin
   if PrgSetup = nil then
   begin
     PrgSetup := TPrgSetup.Create(FindProgramDir + 'LazDFend.ini');
-    // DOSBoxStaging pronadjen preko uspona: exe je u lib/<cpu>-<os>/,
-    // pa je FindProgramDir vratio relativni ".." put; normalizuj preko cwd-a
-    // (Create vec cita fajl po toj putanji, sto radi na svim platformama)
+    // DOSBoxStaging found via ascent: the exe is in lib/<cpu>-<os>/,
+    // so FindProgramDir returned a relative ".." path; normalize via cwd
+    // (Create already reads the file by that path, which works on all platforms)
     PrgSetup.Load;
   end;
 end;
@@ -854,7 +854,7 @@ var
   i: Integer;
   PS, PP, PE, EN, EP, EPa, EE: string;
 begin
-  { Interpreters: kompaktiranje kao oracle (prazne trojke se preskacu) }
+  { Interpreters: compaction as in oracle (empty triples are skipped) }
   for i := 0 to 99 do
   begin
     PS := Trim(FIni.ReadString('Interpreters', 'Program' + IntToStr(i + 1), ''));
@@ -1261,10 +1261,10 @@ begin
   DefaultTreeFilter := FIni.ReadString('ProgramSets', 'DefaultTreeFilter', '11111111');
   DefaultFloppyDrive := FIni.ReadString('ProgramSets', 'DefaultFloppyDrive', '');
   ShellScriptPreamble := FIni.ReadString('WineSupport', 'ShellScriptPreamble', '#!/bin/bash');
-  { DOSBox-0 kljucevi po oracle TDOSBoxSetting.ReadSettings (sekcija
-    'ProgramSets' za Nr=0): LocationMap / DosBoxLanguageFile /
-    CustomSettings. Fallback na nase ranije (pogresne) kljuceve radi
-    postojeceg LazDFend.ini-ja. }
+  { DOSBox-0 keys per oracle TDOSBoxSetting.ReadSettings (section
+    'ProgramSets' for Nr=0): LocationMap / DosBoxLanguageFile /
+    CustomSettings. Fallback to our earlier (wrong) keys for
+    existing LazDFend.ini. }
   DOSBoxMapperFile := FIni.ReadString('ProgramSets', 'LocationMap', '');
   if DOSBoxMapperFile = '' then
     DOSBoxMapperFile := FIni.ReadString('ProgramSets', 'DOSBoxMapperFile', '.\mapper.map');
@@ -1635,8 +1635,8 @@ begin
   FIni.WriteBool('ProgramSets', 'HideScummVMConsole', HideScummVMConsole);
   FIni.WriteBool('ProgramSets', 'RestoreWhenScummVMCloses', RestoreWhenScummVMCloses);
 
-  { instalacije 1..N u [DOSBox-2..] sekcije; visak sekcija iza liste
-    se brise (oracle DeleteOldDOSBoxSettings) }
+  { installations 1..N in [DOSBox-2..] sections; surplus sections after
+    the list are deleted (oracle DeleteOldDOSBoxSettings) }
   for i := 1 to FDOSBoxSettings.Count - 1 do
     TDOSBoxSetting(FDOSBoxSettings[i]).SaveToIni(FIni, i);
   i := FDOSBoxSettings.Count + 1;

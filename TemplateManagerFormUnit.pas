@@ -1,11 +1,11 @@
 unit TemplateManagerFormUnit;
 
-{ Template manager - pandan oracle TemplateFormUnit (pojednostavljeno):
-  dva taba (Templates / AutoSetup templates), Use (kreiraj profil iz
-  templatea - vrsi pozivalac), Edit (profil editor nad templateom),
-  Add from selected profile, Delete. 'Use as default' i multiple-edit
-  iz oraclea nisu preneseni (TODO G3 odlozeno).
-  Forma se gradi u kodu, kao DataReaderForm. }
+{ Template manager - counterpart of oracle TemplateFormUnit (simplified):
+  two tabs (Templates / AutoSetup templates), Use (create profile from
+  template - done by the caller), Edit (profile editor over the template),
+  Add from selected profile, Delete. 'Use as default' and multiple-edit
+  from the oracle are not ported (TODO G3 postponed).
+  The form is built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -43,7 +43,7 @@ type
     procedure FillBox(ABox: TListBox; AList: TList);
   public
     TemplatesDir: string;
-    ProfilesDir: string; // folder profila (za poruke/prikupljanje)
+    ProfilesDir: string; // profiles folder (for messages/collection)
     SourceProfile: TGameProfile;
     SourceFile: string;
     SelectedTemplateFile: string;
@@ -61,7 +61,7 @@ function DefaultTemplatesDir: string;
 var
   RootDir: string;
 begin
-  // AutoSetupDir je <korijen>/AutoSetup/ - Templates je pored njega
+  // AutoSetupDir is <root>/AutoSetup/ - Templates is next to it
   RootDir := ExtractFilePath(
     ExcludeTrailingPathDelimiter(AutoSetupDir));
   Result := RootDir + 'Templates' + PathDelim;
@@ -219,7 +219,7 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    MessageDlg('Select a template first.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'SelectATemplateFirst', 'Select a template first.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   SelectedTemplateFile := P.ProfileFile;
@@ -239,13 +239,13 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    MessageDlg('Select a template first.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'SelectATemplateFirst', 'Select a template first.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   F := TProfileEditorForm.Create(Self);
   try
     F.Profile := P;
-    F.Caption := 'Template: ' + P.Name;
+    F.Caption := Format(LangStr('LazDFend', 'Template', 'Template: %s'), [P.Name]);
     if F.ShowModal = mrOk then
       P.SaveToFile(P.ProfileFile);
   finally
@@ -265,14 +265,14 @@ var
 begin
   if (FSourceProfile = nil) and (FSourceFile = '') then
   begin
-    MessageDlg('Select a game in the games list first, then add it as a template.',
+    MessageDlg(LangStr('LazDFend', 'SelectAGameInTheGamesList', 'Select a game in the games list first, then add it as a template.'),
       mtWarning, [mbOK], 0);
     Exit;
   end;
   S := '';
   if FSourceProfile <> nil then
     S := FSourceProfile.Name;
-  if not InputQuery('New template', 'Name:', S) then Exit;
+  if not InputQuery(LangStr('TemplateForm', 'New.Template', 'New template'), LangStr('LazDFend', 'Name', 'Name:'), S) then Exit;
   S := Trim(S);
   if S = '' then Exit;
 
@@ -283,7 +283,7 @@ begin
     if not CopyP.LoadFromFile(FSourceFile) then
     begin
       CopyP.Free;
-      MessageDlg('Could not load the selected profile.', mtError, [mbOK], 0);
+      MessageDlg(LangStr('LazDFend', 'CouldNotLoadTheSelectedProfile', 'Could not load the selected profile.'), mtError, [mbOK], 0);
       Exit;
     end;
   end
@@ -310,7 +310,7 @@ begin
     end;
     if not CopyP.SaveToFile(FileName) then
     begin
-      MessageDlg('Could not save template file.', mtError, [mbOK], 0);
+      MessageDlg(LangStr('LazDFend', 'CouldNotSaveTemplateFile', 'Could not save template file.'), mtError, [mbOK], 0);
       Exit;
     end;
   finally
@@ -329,16 +329,15 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    MessageDlg('Select a template first.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'SelectATemplateFirst', 'Select a template first.'), mtWarning, [mbOK], 0);
     Exit;
   end;
-  if MessageDlg('Delete template?',
-      'Delete template "' + P.Name + '" (' +
-      ExtractFileName(P.ProfileFile) + ')?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteTemplate2', 'Delete template?'),
+      Format(LangStr('LazDFend', 'DeleteTemplate', 'Delete template "%s" (%s)?'), [P.Name, ExtractFileName(P.ProfileFile)]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   if not SysUtils.DeleteFile(P.ProfileFile) then
   begin
-    MessageDlg('Could not delete template file.', mtError, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'CouldNotDeleteTemplateFile', 'Could not delete template file.'), mtError, [mbOK], 0);
     Exit;
   end;
   if FPageControl.ActivePageIndex = 1 then

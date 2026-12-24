@@ -1,12 +1,12 @@
 unit SetupPagesUnit;
 
-{ Stranice dijaloga Program options. Svaka stranica je TPanel koji se
-  prikazuje u desnom dijelu SetupForm-e (kao frame-ovi u originalnom
-  D-Fend-u), a naslov/opis se crtaju na vrhu stranice.
+{ Pages of the Program options dialog. Each page is a TPanel displayed
+  in the right part of SetupForm (like frames in the original
+  D-Fend), while the title/description are drawn at the top of the page.
 
-  Implementirane stranice: General, Directories, Security, DOSBox,
-  ScummVM. Ostale stranice su placeholderi dok se ne prenesu
-  odgovarajuci SetupFrame*Unit iz originala. }
+  Implemented pages: General, Directories, Security, DOSBox,
+  ScummVM. Other pages are placeholders until the corresponding
+  SetupFrame*Unit are ported from the original. }
 
 {$mode objfpc}{$H+}
 
@@ -33,7 +33,7 @@ type
     function AddPathRow(const ACaption: string; ATop, ATag: Integer;
       out AEdit: TEdit; AOnBrowse: TNotifyEvent): TBitBtn;
   public
-    { Postavlja SetupForm prije prikaza; koristi ih Service stranica }
+    { Sets up SetupForm before display; used by the Service page }
     ProfilesDir: string;
     ServiceChangedProfiles: Boolean;
     constructor Create(AOwner: TComponent); override;
@@ -116,7 +116,7 @@ type
     FCodepageCombo: TComboBox;
     FMapperEdit: TEdit;
     FLangCombo: TComboBox;
-    FLangFiles: TStringList; // paralelno sa FLangCombo.Items: pune putanje ('' = slobodan tekst)
+    FLangFiles: TStringList; // parallel to FLangCombo.Items: full paths ('' = free text)
     FSDLCombo: TComboBox;
     FCustomMemo: TMemo;
     procedure BrowseClick(Sender: TObject);
@@ -560,7 +560,7 @@ type
   private
     FCombo: TComboBox;
     FMemo: TMemo;
-    FLists: TList; // TStringList po sekciji (oracle redoslijed stranice)
+    FLists: TList; // TStringList per section (oracle page order)
     FSections: TStringList;
     FCurrent: Integer;
     procedure ComboChange(Sender: TObject);
@@ -662,12 +662,12 @@ constructor TSetupPage.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   BorderStyle := bsNone;
-  { Sadrzaj koji ne staje u panel (veci fontovi teme) skrola umjesto
-    da se odseca; vertikalni scrollbar se pojavljuje po potrebi }
+  { Content that does not fit in the panel (larger theme fonts) scrolls
+    instead of being clipped; a vertical scrollbar appears as needed }
   AutoScroll := True;
   Align := alClient;
   Visible := False;
-  // FTitle/FDescription postavlja konkretna stranica prije inherited Create
+  // FTitle/FDescription are set by the concrete page before inherited Create
 end;
 
 procedure TSetupPage.InitializePage;
@@ -750,7 +750,7 @@ begin
   Result.Top := ATop + 17;
   Result.Width := 80;
   Result.Height := 26;
-  Result.Caption := 'Browse...';
+  Result.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   SetBtnGlyph(Result, 'folder_page.gif');
   Result.Tag := ATag;
   Result.OnClick := AOnBrowse;
@@ -781,7 +781,7 @@ end;
 
 procedure TPlaceholderPage.BuildPage;
 begin
-  AddLabel('This settings page is not implemented yet.', 16, 90, 470, True, 30);
+  AddLabel(LangStr('LazDFend', 'ThisSettingsPageIsNotImplementedYet', 'This settings page is not implemented yet.'), 16, 90, 470, True, 30);
 end;
 
 { TBasePage }
@@ -789,7 +789,8 @@ end;
 constructor TBasePage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'GeneralSheet', 'General');
-  FDescription := 'Basic behaviour of the program window and startup.';
+  FDescription := LangStr('LazDFend', 'SetupDescGeneral',
+    'Basic behaviour of the program window and startup.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -827,7 +828,8 @@ end;
 constructor TDirectoriesPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DirectoriesSheet', 'Directories');
-  FDescription := 'Folders for games, captures, icons and temporary files.';
+  FDescription := LangStr('LazDFend', 'SetupDescDirectories',
+    'Folders for games, captures, icons and temporary files.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -860,7 +862,7 @@ begin
   if StartDir = '' then StartDir := FBaseDirEdit.Text;
   Dlg := TSelectDirectoryDialog.Create(nil);
   try
-    Dlg.Title := 'Choose folder';
+    Dlg.Title := LangStr('Global', 'ChooseFolder', 'Choose folder');
     Dlg.InitialDir := StartDir;
     if Dlg.Execute then
       Edit.Text := IncludeTrailingPathDelimiter(Dlg.FileName);
@@ -898,7 +900,8 @@ end;
 constructor TSecurityPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'SecuritySheet', 'Security');
-  FDescription := 'Deleting profiles and game files, and checksum verification.';
+  FDescription := LangStr('LazDFend', 'SetupDescSecurity',
+    'Deleting profiles and game files, and checksum verification.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -948,8 +951,8 @@ begin
 
   AddLabel(LangStr('SetupForm', 'DeleteToRecycleBin',
     'Move files to recycle bin when deleting:'), 16, 274, 470, True, 20);
-  { Prave TCheckBox kontrole u panelu umjesto TCheckListBox-a: GTK2
-    listbox glif/crtez ume da odsece ili preklopi tekst sa kvadraticem. }
+  { Real TCheckBox controls in the panel instead of TCheckListBox: the GTK2
+    listbox glyph/drawing can clip or overlap the text with the checkbox. }
   FRecycleBinPanel := TPanel.Create(Self);
   FRecycleBinPanel.Parent := Self;
   FRecycleBinPanel.Left := 32;
@@ -977,9 +980,9 @@ end;
 
 procedure TSecurityPage.LoadSettings;
 const
-  { UI redoslijed -> bit pozicija u DeleteToRecycleBin stringu
+  { UI order -> bit position in the DeleteToRecycleBin string
     (oracle TDeleteFileType: QuickStart0 Temp1 Profile2 Uninstall3
-     DataViewer4 MediaViewer5 ZipOperation6; UI lista je
+     DataViewer4 MediaViewer5 ZipOperation6; the UI list is
      Profile, MediaViewer, DataViewer, Uninstall, QuickStart, Zip, Temp) }
   UiToBit: array[0..6] of Integer = (2, 5, 4, 3, 0, 6, 1);
 var
@@ -1029,9 +1032,9 @@ end;
 { TDOSBoxPage }
 
 
-{ Oracle FormShow selekcija (logika u GameProfileUnit.ComboIndexForValue):
-  layout - tacno poklapanje ili kod u zagradama; codepage - tacno ili
-  prefiks prije zgrade. Mode 0=layout, 1=codepage. }
+{ Oracle FormShow selection (logic in GameProfileUnit.ComboIndexForValue):
+  layout - exact match or code in parentheses; codepage - exact match or
+  prefix before the parenthesis. Mode 0=layout, 1=codepage. }
 procedure SelectComboValue(Combo: TComboBox; const Value: string; AMode: Integer);
 var
   Idx: Integer;
@@ -1047,7 +1050,8 @@ end;
 constructor TDOSBoxPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DOSBoxSheet', 'DOSBox');
-  FDescription := 'DOSBox emulator used to run DOS games.';
+  FDescription := LangStr('LazDFend', 'SetupDescDOSBox',
+    'DOSBox emulator used to run DOS games.');
   FLangFiles := TStringList.Create;
   inherited Create(AOwner);
   InitializePage;
@@ -1082,7 +1086,7 @@ var
     Result.Top := ATop;
     Result.Width := 80;
     Result.Height := 26;
-    Result.Caption := 'Browse...';
+    Result.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
     SetBtnGlyph(Result, 'folder_page.gif');
     Result.OnClick := AHandler;
   end;
@@ -1093,7 +1097,7 @@ begin
   FInstallCombo.Parent := Self;
   FInstallCombo.Left := 16;
   FInstallCombo.Top := 94;
-  FInstallCombo.Width := 200;
+  FInstallCombo.Width := 188;
   FInstallCombo.Height := 26;
   FInstallCombo.Style := csDropDownList;
   FInstallCombo.OnChange := @InstallComboChange;
@@ -1103,7 +1107,7 @@ begin
   FBtnAddInst.Top := 93;
   FBtnAddInst.Width := 64;
   FBtnAddInst.Height := 26;
-  FBtnAddInst.Caption := 'Add';
+  FBtnAddInst.Caption := LangStr('LazDFend', 'Add', 'Add');
   SetBtnGlyph(FBtnAddInst, 'add.gif');
   FBtnAddInst.OnClick := @AddInstallClick;
   FBtnDelInst := TBitBtn.Create(Self);
@@ -1112,7 +1116,7 @@ begin
   FBtnDelInst.Top := 93;
   FBtnDelInst.Width := 76;
   FBtnDelInst.Height := 26;
-  FBtnDelInst.Caption := 'Delete';
+  FBtnDelInst.Caption := LangStr('Global', 'Delete', 'Delete');
   SetBtnGlyph(FBtnDelInst, 'delete.gif');
   FBtnDelInst.OnClick := @DelInstallClick;
   FBtnRenameInst := TBitBtn.Create(Self);
@@ -1121,35 +1125,36 @@ begin
   FBtnRenameInst.Top := 93;
   FBtnRenameInst.Width := 92;
   FBtnRenameInst.Height := 26;
-  FBtnRenameInst.Caption := 'Rename';
+  FBtnRenameInst.Caption := LangStr('QuickStarter', 'Menu.Rename', 'Rename');
   SetBtnGlyph(FBtnRenameInst, 'pencil.gif');
   FBtnRenameInst.OnClick := @RenameInstallClick;
 
-  AddLabel('DOSBox executable or folder (blank = bundled):', 16, 128, 470);
+  AddLabel(LangStr('LazDFend', 'DOSBoxExecutableOrFolderBlankBundled', 'DOSBox executable or folder (blank = bundled):'), 16, 128, 470);
   FDosBoxEdit := AddEdit(16, 146, 380);
   AddBrowseBtn(145, @BrowseClick);
 
   AddLabel(LangStr('SetupForm', 'DOSBoxCommandLineParameters', 'Additional command line parameters when calling DOSBox:'), 16, 174, 470);
   FCommandLineEdit := AddEdit(16, 192, 470);
 
-  { punom sirinom jedan ispod drugog: prijevodi caption-a mogu
-    biti predugi za dvokolonski raspored }
+  { full width one below the other: caption translations can
+    be too long for a two-column layout }
   FHideConsole := AddCheckBox(LangStr('SetupForm', 'HideDOSBoxConsole', 'Hide DOSBox console'), 16, 222, 470);
   FCenterWindow := AddCheckBox(LangStr('SetupForm', 'CenterDOSBoxWindow', 'Center DOSBox window'), 16, 246, 470);
   FDisableScreensaver := AddCheckBox(LangStr('SetupForm', 'DOSBoxDisableScreensaver', 'Disable screensaver'), 16, 270, 470);
-  FDisableScreensaver.Hint := 'Disable screensaver when DOSBox is running';
+  FDisableScreensaver.Hint := LangStr('SetupForm', 'DOSBoxDisableScreensaver', 'Disable screensaver when DOSBox is running');
   FDisableScreensaver.ShowHint := True;
   FWaitOnError := AddCheckBox(LangStr('SetupForm', 'DOSBoxWaitOnError', 'Wait before closing on error'), 16, 294, 470);
-  FWaitOnError.Hint := 'Wait before closing the console if DOSBox encounters an error';
+  FWaitOnError.Hint := LangStr('SetupForm', 'DOSBoxWaitOnError',
+    'Wait before closing the console if DOSBox encounters an error');
   FWaitOnError.ShowHint := True;
-  FCycleHotkeys := AddCheckBox('CPU speed hotkeys (Ctrl+F11/F12)', 16, 318, 470);
-  FCycleHotkeys.Hint := 'Allow changing CPU speed with Ctrl+F11/F12 in DOSBox. Off by default so the keys do not clash with system shortcuts; speed is set by the profile Cycles value.';
+  FCycleHotkeys := AddCheckBox(LangStr('LazDFend', 'CPUSpeedHotkeysCtrlF11F12', 'CPU speed hotkeys (Ctrl+F11/F12)'), 16, 318, 470);
+  FCycleHotkeys.Hint := LangStr('LazDFend', 'AllowChangingCPUSpeedWithCtrlF11', 'Allow changing CPU speed with Ctrl+F11/F12 in DOSBox. Off by default so the keys do not clash with system shortcuts; speed is set by the profile Cycles value.');
   FCycleHotkeys.ShowHint := True;
 
-  AddLabel('Keyboard layout:', 16, 344, 228);
+  AddLabel(LangStr('LazDFend', 'KeyboardLayout', 'Keyboard layout:'), 16, 344, 228);
   FKeyboardCombo := AddCombo(16, 362, 228);
   SplitCommaList(DefaultValuesKeyboardLayout, FKeyboardCombo.Items);
-  AddLabel('Codepage:', 256, 344, 228);
+  AddLabel(LangStr('LazDFend', 'Codepage', 'Codepage:'), 256, 344, 228);
   FCodepageCombo := AddCombo(256, 362, 228);
   SplitCommaList(DefaultValuesCodepage, FCodepageCombo.Items);
 
@@ -1166,10 +1171,10 @@ begin
   FSDLCombo.Items.Add('x11');
   FSDLCombo.Items.Add('wayland');
   FSDLCombo.Items.Add('offscreen');
-  FSDLCombo.Hint := 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.';
+  FSDLCombo.Hint := LangStr('LazDFend', 'SettingTheSDLVideodriverToWinDIBMay', 'Setting the SDL videodriver to "WinDIB" may solve keyboard problems. On Linux, DirectX/WinDIB are ignored; use e.g. x11 or wayland.');
   FSDLCombo.ShowHint := True;
 
-  AddLabel('Custom settings (appended to the generated DOSBox conf):', 16, 486, 470);
+  AddLabel(LangStr('LazDFend', 'CustomSettingsAppendedToTheGeneratedDOSBox', 'Custom settings (appended to the generated DOSBox conf):'), 16, 486, 470);
   FCustomMemo := TMemo.Create(Self);
   FCustomMemo.Parent := Self;
   FCustomMemo.Left := 16;
@@ -1185,7 +1190,7 @@ var
   i: Integer;
 begin
   FInstallCombo.Items.Clear;
-  FInstallCombo.Items.Add('Default');
+  FInstallCombo.Items.Add(LangStr('Global', 'Default', 'Default'));
   for i := 1 to PrgSetup.DOSBoxSettingsCount - 1 do
     FInstallCombo.Items.Add(PrgSetup.DOSBoxSettings[i].Name);
   if ASelect < 0 then ASelect := 0;
@@ -1212,7 +1217,7 @@ procedure TDOSBoxPage.AddInstallClick(Sender: TObject);
 var
   S: string;
 begin
-  if not InputQuery('New DOSBox installation', 'Name:', S) then Exit;
+  if not InputQuery(LangStr('LazDFend', 'NewDOSBoxInstallation', 'New DOSBox installation'), LangStr('LazDFend', 'Name', 'Name:'), S) then Exit;
   S := Trim(S);
   if S = '' then Exit;
   if FCurrentIndex >= 0 then
@@ -1224,9 +1229,8 @@ end;
 procedure TDOSBoxPage.DelInstallClick(Sender: TObject);
 begin
   if FCurrentIndex <= 0 then Exit;
-  if MessageDlg('Delete DOSBox installation?',
-      'Delete installation "' +
-      PrgSetup.DOSBoxSettings[FCurrentIndex].Name + '"?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteDOSBoxInstallation', 'Delete DOSBox installation?'),
+      Format(LangStr('LazDFend', 'DeleteInstallation', 'Delete installation "%s"?'), [PrgSetup.DOSBoxSettings[FCurrentIndex].Name]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   PrgSetup.DeleteDOSBoxSetting(FCurrentIndex);
   RebuildInstallCombo(0);
@@ -1239,7 +1243,7 @@ var
 begin
   if FCurrentIndex <= 0 then Exit;
   S := PrgSetup.DOSBoxSettings[FCurrentIndex].Name;
-  if not InputQuery('Rename DOSBox installation', 'Name:', S) then Exit;
+  if not InputQuery(LangStr('LazDFend', 'RenameDOSBoxInstallation', 'Rename DOSBox installation'), LangStr('LazDFend', 'Name', 'Name:'), S) then Exit;
   S := Trim(S);
   if S = '' then Exit;
   PrgSetup.DOSBoxSettings[FCurrentIndex].Name := S;
@@ -1252,8 +1256,8 @@ var
 begin
   Dlg := TOpenDialog.Create(nil);
   try
-    Dlg.Title := 'Choose DOSBox executable';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseDOSBoxExecutable', 'Choose DOSBox executable');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FDosBoxEdit.Text;
     if Dlg.Execute then
       FDosBoxEdit.Text := Dlg.FileName;
@@ -1268,8 +1272,8 @@ var
 begin
   Dlg := TOpenDialog.Create(nil);
   try
-    Dlg.Title := 'Choose keymapper config file';
-    Dlg.Filter := 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.Title := LangStr('SetupForm', 'DOSBoxKeymapper.Title', 'Choose keymapper config file');
+    Dlg.Filter := LangStr('LazDFend', 'FilterMapperTextAll', 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*');
     Dlg.FileName := FMapperEdit.Text;
     if Dlg.Execute then
       FMapperEdit.Text := Dlg.FileName;
@@ -1278,8 +1282,8 @@ begin
   end;
 end;
 
-{ Lista *.lng fajlova iz foldera emulatora i DOSBoxLang podfoldera
-  programa (pandanski oracle GetDOSBoxLangNamesAndFiles). }
+{ List of *.lng files from the emulator folder and the program's
+  DOSBoxLang subfolder (oracle counterpart GetDOSBoxLangNamesAndFiles). }
 procedure TDOSBoxPage.FillLanguageList;
 var
   Dirs: TStringList;
@@ -1396,7 +1400,7 @@ begin
   end;
   if (FLangCombo.ItemIndex < 0) and (Stored <> '') then
   begin
-    // sacuvana vrijednost nije u listi: zadrzi je kao slobodan tekst
+    // saved value is not in the list: keep it as free text
     FLangCombo.Items.Add(ChangeFileExt(ExtractFileName(
       StringReplace(Stored, '\', '/', [rfReplaceAll])), ''));
     FLangFiles.Add(Stored);
@@ -1468,8 +1472,9 @@ end;
 
 constructor TMenuBarPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Menu bar';
-  FDescription := 'Visible entries in the main menu bar.';
+  FTitle := LangStr('LazDFend', 'SetupSheetMenuBar', 'Menu bar');
+  FDescription := LangStr('LazDFend', 'SetupDescMenuBar',
+    'Visible entries in the main menu bar.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -1498,8 +1503,9 @@ end;
 
 constructor TSetupToolbarPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Toolbar';
-  FDescription := 'Toolbar visibility and visible buttons.';
+  FTitle := LangStr('LazDFend', 'SetupSheetToolbar', 'Toolbar');
+  FDescription := LangStr('LazDFend', 'SetupDescToolbar',
+    'Toolbar visibility and visible buttons.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -1522,8 +1528,8 @@ var
 begin
   FShowToolbar := AddCheckBox(LangStr('SetupForm', 'Toolbar.Visible', 'Show toolbar'), 16, 78, 468);
   AddLabel(LangStr('SetupForm', 'Toolbar.VisibleButtons', 'Visible buttons:'), 16, 108, 470);
-  { Prave TCheckBox kontrole umjesto TCheckListBox-a: glif se
-    uvijek crta cijeli (listbox glif tema moze da odsece) }
+  { Real TCheckBox controls instead of TCheckListBox: the glyph is
+    always drawn in full (the theme listbox glyph can clip it) }
   FButtonsPanel := TPanel.Create(Self);
   FButtonsPanel.Parent := Self;
   FButtonsPanel.Left := 32;
@@ -1532,7 +1538,7 @@ begin
   FButtonsPanel.Height := 216;
   FButtonsPanel.BevelOuter := bvLowered;
   FButtonsPanel.BevelInner := bvNone;
-  { redoslijed kao oracle ButtonsListBox (SetupFrameToolbarUnit) }
+  { order as oracle ButtonsListBox (SetupFrameToolbarUnit) }
   AddBtnCheck(0, 'Close');
   AddBtnCheck(1, 'Run');
   AddBtnCheck(2, 'Run setup');
@@ -1545,7 +1551,7 @@ begin
   AddLabel(LangStr('SetupForm', 'Font.Size', 'Font size:'), 16, 374, 120);
   FFontSize := TSpinEdit.Create(Self);
   FFontSize.Parent := Self;
-  FFontSize.Left := 100;
+  FFontSize.Left := 116;
   FFontSize.Top := 370;
   FFontSize.Width := 70;
   FFontSize.Height := 24;
@@ -1554,9 +1560,9 @@ begin
   AddLabel(LangStr('SetupForm', 'AddButtonFunction', 'Add button function:'), 16, 402, 180);
   FAddFuncCombo := TComboBox.Create(Self);
   FAddFuncCombo.Parent := Self;
-  FAddFuncCombo.Left := 200;
+  FAddFuncCombo.Left := 220;
   FAddFuncCombo.Top := 398;
-  FAddFuncCombo.Width := 240;
+  FAddFuncCombo.Width := 220;
   FAddFuncCombo.Height := 26;
   FAddFuncCombo.Style := csDropDownList;
   FAddFuncCombo.Items.Add(LangStr('SetupForm', 'AddButtonFunction.Add', 'Add dialog'));
@@ -1571,7 +1577,7 @@ begin
   B.Top := 457;
   B.Width := 80;
   B.Height := 26;
-  B.Caption := 'Browse...';
+  B.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @ToolbarImageBrowseClick;
 end;
@@ -1587,8 +1593,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose toolbar background image';
-    Dlg.Filter := 'Image files (*.gif;*.jpg;*.png;*.bmp)|*.gif;*.jpg;*.png;*.bmp|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseToolbarBackgroundImage', 'Choose toolbar background image');
+    Dlg.Filter := LangStr('LazDFend', 'FilterImageFilesAll', 'Image files (*.gif;*.jpg;*.png;*.bmp)|*.gif;*.jpg;*.png;*.bmp|All files (*.*)|*.*');
     Dlg.FileName := FToolbarImageEdit.Text;
     if Dlg.Execute then
       FToolbarImageEdit.Text := Dlg.FileName;
@@ -1662,8 +1668,9 @@ end;
 
 constructor TSetupGamesListPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Games list';
-  FDescription := 'Appearance of the games list.';
+  FTitle := LangStr('LazDFend', 'SetupSheetGamesList', 'Games list');
+  FDescription := LangStr('LazDFend', 'SetupDescGamesList',
+    'Appearance of the games list.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -1740,7 +1747,8 @@ end;
 constructor TUserInterfacePage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'UserInterfaceSheet', 'User interface');
-  FDescription := 'Colours, fonts and general look of the interface.';
+  FDescription := LangStr('LazDFend', 'SetupDescUserInterface',
+    'Colours, fonts and general look of the interface.');
   FIconSetNames := TStringList.Create;
   FIconSetAuthors := TStringList.Create;
   inherited Create(AOwner);
@@ -1810,11 +1818,11 @@ begin
   FStartSizeCombo.Width := 320;
   FStartSizeCombo.Height := 26;
   FStartSizeCombo.Style := csDropDownList;
-  FStartSizeCombo.Items.Add('Default size');
-  FStartSizeCombo.Items.Add('Restore window size on program start');
-  FStartSizeCombo.Items.Add('Start minimized');
-  FStartSizeCombo.Items.Add('Start maximized');
-  FStartSizeCombo.Items.Add('Fullscreen mode without window frame');
+  FStartSizeCombo.Items.Add(LangStr('SetupForm', 'StartSizeNormal', 'Default size'));
+  FStartSizeCombo.Items.Add(LangStr('SetupForm', 'StartSizeLast', 'Restore window size from previous session'));
+  FStartSizeCombo.Items.Add(LangStr('SetupForm', 'StartSizeMinimized', 'Start minimized'));
+  FStartSizeCombo.Items.Add(LangStr('SetupForm', 'StartSizeMaximized', 'Start maximized'));
+  FStartSizeCombo.Items.Add(LangStr('LazDFend', 'StartSizeFullscreen', 'Fullscreen mode without window frame'));
 
   AddLabel(LangStr('SetupForm', 'IconSets', 'Icon set:'), 16, 128, 240);
   FIconSets := TListBox.Create(Self);
@@ -1829,14 +1837,14 @@ begin
   FPreviewImage.Parent := Self;
   FPreviewImage.Left := 272;
   FPreviewImage.Top := 146;
-  { oracle IconSetImage: 6 * 16 px ikone u nizu (GetExampleImage) }
+  { oracle IconSetImage: 6 * 16 px icons in a row (GetExampleImage) }
   FPreviewImage.Width := 113;
   FPreviewImage.Height := 20;
   FPreviewImage.Stretch := False;
   AddLabel(LangStr('SetupForm', 'IconSets.Author', 'Author:'), 16, 232, 58);
   FAuthorLabel := AddLabel('', 78, 232, 220);
 
-  AddLabel('Appearance (fonts and colors):', 16, 258, 470);
+  AddLabel(LangStr('LazDFend', 'AppearanceFontsAndColors', 'Appearance (fonts and colors):'), 16, 258, 470);
   AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.ListAppearance', 'Games list'), 16, 280, True,
     FListSize, FListFontColorBtn, FListBgBtn);
   AddAppearanceGroup(LangStr('SetupForm', 'GamesListGUI.TreeAppearance', 'Games tree'), 252, 280, True,
@@ -1873,7 +1881,7 @@ end;
 
 procedure TUserInterfacePage.UpdateIconSetPreview;
 const
-  { oracle GetExampleImage: prvih 6 ikonica [Main] slota (0..5) }
+  { oracle GetExampleImage: first 6 icons of the [Main] slot (0..5) }
   Slots: array[0..5] of string = (
     'disk.gif', 'action_go.gif', 'cog.gif', 'add.gif', 'pencil.gif',
     'delete.gif');
@@ -1896,8 +1904,8 @@ begin
   FAuthorLabel.Caption := FIconSetAuthors[Idx];
   IconSetName := FIconSetNames[Idx];
 
-  { TLazIntfImage.Create(w,h,[]) nema opis formata (SetColor je NULL);
-    kao u LCL-u: prazan intf image pa DataDescription iz widgetseta }
+  { TLazIntfImage.Create(w,h,[]) has no format description (SetColor is NULL);
+    as in LCL: empty intf image then DataDescription from widgetset }
   OutImg := TLazIntfImage.Create(0, 0);
   try
     OutImg.DataDescription := QueryDescription([riqfRGB, riqfAlpha], 6 * 16, 16);
@@ -1916,8 +1924,8 @@ begin
             C := SrcImg.Colors[X, Y];
             A := C.alpha;
             if A = 0 then Continue;
-            { providnost preko bijele pozadine (oracle zamjenjuje
-              transparentnu boju bijelom) }
+            { transparency via white background (oracle replaces
+              the transparent color with white) }
             R := (C.red * A + 65535 * (65535 - A)) div 65535;
             G := (C.green * A + 65535 * (65535 - A)) div 65535;
             B := (C.blue * A + 65535 * (65535 - A)) div 65535;
@@ -2059,10 +2067,10 @@ end;
 
 { TColumnsPage }
 
-{ Oracle numeracija kolona (GameDBTools): 1=Setup, 2=Genre,
+{ Oracle column numbering (GameDBTools): 1=Setup, 2=Genre,
   3=Developer, 4=Publisher, 5=Year, 6=Language, 7=Notes,
-  8=Number of starts; Name je uvijek kolona 0. User kolone
-  (oracle Add/Del u ovoj stranici) kod nas ne postoje. }
+  8=Number of starts; Name is always column 0. User columns
+  (oracle Add/Del on this page) do not exist in our version. }
 const
   ColumnNames: array[1..8] of string =
     ('Setup', 'Genre', 'Developer', 'Publisher', 'Year', 'Language',
@@ -2070,8 +2078,9 @@ const
 
 constructor TColumnsPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Columns';
-  FDescription := 'Order, visibility and widths of the columns in the games list.';
+  FTitle := LangStr('LazDFend', 'SetupSheetColumns', 'Columns');
+  FDescription := LangStr('LazDFend', 'SetupDescColumns',
+    'Order, visibility and widths of the columns in the games list.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2081,7 +2090,7 @@ var
   i: Integer;
 begin
   AddLabel(LangStr('SetupForm', 'ListViewInfo', 'Columns (check = visible):'), 16, 78, 470);
-  { Prave TCheckBox kontrole u panelu (listbox glif tema moze da odsece) }
+  { Real TCheckBox controls in the panel (the theme listbox glyph can clip) }
   FColPanel := TPanel.Create(Self);
   FColPanel.Parent := Self;
   FColPanel.Left := 16;
@@ -2110,7 +2119,7 @@ begin
   FUpBtn.Top := 96;
   FUpBtn.Width := 80;
   FUpBtn.Height := 26;
-  FUpBtn.Caption := 'Up';
+  FUpBtn.Caption := LangStr('Keys', 'Up', 'Up');
   SetBtnGlyph(FUpBtn, 'arrow_up.gif');
   FUpBtn.OnClick := @UpClick;
   FDownBtn := TBitBtn.Create(Self);
@@ -2119,7 +2128,7 @@ begin
   FDownBtn.Top := 126;
   FDownBtn.Width := 80;
   FDownBtn.Height := 26;
-  FDownBtn.Caption := 'Down';
+  FDownBtn.Caption := LangStr('Keys', 'Down', 'Down');
   SetBtnGlyph(FDownBtn, 'arrow_down.gif');
   FDownBtn.OnClick := @DownClick;
   FStoreWidths := AddCheckBox(LangStr('SetupForm', 'RestoreColumnWidthsOnStart', 'Store column widths'), 16, 324, 468);
@@ -2273,7 +2282,7 @@ begin
   begin
     FColNrs[FRowCount] := i;
     FColChecks[FRowCount].Caption := ColumnNames[i];
-    { oracle default ColVisible 11111100: Notes/Starts sakriveni }
+    { oracle default ColVisible 11111100: Notes/Starts hidden }
     FColChecks[FRowCount].Checked := i <= 6;
     FColChecks[FRowCount].Visible := True;
     Inc(FRowCount);
@@ -2295,8 +2304,9 @@ const
 
 constructor TTreePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Games list tree';
-  FDescription := 'Groups in the games list tree and the filter restored on program start.';
+  FTitle := LangStr('LazDFend', 'SetupSheetGamesListTree', 'Games list tree');
+  FDescription := LangStr('LazDFend', 'SetupDescTreeView',
+    'Groups in the games list tree and the filter restored on program start.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2312,8 +2322,8 @@ begin
   FRestoreFilter.Height := 22;
   AddLabel(LangStr('SetupForm', 'TreeView.DefaultGroups.Label',
     'Predefined groups:'), 16, 106, 470);
-  { Prave TCheckBox kontrole u panelu umjesto TCheckListBox-a
-    (GTK2 listbox glif ume odsjeci/preklopiti tekst). }
+  { Real TCheckBox controls in the panel instead of TCheckListBox
+    (the GTK2 listbox glyph can clip/overlap text). }
   FDefaultGroupsPanel := TPanel.Create(Self);
   FDefaultGroupsPanel.Parent := Self;
   FDefaultGroupsPanel.Left := 16;
@@ -2394,8 +2404,9 @@ end;
 
 constructor TScreenshotsPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Screenshots';
-  FDescription := 'Preview size and appearance of screenshots.';
+  FTitle := LangStr('LazDFend', 'SetupSheetScreenshots', 'Screenshots');
+  FDescription := LangStr('LazDFend', 'SetupDescScreenshots',
+    'Preview size and appearance of screenshots.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2412,7 +2423,7 @@ begin
   FPreviewHeight.MinValue := 0;
   FPreviewHeight.MaxValue := 1000;
   FRestoreCategory := AddCheckBox(LangStr('SetupForm', 'RestoreSelectedPreviewerCategory', 'Restore last category on start'), 16, 116, 468);
-  AddLabel('Font and colors for the screenshots list are on the User interface page.',
+  AddLabel(LangStr('LazDFend', 'FontAndColorsForTheScreenshotsList', 'Font and colors for the screenshots list are on the User interface page.'),
     16, 150, 470, True, 30);
 end;
 
@@ -2438,8 +2449,9 @@ end;
 
 constructor TScreenshotModePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Screenshot mode';
-  FDescription := 'Appearance of the games list in screenshot mode.';
+  FTitle := LangStr('LazDFend', 'SetupSheetScreenshotMode', 'Screenshot mode');
+  FDescription := LangStr('LazDFend', 'SetupDescScreenshotMode',
+    'Appearance of the games list in screenshot mode.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2466,7 +2478,8 @@ begin
   FHeightEdit.MaxValue := 2000;
   FUseFirst := AddCheckBox(LangStr('SetupForm', 'ScreenshotsModeListViewUseFirstScreenshot', 'Use first screenshot'), 16, 154, 468);
   FUseFirst.OnClick := @UseFirstClick;
-  AddLabel('Screenshot number (if first is not used):', 16, 190, 300);
+  AddLabel(LangStr('LazDFend', 'ScreenshotNumberIfFirstIsNotUsed',
+    'Screenshot number (if first is not used):'), 16, 190, 300);
   FUseNrEdit := TSpinEdit.Create(Self);
   FUseNrEdit.Parent := Self;
   FUseNrEdit.Left := 336;
@@ -2512,8 +2525,9 @@ end;
 
 constructor TImageScalingPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Image scaling';
-  FDescription := 'Image scaling filter for screenshots and previews.';
+  FTitle := LangStr('LazDFend', 'SetupSheetImageScaling', 'Image scaling');
+  FDescription := LangStr('LazDFend', 'SetupDescImageScaling',
+    'Image scaling filter for screenshots and previews.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2565,8 +2579,9 @@ end;
 
 constructor TIconModePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Icon mode';
-  FDescription := 'Appearance of the games list in icon mode.';
+  FTitle := LangStr('LazDFend', 'SetupSheetIconMode', 'Icon mode');
+  FDescription := LangStr('LazDFend', 'SetupDescIconMode',
+    'Appearance of the games list in icon mode.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2579,7 +2594,7 @@ begin
   FIconSizeGroup.Top := 78;
   FIconSizeGroup.Width := 185;
   FIconSizeGroup.Height := 122;
-  FIconSizeGroup.Caption := 'Icon size:';
+  FIconSizeGroup.Caption := LangStr('LazDFend', 'IconSize', 'Icon size:');
   FIconSizeGroup.Items.Add('32');
   FIconSizeGroup.Items.Add('64');
   FIconSizeGroup.Items.Add('128');
@@ -2624,7 +2639,8 @@ end;
 constructor TDOSBoxExtPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DOSBoxCVSSheet', 'DOSBox extended');
-  FDescription := 'Extended DOSBox features and CVS settings.';
+  FDescription := LangStr('LazDFend', 'SetupDescDOSBoxExt',
+    'Extended DOSBox features and CVS settings.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2698,17 +2714,18 @@ end;
 constructor TGlobalDOSBoxPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DOSBoxGlobalSheet', 'Global DOSBox settings');
-  FDescription := 'Global settings that apply to all DOSBox installations.';
+  FDescription := LangStr('LazDFend', 'SetupDescGlobalDOSBox',
+    'Global settings that apply to all DOSBox installations.');
   inherited Create(AOwner);
   InitializePage;
 end;
 
 procedure TGlobalDOSBoxPage.BuildPage;
 begin
-  FChkMinimize := AddCheckBox(LangStr('SetupForm', 'MinimizeDFend', 'Minimize D-Fend Reloaded when DOSBox starts'), 16, 78, 468);
+  FChkMinimize := AddCheckBox(LangStr('SetupForm', 'MinimizeDFend', 'Minimize Laz-D-Fend when DOSBox starts'), 16, 78, 468);
   FChkRestore := AddCheckBox(LangStr('SetupForm', 'RestoreWindowWhenDOSBoxCloses', 'Restore window when DOSBox closes'), 16, 102, 468);
   FChkShortNames := AddCheckBox(LangStr('SetupForm', 'UseShortPathNames', 'Use short folder names'), 16, 126, 468);
-  FChkShortNames.Hint := 'No effect on Linux (host short names are a Windows concept)';
+  FChkShortNames.Hint := LangStr('LazDFend', 'NoEffectOnLinuxHostShortNames', 'No effect on Linux (host short names are a Windows concept)');
   FChkShortNames.ShowHint := True;
   FChkShortWarnings := AddCheckBox(LangStr('SetupForm', 'ShowWrongShortNameWarnings', 'Show warnings for short folder names'), 16, 150, 468);
   FChkCreateConf := AddCheckBox(LangStr('SetupForm', 'AlwaysCreateConfFiles', 'Create conf files for profiles on save'), 16, 174, 468);
@@ -2722,7 +2739,7 @@ begin
   FTimeoutSpin.Height := 24;
   FTimeoutSpin.MinValue := 0;
   FTimeoutSpin.MaxValue := 120;
-  AddLabel('seconds', 104, 260, 80);
+  AddLabel(LangStr('LazDFend', 'Seconds', 'seconds'), 104, 260, 80);
 end;
 
 procedure TGlobalDOSBoxPage.LoadSettings;
@@ -2759,8 +2776,9 @@ end;
 
 constructor TFreeDOSPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'FreeDOS';
-  FDescription := 'Path to FreeDOS and FreeDOS options.';
+  FTitle := LangStr('LazDFend', 'SetupSheetFreeDOS', 'FreeDOS');
+  FDescription := LangStr('LazDFend', 'SetupDescFreeDOS',
+    'Path to FreeDOS and FreeDOS options.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2778,7 +2796,7 @@ var
 begin
   Dlg := TSelectDirectoryDialog.Create(Self);
   try
-    Dlg.Title := 'Choose FreeDOS folder';
+    Dlg.Title := LangStr('LazDFend', 'ChooseFreeDOSFolder', 'Choose FreeDOS folder');
     Dlg.InitialDir := FPathEdit.Text;
     if Dlg.Execute then
       FPathEdit.Text := Dlg.FileName;
@@ -2807,7 +2825,8 @@ end;
 constructor TQBasicPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'QBasicSheet', 'QBasic');
-  FDescription := 'QBasic program file and parameters.';
+  FDescription := LangStr('LazDFend', 'SetupDescQBasic',
+    'QBasic program file and parameters.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2825,8 +2844,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose QBasic program file';
-    Dlg.Filter := 'Executable files (*.exe;*.com;*.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseQBasicProgramFile', 'Choose QBasic program file');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesExeComBatAll', 'Executable files (*.exe;*.com;*.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*');
     Dlg.FileName := FPathEdit.Text;
     if Dlg.Execute then
       FPathEdit.Text := Dlg.FileName;
@@ -2858,7 +2877,8 @@ end;
 constructor TDataPrivacyPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DataPrivacy', 'Data privacy');
-  FDescription := 'Options for the recorded game start history.';
+  FDescription := LangStr('LazDFend', 'SetupDescDataPrivacy',
+    'Options for the recorded game start history.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2918,11 +2938,11 @@ begin
   F := HistoryFilePath;
   if not FileExists(F) then
   begin
-    ShowMessage('History file not found:' + LineEnding + F);
+    ShowMessage(Format(LangStr('LazDFend', 'HistoryFileNotFound', 'History file not found:[13][10]%s'), [F]));
     Exit;
   end;
   if not OpenFileInTextEditor(F) then
-    ShowMessage('Could not open the history file in a text editor.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheHistoryFileIn', 'Could not open the history file in a text editor.'));
 end;
 
 procedure TDataPrivacyPage.LoadSettings;
@@ -2945,7 +2965,8 @@ end;
 constructor TCompressionPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'Compression', 'Compression');
-  FDescription := 'Compression level for internal ZIP packages.';
+  FDescription := LangStr('LazDFend', 'SetupDescCompression',
+    'Compression level for internal ZIP packages.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -2995,7 +3016,8 @@ end;
 constructor TTextEditorPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'TextEditor', 'Text editor');
-  FDescription := 'External text editor used for configuration files.';
+  FDescription := LangStr('LazDFend', 'SetupDescTextEditor',
+    'External text editor used for configuration files.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -3024,8 +3046,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose text editor';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseTextEditor', 'Choose text editor');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FPathEdit.Text;
     if Dlg.Execute then
       FPathEdit.Text := Dlg.FileName;
@@ -3059,8 +3081,9 @@ end;
 
 constructor TWaveEncoderPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Wave encoder';
-  FDescription := 'MP3/OGG encoder used for captured sounds.';
+  FTitle := LangStr('LazDFend', 'SetupSheetWaveEncoder', 'Wave encoder');
+  FDescription := LangStr('LazDFend', 'SetupDescWaveEncoder',
+    'MP3/OGG encoder used for captured sounds.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -3086,8 +3109,8 @@ begin
     Target := FMp3Edit;
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose encoder program';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseEncoderProgram', 'Choose encoder program');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := Target.Text;
     if Dlg.Execute then
       Target.Text := Dlg.FileName;
@@ -3124,8 +3147,9 @@ end;
 
 constructor TZipProgramsPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'ZIP programs';
-  FDescription := 'ZIP/7Z programs used for packages.';
+  FTitle := LangStr('LazDFend', 'SetupSheetZipPrograms', 'ZIP programs');
+  FDescription := LangStr('LazDFend', 'SetupDescZipPrograms',
+    'ZIP/7Z programs used for packages.');
   FCurrentIndex := -1;
   inherited Create(AOwner);
   InitializePage;
@@ -3252,7 +3276,7 @@ procedure TZipProgramsPage.AddClick(Sender: TObject);
 var
   S: string;
 begin
-  if not InputQuery('New packer program', 'Name:', S) then Exit;
+  if not InputQuery(LangStr('LazDFend', 'NewPackerProgram', 'New packer program'), LangStr('LazDFend', 'Name', 'Name:'), S) then Exit;
   S := Trim(S);
   if S = '' then Exit;
   if FCurrentIndex >= 0 then
@@ -3264,9 +3288,8 @@ end;
 procedure TZipProgramsPage.DelClick(Sender: TObject);
 begin
   if FCurrentIndex < 0 then Exit;
-  if MessageDlg('Delete packer program?',
-      'Delete packer program "' +
-      PrgSetup.PackerSettings[FCurrentIndex].Name + '"?',
+  if MessageDlg(LangStr('LazDFend', 'DeletePackerProgram2', 'Delete packer program?'),
+      Format(LangStr('LazDFend', 'DeletePackerProgram', 'Delete packer program "%s"?'), [PrgSetup.PackerSettings[FCurrentIndex].Name]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   PrgSetup.DeletePackerSetting(FCurrentIndex);
   RebuildCombo(0);
@@ -3303,8 +3326,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose packer program';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChoosePackerProgram', 'Choose packer program');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FFileNameEdit.Text;
     if Dlg.Execute then
       FFileNameEdit.Text := Dlg.FileName;
@@ -3340,8 +3363,9 @@ end;
 
 constructor TUserInterpretersPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'User interpreters';
-  FDescription := 'DOSBox based user interpreters.';
+  FTitle := LangStr('LazDFend', 'SetupSheetUserInterpreters', 'User interpreters');
+  FDescription := LangStr('LazDFend', 'SetupDescUserInterpreters',
+    'DOSBox based user interpreters.');
   FCurrentIndex := -1;
   inherited Create(AOwner);
   InitializePage;
@@ -3478,8 +3502,8 @@ end;
 procedure TUserInterpretersPage.DelClick(Sender: TObject);
 begin
   if FCurrentIndex < 0 then Exit;
-  if MessageDlg('Delete interpreter?',
-      'Delete interpreter "' + FProgramEdit.Text + '"?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteInterpreter2', 'Delete interpreter?'),
+      Format(LangStr('LazDFend', 'DeleteInterpreter', 'Delete interpreter "%s"?'), [FProgramEdit.Text]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   PrgSetup.DOSBoxBasedUserInterpretersPrograms.Delete(FCurrentIndex);
   if FCurrentIndex < PrgSetup.DOSBoxBasedUserInterpretersParameters.Count then
@@ -3523,8 +3547,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose interpreter program';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseInterpreterProgram', 'Choose interpreter program');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FProgramEdit.Text;
     if Dlg.Execute then
       FProgramEdit.Text := Dlg.FileName;
@@ -3555,8 +3579,9 @@ end;
 
 constructor TMoreEmulatorsPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'More emulators';
-  FDescription := 'Windows based emulators and their parameters.';
+  FTitle := LangStr('LazDFend', 'SetupSheetMoreEmulators', 'More emulators');
+  FDescription := LangStr('LazDFend', 'SetupDescMoreEmulators',
+    'Windows based emulators and their parameters.');
   FCurrentIndex := -1;
   inherited Create(AOwner);
   InitializePage;
@@ -3699,8 +3724,8 @@ end;
 procedure TMoreEmulatorsPage.DelClick(Sender: TObject);
 begin
   if FCurrentIndex < 0 then Exit;
-  if MessageDlg('Delete emulator?',
-      'Delete emulator "' + FNameEdit.Text + '"?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteEmulator2', 'Delete emulator?'),
+      Format(LangStr('LazDFend', 'DeleteEmulator', 'Delete emulator "%s"?'), [FNameEdit.Text]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   PrgSetup.WindowsBasedEmulatorsNames.Delete(FCurrentIndex);
   if FCurrentIndex < PrgSetup.WindowsBasedEmulatorsPrograms.Count then
@@ -3750,8 +3775,8 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose emulator program';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseEmulatorProgram', 'Choose emulator program');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FProgramEdit.Text;
     if Dlg.Execute then
       FProgramEdit.Text := Dlg.FileName;
@@ -3784,7 +3809,8 @@ end;
 constructor TServicePage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'ServiceSheet', 'Service');
-  FDescription := 'Maintenance actions for all profiles and caches.';
+  FDescription := LangStr('LazDFend', 'SetupDescService',
+    'Maintenance actions for all profiles and caches.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -3807,14 +3833,14 @@ procedure TServicePage.BuildPage;
   end;
 
 begin
-  AddLabel('Actions run on the profile folder and program folder:', 16, 78, 470, True, 36);
+  AddLabel(LangStr('LazDFend', 'ActionsRunOnTheProfileFolderAnd', 'Actions run on the profile folder and program folder:'), 16, 78, 470, True, 36);
   AddBtn('Delete old files (temp, logs, unused .conf)', 120, 0);
   AddBtn('Replace absolute paths with relative paths', 156, 1);
   AddBtn('Create checksums for all games', 192, 2);
   AddBtn('Create capture folders for all games', 228, 3);
   AddBtn('Create data folders for all games', 264, 4);
   AddBtn('Clear thumbnail cache', 300, 5);
-  AddLabel('Not yet available: reset DOSBox default profile, rebuild default profile/templates, rename media files, reset profiles dialog.',
+  AddLabel(LangStr('LazDFend', 'NotYetAvailableResetDOSBoxDefaultProfile', 'Not yet available: reset DOSBox default profile, rebuild default profile/templates, rename media files, reset profiles dialog.'),
     16, 344, 470, True, 52);
   FStatus := AddLabel('', 16, 404, 470, True, 36);
 end;
@@ -3823,7 +3849,7 @@ function TServicePage.RequireProfilesDir: Boolean;
 begin
   Result := (Trim(ProfilesDir) <> '') and DirectoryExists(ProfilesDir);
   if not Result then
-    MessageDlg('Profiles folder is not known in this context.',
+    MessageDlg(LangStr('LazDFend', 'ProfilesFolderIsNotKnownInThis', 'Profiles folder is not known in this context.'),
       mtWarning, [mbOK], 0);
 end;
 
@@ -3834,60 +3860,60 @@ begin
   case TBitBtn(Sender).Tag of
     0:
       begin
-        if MessageDlg('Delete old files?',
-            'Delete temp/log/unused files in the profiles folder and program folder?',
+        if MessageDlg(LangStr('LazDFend', 'DeleteOldFiles', 'Delete old files?'),
+            LangStr('LazDFend', 'DeleteTempLogUnusedFilesInThe', 'Delete temp/log/unused files in the profiles folder and program folder?'),
             mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
         N := ServiceDeleteOldFiles(ProfilesDir);
-        FStatus.Caption := 'Deleted ' + IntToStr(N) + ' old file(s).';
+        FStatus.Caption := Format(LangStr('LazDFend', 'DeletedOldFileS', 'Deleted %s old file(s).'), [IntToStr(N)]);
       end;
     1:
       begin
         if not RequireProfilesDir then Exit;
-        if MessageDlg('Replace absolute paths?',
-            'Rewrite absolute paths in all profiles to paths relative to the program folder?',
+        if MessageDlg(LangStr('LazDFend', 'ReplaceAbsolutePaths', 'Replace absolute paths?'),
+            LangStr('LazDFend', 'RewriteAbsolutePathsInAllProfilesTo', 'Rewrite absolute paths in all profiles to paths relative to the program folder?'),
             mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
         if ServiceReplaceAbsoluteDirs(ProfilesDir, N) then
         begin
           if N > 0 then ServiceChangedProfiles := True;
-          FStatus.Caption := 'Updated ' + IntToStr(N) + ' profile(s).';
+          FStatus.Caption := Format(LangStr('LazDFend', 'UpdatedProfileS', 'Updated %s profile(s).'), [IntToStr(N)]);
         end
         else
-          FStatus.Caption := 'Replace absolute paths failed.';
+          FStatus.Caption := LangStr('LazDFend', 'ReplaceAbsolutePathsFailed', 'Replace absolute paths failed.');
       end;
     2:
       begin
         if not RequireProfilesDir then Exit;
-        if MessageDlg('Create checksums?',
-            'Create/update exe checksums for all profiles?',
+        if MessageDlg(LangStr('LazDFend', 'CreateChecksums', 'Create checksums?'),
+            LangStr('LazDFend', 'CreateUpdateExeChecksumsForAllProfiles', 'Create/update exe checksums for all profiles?'),
             mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
         if ServiceCreateChecksums(ProfilesDir, N) then
         begin
           if N > 0 then ServiceChangedProfiles := True;
-          FStatus.Caption := 'Checksums updated for ' + IntToStr(N) + ' profile(s).';
+          FStatus.Caption := Format(LangStr('LazDFend', 'ChecksumsUpdatedForProfileS', 'Checksums updated for %s profile(s).'), [IntToStr(N)]);
         end
         else
-          FStatus.Caption := 'Creating checksums failed.';
+          FStatus.Caption := LangStr('LazDFend', 'CreatingChecksumsFailed', 'Creating checksums failed.');
       end;
     3:
       begin
         if not RequireProfilesDir then Exit;
         if ServiceCreateFolders(ProfilesDir, True, N) then
-          FStatus.Caption := 'Created ' + IntToStr(N) + ' capture folder(s).'
+          FStatus.Caption := Format(LangStr('LazDFend', 'CreatedCaptureFolderS', 'Created %s capture folder(s).'), [IntToStr(N)])
         else
-          FStatus.Caption := 'Creating capture folders failed.';
+          FStatus.Caption := LangStr('LazDFend', 'CreatingCaptureFoldersFailed', 'Creating capture folders failed.');
       end;
     4:
       begin
         if not RequireProfilesDir then Exit;
         if ServiceCreateFolders(ProfilesDir, False, N) then
-          FStatus.Caption := 'Created ' + IntToStr(N) + ' data folder(s).'
+          FStatus.Caption := Format(LangStr('LazDFend', 'CreatedDataFolderS', 'Created %s data folder(s).'), [IntToStr(N)])
         else
-          FStatus.Caption := 'Creating data folders failed.';
+          FStatus.Caption := LangStr('LazDFend', 'CreatingDataFoldersFailed', 'Creating data folders failed.');
       end;
     5:
       begin
         N := ServiceClearThumbnailCache;
-        FStatus.Caption := 'Deleted ' + IntToStr(N) + ' cached thumbnail(s).';
+        FStatus.Caption := Format(LangStr('LazDFend', 'DeletedCachedThumbnailS', 'Deleted %s cached thumbnail(s).'), [IntToStr(N)]);
       end;
   end;
 end;
@@ -3896,8 +3922,9 @@ end;
 
 constructor TUpdatePage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Update';
-  FDescription := 'Update check intervals and manual update search.';
+  FTitle := LangStr('LazDFend', 'SetupSheetUpdate', 'Update');
+  FDescription := LangStr('LazDFend', 'SetupDescUpdate',
+    'Update check intervals and manual update search.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -3938,8 +3965,8 @@ begin
   FPackagesCombo.Items.Add(LangStr('SetupForm', 'Update.Packages3', 'Every time the package manager is opened'));
   FCheatsCombo := AddCombo(LangStr('SetupForm', 'Update.Cheats', 'Cheats data base:'), 302);
   FCheatsCombo.Items.Add(LangStr('SetupForm', 'Update.Cheats0', 'Only manual ("Search for updates" in help menu)'));
-  FCheatsCombo.Items.Add('Weekly');
-  FCheatsCombo.Items.Add('Daily');
+  FCheatsCombo.Items.Add(LangStr('SetupForm', 'Update.Cheats1', 'Weekly'));
+  FCheatsCombo.Items.Add(LangStr('SetupForm', 'Update.Cheats2', 'Daily'));
   B := TBitBtn.Create(Self);
   B.Parent := Self;
   B.Left := 16;
@@ -3991,21 +4018,19 @@ var
   FoundVer, Err: string;
   R: TUpdateResult;
 begin
-  { SaveSettings ce zvati setup OK; check sam cuva LastUpdateCheck }
+  { SaveSettings is called by setup OK; check saves LastUpdateCheck itself }
   R := CheckForProgramUpdate(FoundVer, Err);
   case R of
     urUpdateAvailable:
       begin
-        FStatus.Caption := 'New version available: ' + FoundVer;
-        MessageDlg('A new version is available: ' + FoundVer + LineEnding +
-          'Current version: ' + LazDFendVersion + LineEnding +
-          '(Automatic installation is not available in this build.)',
+        FStatus.Caption := Format(LangStr('LazDFend', 'NewVersionAvailable', 'New version available: %s'), [FoundVer]);
+        MessageDlg(Format(LangStr('LazDFend', 'ANewVersionIsAvailableCurrentVersion', 'A new version is available: %s[13][10]Current version: %s[13][10](Automatic installation is not available in this build.)'), [FoundVer, LazDFendVersion]),
           mtInformation, [mbOK], 0);
       end;
     urNoUpdatesAvailable:
       begin
-        FStatus.Caption := 'No updates available.';
-        MessageDlg('No updates available.', mtInformation, [mbOK], 0);
+        FStatus.Caption := LangStr('UpdateCheck', 'Status.NoUpdates', 'No updates available.');
+        MessageDlg(LangStr('UpdateCheck', 'Status.NoUpdates', 'No updates available.'), mtInformation, [mbOK], 0);
       end;
   else
     FStatus.Caption := Err;
@@ -4018,7 +4043,8 @@ end;
 constructor TDefaultValuesPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'DefaultValueSheet', 'Default values');
-  FDescription := 'Suggested values for profile settings (combo lists).';
+  FDescription := LangStr('LazDFend', 'SetupDescDefaultValues',
+    'Suggested values for profile settings (combo lists).');
   FLists := TList.Create;
   FSections := TStringList.Create;
   FCurrent := -1;
@@ -4041,7 +4067,7 @@ procedure TDefaultValuesPage.BuildPage;
 var
   B: TBitBtn;
 begin
-  AddLabel('Value list:', 16, 78, 300);
+  AddLabel(LangStr('LazDFend', 'ValueList', 'Value list:'), 16, 78, 300);
   FCombo := TComboBox.Create(Self);
   FCombo.Parent := Self;
   FCombo.Left := 16;
@@ -4050,7 +4076,7 @@ begin
   FCombo.Height := 26;
   FCombo.Style := csDropDownList;
   FCombo.OnChange := @ComboChange;
-  AddLabel('Values (one per line):', 16, 132, 470);
+  AddLabel(LangStr('LazDFend', 'ValuesOnePerLine', 'Values (one per line):'), 16, 132, 470);
   FMemo := TMemo.Create(Self);
   FMemo.Parent := Self;
   FMemo.Left := 16;
@@ -4065,7 +4091,7 @@ begin
   B.Top := 408;
   B.Width := 180;
   B.Height := 28;
-  B.Caption := 'Reset this value';
+  B.Caption := LangStr('LazDFend', 'ResetThisValue', 'Reset this value');
   SetBtnGlyph(B, 'arrow_undo.gif');
   B.OnClick := @ResetThisClick;
   B := TBitBtn.Create(Self);
@@ -4074,10 +4100,10 @@ begin
   B.Top := 408;
   B.Width := 180;
   B.Height := 28;
-  B.Caption := 'Reset all values';
+  B.Caption := LangStr('LazDFend', 'ResetAllValues', 'Reset all values');
   SetBtnGlyph(B, 'arrow_undo.gif');
   B.OnClick := @ResetAllClick;
-  AddLabel('Lists are used as suggestions in the profile editor combos.',
+  AddLabel(LangStr('LazDFend', 'ListsAreUsedAsSuggestionsInThe', 'Lists are used as suggestions in the profile editor combos.'),
     16, 444, 470, True, 30);
 end;
 
@@ -4279,8 +4305,9 @@ end;
 
 constructor TAutomaticConfigurationPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Automatic configuration';
-  FDescription := 'Automatic game configuration (AutoSetup templates, wizard mode).';
+  FTitle := LangStr('LazDFend', 'SetupSheetAutomaticConfiguration', 'Automatic configuration');
+  FDescription := LangStr('LazDFend', 'SetupDescAutoConfig',
+    'Automatic game configuration (AutoSetup templates, wizard mode).');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -4372,7 +4399,8 @@ end;
 constructor TLanguagePage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'LanguageSheet', 'Language');
-  FDescription := 'Language of the user interface and DOSBox language files.';
+  FDescription := LangStr('LazDFend', 'SetupDescLanguage',
+    'Language of the user interface and DOSBox language files.');
   FFiles := TStringList.Create;
   inherited Create(AOwner);
   InitializePage;
@@ -4418,7 +4446,7 @@ begin
     'Add new language');
   B.OnClick := @OpenLanguageEditorClick;
   SetBtnGlyph(B, 'page_world.gif');
-  AddLabel('The selected language is applied to menus and buttons when you click OK.',
+  AddLabel(LangStr('LazDFend', 'TheSelectedLanguageIsAppliedToMenus', 'The selected language is applied to menus and buttons when you click OK.'),
     16, 176, 470, True, 36);
   AddLabel(LangStr('SetupForm', 'InstallerLanguage', 'Installer language:'), 16, 224, 470);
   FInstallerCombo := TComboBox.Create(Self);
@@ -4428,12 +4456,12 @@ begin
   FInstallerCombo.Width := 380;
   FInstallerCombo.Height := 26;
   FInstallerCombo.Style := csDropDownList;
-  { Oracle: izbor se upisuje u Windows registar preko
-    SetInstallerLanguage.exe (LCID). Nativni Linux/Win64 buildovi
-    nemaju NSIS instaler ni registar, pa je combo zakljucan
-    sa '?' izborom (oracle fallback kad registar fali). }
+  { Oracle: the selection is written to the Windows registry via
+    SetInstallerLanguage.exe (LCID). Native Linux/Win64 builds
+    have neither NSIS installer nor registry, so the combo is locked
+    with a '?' selection (oracle fallback when the registry is missing). }
   FInstallerCombo.Enabled := False;
-  FInstallerCombo.Hint := 'Installer language only applies to the Windows NSIS installer; native builds have no installer language to set.';
+  FInstallerCombo.Hint := LangStr('LazDFend', 'InstallerLanguageOnlyAppliesToTheWindows', 'Installer language only applies to the Windows NSIS installer; native builds have no installer language to set.');
   FInstallerCombo.ShowHint := True;
 end;
 
@@ -4495,8 +4523,9 @@ end;
 
 constructor TViewerPage.Create(AOwner: TComponent);
 begin
-  FTitle := 'Viewer programs';
-  FDescription := 'External programs for images, sounds and videos.';
+  FTitle := LangStr('LazDFend', 'SetupSheetViewerPrograms', 'Viewer programs');
+  FDescription := LangStr('LazDFend', 'SetupDescViewerPrograms',
+    'External programs for images, sounds and videos.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -4541,7 +4570,7 @@ begin
   end;
   D := TOpenDialog.Create(Self);
   try
-    D.Filter := 'Program files|*.*';
+    D.Filter := LangStr('LazDFend', 'FilterProgramFiles', 'Program files|*.*');
     D.FileName := Target.Text;
     if D.Execute then Target.Text := D.FileName;
   finally
@@ -4561,7 +4590,7 @@ procedure TViewerPage.BuildPage;
     B.Top := ATop;
     B.Width := 80;
     B.Height := 26;
-    B.Caption := 'Browse...';
+    B.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
     B.Tag := ATag;
     B.OnClick := @BrowseClick;
     SetBtnGlyph(B, 'folder_page.gif');
@@ -4569,23 +4598,23 @@ procedure TViewerPage.BuildPage;
 
 begin
   AddLabel(LangStr('SetupForm', 'MediaViewer.Images', 'Images:'), 16, 78, 470);
-  FImgInternal := AddViewerRadio(Self, 'Internal', 32, 98, 0, @ModeClick);
-  FImgDefault := AddViewerRadio(Self, 'Default program', 32, 126, 0, @ModeClick);
-  FImgCustom := AddViewerRadio(Self, 'Custom program:', 32, 154, 0, @ModeClick);
+  FImgInternal := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerInternal', 'Internal'), 32, 98, 0, @ModeClick);
+  FImgDefault := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerDefaultProgram', 'Default program'), 32, 126, 0, @ModeClick);
+  FImgCustom := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerCustomProgram', 'Custom program:'), 32, 154, 0, @ModeClick);
   FImgEdit := AddEdit(190, 152, 206);
   BrowseBtn(151, 0);
 
   AddLabel(LangStr('SetupForm', 'MediaViewer.Sounds', 'Sounds:'), 16, 190, 470);
-  FSndInternal := AddViewerRadio(Self, 'Internal', 32, 210, 1, @ModeClick);
-  FSndDefault := AddViewerRadio(Self, 'Default program', 32, 238, 1, @ModeClick);
-  FSndCustom := AddViewerRadio(Self, 'Custom program:', 32, 266, 1, @ModeClick);
+  FSndInternal := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerInternal', 'Internal'), 32, 210, 1, @ModeClick);
+  FSndDefault := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerDefaultProgram', 'Default program'), 32, 238, 1, @ModeClick);
+  FSndCustom := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerCustomProgram', 'Custom program:'), 32, 266, 1, @ModeClick);
   FSndEdit := AddEdit(190, 264, 206);
   BrowseBtn(263, 1);
 
   AddLabel(LangStr('SetupForm', 'MediaViewer.Videos', 'Videos:'), 16, 300, 470);
-  FVidInternal := AddViewerRadio(Self, 'Internal', 32, 320, 2, @ModeClick);
-  FVidDefault := AddViewerRadio(Self, 'Default program', 32, 348, 2, @ModeClick);
-  FVidCustom := AddViewerRadio(Self, 'Custom program:', 32, 376, 2, @ModeClick);
+  FVidInternal := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerInternal', 'Internal'), 32, 320, 2, @ModeClick);
+  FVidDefault := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerDefaultProgram', 'Default program'), 32, 348, 2, @ModeClick);
+  FVidCustom := AddViewerRadio(Self, LangStr('LazDFend', 'MediaViewerCustomProgram', 'Custom program:'), 32, 376, 2, @ModeClick);
   FVidEdit := AddEdit(190, 374, 206);
   BrowseBtn(373, 2);
 
@@ -4649,7 +4678,8 @@ end;
 constructor TScummVMPage.Create(AOwner: TComponent);
 begin
   FTitle := LangStr('SetupForm', 'ScummVMSheet', 'ScummVM');
-  FDescription := 'ScummVM path and global ScummVM options.';
+  FDescription := LangStr('LazDFend', 'SetupDescScummVM',
+    'ScummVM path and global ScummVM options.');
   inherited Create(AOwner);
   InitializePage;
 end;
@@ -4666,7 +4696,7 @@ begin
   B.Top := 95;
   B.Width := 80;
   B.Height := 26;
-  B.Caption := 'Browse...';
+  B.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @BrowseClick;
 
@@ -4685,8 +4715,8 @@ var
 begin
   Dlg := TOpenDialog.Create(nil);
   try
-    Dlg.Title := 'Choose ScummVM executable';
-    Dlg.Filter := 'Executable files (*.exe)|*.exe|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseScummVMExecutable', 'Choose ScummVM executable');
+    Dlg.Filter := LangStr('LazDFend', 'FilterExecutablesAll', 'Executable files (*.exe)|*.exe|All files (*.*)|*.*');
     Dlg.FileName := FPathEdit.Text;
     if Dlg.Execute then
       FPathEdit.Text := Dlg.FileName;

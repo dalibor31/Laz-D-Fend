@@ -1,12 +1,12 @@
 unit LinkFileUnit;
 
-{ Link meniji i edit dijalog - pandan oracle LinkFileUnit.pas +
-  LinkFileEditFormUnit (pojednostavljeno, forme u kodu):
-  - WWW linkovi profila (fiksnih 9 parova ime/link)
-  - SearchGame linkovi iz Settings/SearchLinks.txt
-    (fallback: SearchLinks.txt u korijenu programa)
-  Stavke: Tag 1 = link (Hint = URL), Tag 2 = Edit links...
-  Prva stavka po želji dobija Ctrl+W precicu (kao oracle). }
+{ Link menus and edit dialog - counterpart of oracle LinkFileUnit.pas +
+  LinkFileEditFormUnit (simplified, forms in code):
+  - WWW links of a profile (fixed 9 name/link pairs)
+  - SearchGame links from Settings/SearchLinks.txt
+    (fallback: SearchLinks.txt in the program root)
+  Items: Tag 1 = link (Hint = URL), Tag 2 = Edit links...
+  The first item optionally gets the Ctrl+W shortcut (as in oracle). }
 
 {$mode objfpc}{$H+}
 
@@ -18,28 +18,28 @@ uses
 
 function LinkMaskAmp(const S: string): string;
 function LinkUnmaskAmp(const S: string): string;
-{ Prikazno ime za link: zadato ime, inace URL bez http(s):// }
+{ Display name for a link: the given name, otherwise the URL without http(s):// }
 function LinkDisplayName(const AName, ALink: string): string;
-{ Ucitava link parove iz fajla (Settings override pa korijen programa) }
+{ Loads link pairs from a file (Settings override, then program root) }
 procedure LoadLinkFile(const AFileNameOnly: string;
   ANames, ALinks: TStringList);
 procedure SaveLinkFile(const AFileNameOnly: string;
   ANames, ALinks: TStringList);
 procedure LoadSearchLinks(ANames, ALinks: TStringList);
 procedure SaveSearchLinks(ANames, ALinks: TStringList);
-{ Gradi stavke menija: za svaki ne-prazan link stavka (Tag 1,
-  Hint=link), na kraju separator + Edit links... (Tag 2).
-  AParent se prvo cisti. }
+{ Builds menu items: for each non-empty link an item (Tag 1,
+  Hint=link), at the end a separator + Edit links... (Tag 2).
+  AParent is cleared first. }
 procedure RebuildLinkMenu(AParent: TMenuItem; ANames, ALinks: TStringList;
   AHandler: TNotifyEvent; AFirstShortcut: Boolean;
   const AEditCaption: string; const AEditGif: string);
-{ Edit dijalog parova; fiksni rezim: tacno 9 redova (WWW),
-  varijabilni: lista + Add/Delete (SearchLinks). Vraca True
-  kad je korisnik potvrdio (liste su tada azurirane). }
+{ Edit dialog for pairs; fixed mode: exactly 9 rows (WWW),
+  variable: list + Add/Delete (SearchLinks). Returns True
+  when the user confirmed (the lists are then updated). }
 function EditLinksDialog(AOwner: TComponent; ANames, ALinks: TStringList;
   AFixed9: Boolean): Boolean;
-{ Otvara link u browseru; <GAMENAME> placeholder (case-insens.)
-  se zamjenjuje URL-enkodiranim imenom igre (oracle OpenLink). }
+{ Opens a link in the browser; the <GAMENAME> placeholder (case-insens.)
+  is replaced with the URL-encoded game name (oracle OpenLink). }
 function OpenLinkURL(const ALink, AGameName: string): Boolean;
 
 implementation
@@ -163,7 +163,7 @@ begin
     try
       St.SaveToFile(Path);
     except
-      ShowMessage('Could not save the search links file:' + LineEnding + Path);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveTheSearchLinksFile', 'Could not save the search links file:[13][10]%s'), [Path]));
     end;
   finally
     St.Free;
@@ -205,9 +205,11 @@ begin
   FirstDone := False;
   for i := 0 to ANames.Count - 1 do
   begin
-    if Trim(ALinks[i]) = '' then
+    if (i >= ALinks.Count) or (Trim(ALinks[i]) = '') then
     begin
-      if Trim(ANames[i]) = '' then
+      if (i < ANames.Count) and (Trim(ANames[i]) = '') and
+         (AParent.Count > 0) and
+         (AParent.Items[AParent.Count - 1].Caption <> '-') then
         NewItem('-', 0, '');
       Continue;
     end;
@@ -219,7 +221,9 @@ begin
       FirstDone := True;
     end;
   end;
-  NewItem('-', 0, '');
+  if (AParent.Count > 0) and
+     (AParent.Items[AParent.Count - 1].Caption <> '-') then
+    NewItem('-', 0, '');
   NewItem(AEditCaption, 2, AEditGif);
 end;
 
@@ -228,6 +232,8 @@ type
   private
     FLst: TListBox;
     FEdN, FEdL: TEdit;
+    FLoading: Boolean;
+    procedure EditChanged(Sender: TObject);
   public
     Names, Links: TStringList;
     procedure BuildUI;
@@ -235,6 +241,7 @@ type
     procedure AddClick(Sender: TObject);
     procedure DelClick(Sender: TObject);
     procedure ListClick(Sender: TObject);
+    procedure OkClick(Sender: TObject);
   end;
 
 procedure TLinkEditForm.ReloadList;
@@ -244,27 +251,55 @@ var
 begin
   SelN := FEdN.Text;
   SelL := FEdL.Text;
-  FLst.Items.BeginUpdate;
+  FLoading := True;
   try
-    FLst.Items.Clear;
-    for j := 0 to Names.Count - 1 do
-      if Trim(Names[j]) = '' then
-        FLst.Items.Add('-')
-      else
-        FLst.Items.Add(Names[j]);
+    FLst.Items.BeginUpdate;
+    try
+      FLst.Items.Clear;
+      for j := 0 to Names.Count - 1 do
+        if Trim(Names[j]) = '' then
+          FLst.Items.Add('-')
+        else
+          FLst.Items.Add(Names[j]);
+    finally
+      FLst.Items.EndUpdate;
+    end;
+    FEdN.Text := SelN;
+    FEdL.Text := SelL;
   finally
-    FLst.Items.EndUpdate;
+    FLoading := False;
   end;
-  FEdN.Text := SelN;
-  FEdL.Text := SelL;
+end;
+
+procedure TLinkEditForm.EditChanged(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  if FLoading then Exit;
+  Idx := FLst.ItemIndex;
+  if (Idx < 0) or (Idx >= Names.Count) or (Idx >= Links.Count) then Exit;
+  Names[Idx] := Trim(FEdN.Text);
+  Links[Idx] := Trim(FEdL.Text);
+  if Idx < FLst.Items.Count then
+    if Trim(Names[Idx]) = '' then
+      FLst.Items[Idx] := '-'
+    else
+      FLst.Items[Idx] := Names[Idx];
 end;
 
 procedure TLinkEditForm.AddClick(Sender: TObject);
 begin
+  if (Trim(FEdN.Text) = '') and (Trim(FEdL.Text) = '') then Exit;
   Names.Add(Trim(FEdN.Text));
   Links.Add(Trim(FEdL.Text));
-  ReloadList;
-  FLst.ItemIndex := FLst.Items.Count - 1;
+  FLoading := True;
+  try
+    FLst.Items.Add(LinkDisplayName(Names[Names.Count - 1],
+      Links[Links.Count - 1]));
+    FLst.ItemIndex := FLst.Items.Count - 1;
+  finally
+    FLoading := False;
+  end;
 end;
 
 procedure TLinkEditForm.DelClick(Sender: TObject);
@@ -272,16 +307,33 @@ begin
   if FLst.ItemIndex < 0 then Exit;
   Names.Delete(FLst.ItemIndex);
   Links.Delete(FLst.ItemIndex);
+  FLoading := True;
+  try
+    FEdN.Text := '';
+    FEdL.Text := '';
+  finally
+    FLoading := False;
+  end;
   ReloadList;
-  FEdN.Text := '';
-  FEdL.Text := '';
 end;
 
 procedure TLinkEditForm.ListClick(Sender: TObject);
 begin
   if FLst.ItemIndex < 0 then Exit;
-  FEdN.Text := Names[FLst.ItemIndex];
-  FEdL.Text := Links[FLst.ItemIndex];
+  if (FLst.ItemIndex >= Names.Count) or (FLst.ItemIndex >= Links.Count) then Exit;
+  FLoading := True;
+  try
+    FEdN.Text := Names[FLst.ItemIndex];
+    FEdL.Text := Links[FLst.ItemIndex];
+  finally
+    FLoading := False;
+  end;
+end;
+
+procedure TLinkEditForm.OkClick(Sender: TObject);
+begin
+  EditChanged(Self);
+  ModalResult := mrOk;
 end;
 
 procedure TLinkEditForm.BuildUI;
@@ -306,12 +358,14 @@ begin
   FEdN.Top := 12;
   FEdN.Width := 300;
   FEdN.Height := 26;
+  FEdN.OnChange := @EditChanged;
   FEdL := TEdit.Create(Self);
   FEdL.Parent := Self;
   FEdL.Left := 324;
   FEdL.Top := 46;
   FEdL.Width := 300;
   FEdL.Height := 26;
+  FEdL.OnChange := @EditChanged;
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 324;
@@ -337,6 +391,7 @@ begin
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'OK', 'OK');
+  Btn.OnClick := @OkClick;
   Btn.ModalResult := mrOk;
   SetBtnGlyph(Btn, 'accept.gif');
   Btn := TBitBtn.Create(Self);
@@ -354,11 +409,12 @@ end;
 function EditLinksDialog(AOwner: TComponent; ANames, ALinks: TStringList;
   AFixed9: Boolean): Boolean;
 
-  { Forma sa 9 fiksnih redova (WWW profila) }
+  { Form with 9 fixed rows (profile WWW links) }
   function EditFixed9: Boolean;
   var
     F: TForm;
     EdN, EdL: array[1..9] of TEdit;
+    Lbl: TLabel;
     Btn: TBitBtn;
     i: Integer;
   begin
@@ -368,29 +424,39 @@ function EditLinksDialog(AOwner: TComponent; ANames, ALinks: TStringList;
       F.Caption := LangStr('Menu', 'Profile.SearchGame.EditLinks', 'Edit links');
       F.BorderStyle := bsDialog;
       F.Position := poScreenCenter;
-      F.Width := 640;
-      F.Height := 360;
+      F.Width := 660;
+      F.Height := 420;
+      Lbl := TLabel.Create(F);
+      Lbl.Parent := F;
+      Lbl.Left := 12;
+      Lbl.Top := 12;
+      Lbl.Caption := LangStr('ProfileEditorForm', 'Mounting.Label', 'Name');
+      Lbl := TLabel.Create(F);
+      Lbl.Parent := F;
+      Lbl.Left := 200;
+      Lbl.Top := 12;
+      Lbl.Caption := LangStr('UpdateCheck', 'UpdateURL', 'URL');
       for i := 1 to 9 do
       begin
         EdN[i] := TEdit.Create(F);
         EdN[i].Parent := F;
         EdN[i].Left := 12;
-        EdN[i].Top := 12 + (i - 1) * 32;
+        EdN[i].Top := 36 + (i - 1) * 30;
         EdN[i].Width := 180;
         EdN[i].Height := 26;
         if i - 1 < ANames.Count then EdN[i].Text := ANames[i - 1];
         EdL[i] := TEdit.Create(F);
         EdL[i].Parent := F;
         EdL[i].Left := 200;
-        EdL[i].Top := 12 + (i - 1) * 32;
-        EdL[i].Width := 428;
+        EdL[i].Top := 36 + (i - 1) * 30;
+        EdL[i].Width := 440;
         EdL[i].Height := 26;
         if i - 1 < ALinks.Count then EdL[i].Text := ALinks[i - 1];
       end;
       Btn := TBitBtn.Create(F);
       Btn.Parent := F;
       Btn.Left := 424;
-      Btn.Top := 312;
+      Btn.Top := 332;
       Btn.Width := 100;
       Btn.Height := 30;
       Btn.Caption := LangStr('Global', 'OK', 'OK');
@@ -398,8 +464,8 @@ function EditLinksDialog(AOwner: TComponent; ANames, ALinks: TStringList;
       SetBtnGlyph(Btn, 'accept.gif');
       Btn := TBitBtn.Create(F);
       Btn.Parent := F;
-      Btn.Left := 532;
-      Btn.Top := 312;
+      Btn.Left := 540;
+      Btn.Top := 332;
       Btn.Width := 100;
       Btn.Height := 30;
       Btn.Caption := LangStr('Global', 'Cancel', 'Cancel');
@@ -419,19 +485,37 @@ function EditLinksDialog(AOwner: TComponent; ANames, ALinks: TStringList;
     end;
   end;
 
-  { Varijabilna lista (SearchLinks) }
+  { Variable list (SearchLinks) }
   function EditVariable: Boolean;
   var
     F: TLinkEditForm;
+    TmpN, TmpL: TStringList;
   begin
-    F := TLinkEditForm.Create(AOwner);
+    Result := False;
+    TmpN := TStringList.Create;
+    TmpL := TStringList.Create;
     try
-      F.Names := ANames;
-      F.Links := ALinks;
-      F.BuildUI;
-      Result := (F.ShowModal = mrOk);
+      TmpN.Assign(ANames);
+      TmpL.Assign(ALinks);
+      F := TLinkEditForm.Create(AOwner);
+      try
+        F.Names := TmpN;
+        F.Links := TmpL;
+        F.BuildUI;
+        Result := (F.ShowModal = mrOk);
+      finally
+        F.Free;
+      end;
+      if Result then
+      begin
+        ANames.Clear;
+        ALinks.Clear;
+        ANames.Assign(TmpN);
+        ALinks.Assign(TmpL);
+      end;
     finally
-      F.Free;
+      TmpL.Free;
+      TmpN.Free;
     end;
   end;
 

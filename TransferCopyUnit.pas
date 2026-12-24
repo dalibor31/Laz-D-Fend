@@ -1,10 +1,10 @@
 unit TransferCopyUnit;
 
-{ Transfer kopiranje - pandan oracle TransferFormUnit CopyDir/
+{ Transfer copying - counterpart of oracle TransferFormUnit CopyDir/
   CopyFiles/CopySingleFile/TransferGame/CopyInstallation
-  (pojednostavljeno za nas portable layout: destinacija je
-  uvijek portable instalacija, BaseDir = destinacioni folder).
-  Cista fajl logika bez GUI-ja (dijalog je u TransferFormUnit). }
+  (simplified for our portable layout: the destination is
+  always a portable installation, BaseDir = destination folder).
+  Pure file logic without GUI (the dialog is in TransferFormUnit). }
 
 {$mode objfpc}{$H+}
 
@@ -17,13 +17,13 @@ function TransferCopyDirTree(const ASrcDir, ADestDir: string;
   out AError: string): Boolean;
 function TransferCopyFile(const ASrc, ADest: string;
   out AError: string): Boolean;
-{ Kopira jedan profil u destinacioni BaseDir (Confs subfolder +
-  sve komponente relativnim putanjama). }
+{ Copies a single profile to the destination BaseDir (Confs subfolder +
+  all components with relative paths). }
 function TransferProfileTo(AProfile: TGameProfile;
   const ADestBase: string; out AError: string): Boolean;
-{ Pravi portable instalaciju u ADestDir: exe, DOSBoxStaging,
+{ Creates a portable installation in ADestDir: exe, DOSBoxStaging,
   Lang, IconSets, IconLibrary, Templates, AutoSetup, Help,
-  Settings (ConfOpt.dat + podeseni LazDFend.ini), marker fajl. }
+  Settings (ConfOpt.dat + configured LazDFend.ini), marker file. }
 function TransferCopyInstallation(const ADestDir: string;
   out AError: string): Boolean;
 
@@ -129,7 +129,7 @@ begin
     Result := (S[2] = ':') and ((S[3] = '\') or (S[3] = '/'));
 end;
 
-{ Oracle provjera relativnosti: MakeRelPath mora dati '.\...' oblik }
+{ Oracle relativity check: MakeRelPath must produce the '.\...' form }
 function CheckRelative(const AStored, ASourceBase, AGameName: string;
   out AError: string): Boolean;
 var
@@ -251,7 +251,7 @@ begin
     end;
   end;
 
-  { Capture folder (sa kolizijom i prepisom u odredišnom profilu) }
+  { Capture folder (with collision handling and rewrite in the destination profile) }
   S := Trim(AProfile.CaptureDir);
   if S <> '' then
   begin
@@ -283,7 +283,7 @@ begin
         MakeAbsPath(TmpStored, ADestBase), AError) then Exit;
   end;
 
-  { Ikona }
+  { Icon }
   S := Trim(AProfile.Icon);
   if S <> '' then
   begin
@@ -301,7 +301,7 @@ begin
     end;
   end;
 
-  { Data folder (kao capture) }
+  { Data folder (like capture) }
   S := Trim(AProfile.DataDir);
   if S <> '' then
   begin
@@ -365,7 +365,7 @@ begin
     St.Free;
   end;
 
-  { Mount fajlovi/folderi }
+  { Mount files/folders }
   for i := 0 to AProfile.Mounts.Count - 1 do
   begin
     S := Trim(AProfile.Mounts[i]);
@@ -421,7 +421,7 @@ begin
   if not TransferCopyFile(ParamStr(0),
       DestRoot + ExtractFileName(ParamStr(0)), AError) then Exit;
 
-  { programski folderi u cjelini }
+  { program folders as a whole }
   Dirs := TStringList.Create;
   try
     Dirs.Add('DOSBoxStaging');
@@ -439,7 +439,7 @@ begin
     Dirs.Free;
   end;
 
-  { Settings fajlovi }
+  { Settings files }
   if FileExists(SrcRoot + 'Settings' + PathDelim + 'ConfOpt.dat') then
     if not TransferCopyFile(SrcRoot + 'Settings' + PathDelim + 'ConfOpt.dat',
         DestRoot + 'Settings' + PathDelim + 'ConfOpt.dat', AError) then Exit;
@@ -450,7 +450,7 @@ begin
     if not TransferCopyFile(SrcRoot + 'Links.txt',
         DestRoot + 'Settings' + PathDelim + 'Links.txt', AError) then Exit;
 
-  { LazDFend.ini sa prenamjenjenim putanjama }
+  { LazDFend.ini with redirected paths }
   DestIni := DestRoot + 'Settings' + PathDelim + 'LazDFend.ini';
   if FileExists(SrcRoot + 'LazDFend.ini') then
   begin

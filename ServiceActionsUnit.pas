@@ -1,10 +1,10 @@
 unit ServiceActionsUnit;
 
-{ Service akcije nad svim profilima (oracle GameDBToolsUnit:
+{ Service actions over all profiles (oracle GameDBToolsUnit:
   DeleteOldFiles, ReplaceAbsoluteDirs, CreateCheckSumsForAllGames,
-  CreateFoldersForAllGames, ClearPackageCache). Operisu direktno
-  nad .prof fajlovima u folderu profila; setup Service stranica ih
-  zove uz potvrdu korisnika. }
+  CreateFoldersForAllGames, ClearPackageCache). They operate directly
+  on .prof files in the profiles folder; the setup Service page
+  calls them after user confirmation. }
 
 {$mode objfpc}{$H+}
 
@@ -13,29 +13,29 @@ interface
 uses
   Classes, SysUtils;
 
-{ Brisanje starih pomocnih fajlova (oracle DeleteOldFiles):
-  *.conf/tempprof.* u folderu profila, temp.* i *.dat/stderr/stdout
-  u BaseDir. Vraca broj obrisanih fajlova. }
+{ Deleting old auxiliary files (oracle DeleteOldFiles):
+  *.conf/tempprof.* in the profiles folder, temp.* and *.dat/stderr/stdout
+  in BaseDir. Returns the number of deleted files. }
 function ServiceDeleteOldFiles(const AProfilesDir: string): Integer;
-{ Apsolutne putanje u profilima -> relativne (oracle
+{ Absolute paths in profiles -> relative (oracle
   ReplaceAbsoluteDirs): GameExe/SetupExe/CaptureDir/DataDir +
-  mount putanje ('$'-razdvojene liste). AChanged = broj izmijenjenih
-  profila. }
+  mount paths ('$'-separated lists). AChanged = number of modified
+  profiles. }
 function ServiceReplaceAbsoluteDirs(const AProfilesDir: string;
   out AChanged: Integer): Boolean;
-{ MD5 checksume za sve profile ciji exe fajl postoji
-  (oracle CreateCheckSumsForAllGames). AProcessed = broj profila
-  sa bar jednom novom/izmijenjenom checksumom. }
+{ MD5 checksums for all profiles whose exe file exists
+  (oracle CreateCheckSumsForAllGames). AProcessed = number of profiles
+  with at least one new/changed checksum. }
 function ServiceCreateChecksums(const AProfilesDir: string;
   out AProcessed: Integer): Boolean;
-{ Kreira capture (ACapture=True) ili data foldere svih profila
-  (oracle CreateFoldersForAllGames). ACreated = broj novo
-  kreiranih foldera. }
+{ Creates capture (ACapture=True) or data folders for all profiles
+  (oracle CreateFoldersForAllGames). ACreated = number of newly
+  created folders. }
 function ServiceCreateFolders(const AProfilesDir: string;
   ACapture: Boolean; out ACreated: Integer): Boolean;
-{ Brise disk kes thumbnailova (kod nas ekvivalent oracleovom
-  ClearPackageCache - kes paketa jos ne postoji, G6).
-  Vraca broj obrisanih fajlova. }
+{ Deletes the thumbnail disk cache (in our code equivalent to oracle's
+  ClearPackageCache - the package cache does not exist yet, G6).
+  Returns the number of deleted files. }
 function ServiceClearThumbnailCache: Integer;
 
 implementation
@@ -74,8 +74,8 @@ var
 begin
   Result := S;
   if (S = '') or (PrgSetup = nil) then Exit;
-  { Samo apsolutne putanje se relativizuju; relativne (vecina
-    nasih profila) ostaju netaknute }
+  { Only absolute paths are made relative; relative ones (most
+    of our profiles) remain untouched }
   IsAbs := (S[1] = '/') or ((Length(S) > 1) and (S[2] = ':'));
   if not IsAbs then Exit;
   Result := RemoveBackslash(MakeRelPath(S, PrgSetup.BaseDir));

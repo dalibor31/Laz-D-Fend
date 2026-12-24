@@ -1,8 +1,8 @@
 unit IconLibraryUnit;
 
-{ IconLibrary folder helpers - pandan oracle IconManagerFormUnit
-  ScanFolderForIcons/AddIconFromFolder/RenameIcons i IconLoaderUnit
-  GetIconsList. Ciste fajl operacije (bez GUI-ja). }
+{ IconLibrary folder helpers - counterpart of oracle IconManagerFormUnit
+  ScanFolderForIcons/AddIconFromFolder/RenameIcons and IconLoaderUnit
+  GetIconsList. Pure file operations (without GUI). }
 
 {$mode objfpc}{$H+}
 
@@ -15,20 +15,20 @@ const
   IconFileExts: array[0..5] of string =
     ('ico', 'png', 'jpeg', 'jpg', 'gif', 'bmp');
 
-{ <korijen programa>/IconLibrary/ (oracle PrgDataDir+IconsSubDir) }
+{ <program root>/IconLibrary/ (oracle PrgDataDir+IconsSubDir) }
 function IconLibraryDir: string;
-{ Pune putanje fajlova ikonica u folderu (filtrirane ekstenzije,
-  sortirano po imenu) }
+{ Fills the paths of icon files in the folder (filtered extensions,
+  sorted by name) }
 function ListIconFiles(const ADir: string): TStringList;
-{ Sadrzajna jednakost (velicina + MD5) }
+{ Content equality (size + MD5) }
 function IconFilesIdentical(const A, B: string): Boolean;
-{ Rekurzivno kopiranje *.ico iz foldera u biblioteku (oracle
-  ScanFolderForIcons/AddIconFromFolder): preskace identicne,
-  razlicite sa istim imenom ide kao name1.ico, name2.ico...
-  Vraca broj kopiranih. }
+{ Recursive copying of *.ico from a folder to the library (oracle
+  ScanFolderForIcons/AddIconFromFolder): skips identical ones,
+  different files with the same name go as name1.ico, name2.ico...
+  Returns the number of copied files. }
 function CopyIconsFromFolder(const AFolder, ADestDir: string): Integer;
-{ Preimenovanje ekstenzija fajlova ikonica u gornje/donje (oracle
-  RenameIcons za IconFileExts). Vraca broj preimenovanih. }
+{ Renaming of icon file extensions to uppercase/lowercase (oracle
+  RenameIcons for IconFileExts). Returns the number of renamed files. }
 function RenameIconExtensions(const ADir: string; AUpper: Boolean): Integer;
 
 implementation

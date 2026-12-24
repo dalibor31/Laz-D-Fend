@@ -1,8 +1,8 @@
 unit MakeBootImageFromProfileFormUnit;
 
-{ Image from profile dijalog - pandan oracle
-  MakeBootImageFromProfileFormUnit.pas; jezgro (kopiranje foldera,
-  pravljenje bootabilne FreeDOS HD slike i novog profila) je u
+{ Image from profile dialog - counterpart of oracle
+  MakeBootImageFromProfileFormUnit.pas; the core (copying folders,
+  creating a bootable FreeDOS HD image and a new profile) is in
   ImageProfileUnit.MakeBootImageFromProfileForGame. }
 
 {$mode objfpc}{$H+}
@@ -12,8 +12,8 @@ interface
 uses
   Classes, SysUtils, Forms, GameProfileUnit;
 
-{ Dijalog (Extras > Image files > Image from profile); vraca novi
-  nesnimljeni profil ili nil (MainForm ga snima preko SaveNewProfile). }
+{ Dialog (Extras > Image files > Image from profile); returns a new
+  unsaved profile or nil (MainForm saves it via SaveNewProfile). }
 function ShowMakeBootImageFromProfileDialog(AOwner: TComponent; AProfiles: TList;
   ASelected: TGameProfile; const AProfileBaseDir: string): TGameProfile;
 
@@ -64,7 +64,7 @@ begin
   BorderStyle := bsDialog;
   Position := poScreenCenter;
   Width := 620;
-  Height := 330;
+  Height := 340;
   FProfiles := nil;
   FSelected := nil;
   FResult := nil;
@@ -72,10 +72,11 @@ begin
 
   Lbl := TLabel.Create(Self);
   Lbl.Parent := Self;
+  Lbl.AutoSize := False;
   Lbl.Left := 12;
   Lbl.Top := 12;
   Lbl.Width := 590;
-  Lbl.Height := 64;
+  Lbl.Height := 72;
   Lbl.WordWrap := True;
   Lbl.Caption := LangStr('ImageFromProfile', 'InfoLabel',
     'This function can create a bootable harddisk image from a profile. Running a game under FreeDOS from a harddisk image can solve some rare problems on games not running in DOSBox directly. (The original profile is not changed in any way. The new harddisk image based profile is created as a copy.)');
@@ -83,7 +84,7 @@ begin
   FCombo := TComboBox.Create(Self);
   FCombo.Parent := Self;
   FCombo.Left := 12;
-  FCombo.Top := 84;
+  FCombo.Top := 92;
   FCombo.Width := 590;
   FCombo.Height := 28;
   FCombo.Style := csDropDownList;
@@ -91,7 +92,7 @@ begin
   Lbl := TLabel.Create(Self);
   Lbl.Parent := Self;
   Lbl.Left := 12;
-  Lbl.Top := 124;
+  Lbl.Top := 132;
   Lbl.Width := 590;
   Lbl.Height := 20;
   Lbl.Caption := LangStr('ImageFromProfile', 'FreeSize',
@@ -100,7 +101,7 @@ begin
   FFreeSize := TSpinEdit.Create(Self);
   FFreeSize.Parent := Self;
   FFreeSize.Left := 12;
-  FFreeSize.Top := 146;
+  FFreeSize.Top := 154;
   FFreeSize.Width := 100;
   FFreeSize.Height := 26;
   FFreeSize.MinValue := 0;
@@ -110,7 +111,7 @@ begin
   Lbl := TLabel.Create(Self);
   Lbl.Parent := Self;
   Lbl.Left := 122;
-  Lbl.Top := 150;
+  Lbl.Top := 158;
   Lbl.Width := 60;
   Lbl.Height := 20;
   Lbl.Caption := LangStr('Global', 'MBytes', 'MB');
@@ -118,7 +119,7 @@ begin
   FMemMgrChk := TCheckBox.Create(Self);
   FMemMgrChk.Parent := Self;
   FMemMgrChk.Left := 12;
-  FMemMgrChk.Top := 184;
+  FMemMgrChk.Top := 192;
   FMemMgrChk.Width := 400;
   FMemMgrChk.Height := 22;
   FMemMgrChk.Caption := LangStr('CreateImageForm',
@@ -129,7 +130,7 @@ begin
   FOkBtn := TBitBtn.Create(Self);
   FOkBtn.Parent := Self;
   FOkBtn.Left := Width - 220;
-  FOkBtn.Top := 254;
+  FOkBtn.Top := 264;
   FOkBtn.Width := 100;
   FOkBtn.Height := 30;
   FOkBtn.Caption := LangStr('Global', 'OK', 'OK');
@@ -139,7 +140,7 @@ begin
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := Width - 112;
-  Btn.Top := 254;
+  Btn.Top := 264;
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Cancel', 'Cancel');
@@ -149,7 +150,7 @@ begin
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 12;
-  Btn.Top := 254;
+  Btn.Top := 264;
   Btn.Width := 90;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Help', 'Help');
@@ -198,7 +199,7 @@ begin
   if FileExists(IndexFile) then
     if OpenURL('file://' + StringReplace(IndexFile, ' ', '%20',
         [rfReplaceAll])) then Exit;
-  ShowMessage('Help files could not be opened.');
+  ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure TMakeBootImageForm.OkClick(Sender: TObject);

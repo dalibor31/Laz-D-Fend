@@ -1,26 +1,26 @@
 unit DosBoxUnit;
 
-{ DOSBox Staging kao podrazumijevani (bundlovani) emulator.
-  Kao i originalni D-Fend Reloaded, drzimo emulator u folderu programa:
+{ DOSBox Staging as the default (bundled) emulator.
+  Like the original D-Fend Reloaded, we keep the emulator in the program folder:
     DOSBoxStaging/dosbox          (Linux)
-    DOSBoxStaging/dosbox.exe      (Windows, kad se doda portable build)
-  Ako bundlovani nije nadjen, trazimo redom dosbox-staging / dosbox-x /
-  dosbox u PATH-u.
+    DOSBoxStaging/dosbox.exe      (Windows, once a portable build is added)
+  If the bundled one is not found, we look in order for dosbox-staging / dosbox-x /
+  dosbox in PATH.
 
-  Generisanje .conf prati originalni DosBoxUnit.pas (BuildConfFile /
-  BuildAutoexec / BuildMountData / BuildRunCommands), uz prilagodbe:
-   - putanje: MakeAbsPath(path, BaseDir) - relativne u odnosu na BaseDir
-     profila; Windows separatori se konvertuju u host separatore
-   - mount linije: path;TYPE;Letter;IO;Label;FreeSpace
+  .conf generation follows the original DosBoxUnit.pas (BuildConfFile /
+  BuildAutoexec / BuildMountData / BuildRunCommands), with adjustments:
+   - paths: MakeAbsPath(path, BaseDir) - relative to the profile's BaseDir;
+     Windows separators are converted to host separators
+   - mount lines: path;TYPE;Letter;IO;Label;FreeSpace
      (DRIVE, FLOPPY, CDROM, FLOPPYIMAGE, CDROMIMAGE, IMAGE)
-   - run: najduzi preklapajuci DRIVE/CDROM/FLOPPY mount za exe folder,
-     pa "<L>:", "cd\", "cd \<unutra>", exe + parametri
-   - user interpreter/QBasic: ekstenzija exe fajla bira interpreter
-     (temp mount foldera ako vec nije pod mountom profila)
-   - izostavljeno za sada: AutoMountCDs (Windows),
+   - run: longest overlapping DRIVE/CDROM/FLOPPY mount for the exe folder,
+     then "<L>:", "cd\", "cd \<inside>", exe + parameters
+   - user interpreter/QBasic: the exe file extension selects the interpreter
+     (temp mount of the folder if it is not already under a profile mount)
+   - omitted for now: AutoMountCDs (Windows),
      ShortName/UnmapDrive (Win32)
-   - imena opcija po DOSBox Staging 0.83 (window_size, cpu_cycles,
-     keyboard_layout, sbmixer...); klasicne prof vrijednosti se mapiraju }
+   - option names per DOSBox Staging 0.83 (window_size, cpu_cycles,
+     keyboard_layout, sbmixer...); classic prof values are mapped }
 
 {$mode objfpc}{$H+}
 
@@ -35,46 +35,46 @@ const
 function BundledDOSBoxPath: string;
 function FindDOSBox: string;
 function WriteProfileConf(AProfile: TGameProfile; const AConfPath: string): Boolean;
-{ Kao WriteProfileConf, ali sa eksplicitnim exe/parametrima (npr. setup). }
+{ Like WriteProfileConf, but with explicit exe/parameters (e.g. setup). }
 function WriteProfileConfEx(AProfile: TGameProfile; const AConfPath: string;
   const AExe, AParams: string; AAddExit: Boolean): Boolean;
 function LaunchProfile(AProfile: TGameProfile; out AError: string): Boolean;
-{ Pokrece DOSBox bez profila (Run meni): prazan poziv, -startmapper, -c intro... }
+{ Launches DOSBox without a profile (Run menu): empty call, -startmapper, -c intro... }
 function LaunchDOSBoxPlain(const AParams: array of string; out AError: string): Boolean;
-{ Posljednji pokrenuti DOSBox proces (za MinimizeOnDosBoxStart /
-  RestoreWhenDOSBoxCloses u glavnoj formi) }
+{ Last started DOSBox process (for MinimizeOnDosBoxStart /
+  RestoreWhenDOSBoxCloses in the main form) }
 function DOSBoxProcessActive: Boolean;
 function TerminateLastDOSBoxProcess: Boolean;
-{ Pokrece setup exe profila (original: Run setup). }
+{ Launches the profile's setup exe (original: Run setup). }
 function LaunchExtraFileProfile(AProfile: TGameProfile; const AExe,
   AParams: string; out AError: string): Boolean;
 function LaunchSetupProfile(AProfile: TGameProfile; out AError: string): Boolean;
-{ Import DOSBox .conf fajla u profil (oracle ImportConfFileData +
-  MakeMountsFromAutoexec): sekcije -> polja, mount linije iz
-  [autoexec] -> Mounts, ostatak autoexec-a -> Autoexec. }
+{ Imports a DOSBox .conf file into a profile (oracle ImportConfFileData +
+  MakeMountsFromAutoexec): sections -> fields, mount lines from
+  [autoexec] -> Mounts, rest of autoexec -> Autoexec. }
 function ImportConfFileToProfile(const AConfFile: string;
   AProfile: TGameProfile): Boolean;
-{ Checksum provjera kao oracle RunCheck/ProfileEditorOpenCheck:
-  True ako je checksum OK ili se ne provjerava. }
-{ Razdvaja command line parametre poštujući navodnike }
+{ Checksum check like oracle RunCheck/ProfileEditorOpenCheck:
+  True if the checksum is OK or is not checked. }
+{ Splits command line parameters respecting quotes }
 procedure AddCommandLineParams(Params: TStrings; const S: string);
-{ ValueToList iz originala: split po ';', trim, <semicolon> -> ';' }
+{ ValueToList from the original: split on ';', trim, <semicolon> -> ';' }
 function ValueToList(const Value: string): TStringList;
 function FileMD5Hex(const AFileName: string): string;
-{ Oracle DosBoxUnit.IsDOSExe: True za DOS .EXE (MZ header bez PE potpisa).
-  Koristi se kao upozorenje pri direktnom Windows pokretanju. }
+{ Oracle DosBoxUnit.IsDOSExe: True for DOS .EXE (MZ header without PE signature).
+  Used as a warning on direct Windows launch. }
 function IsDOSExe(const FileName: string): Boolean;
-{ S5 (oracle CommonTools): ako fajl (.bat/.txt/.nfo/.diz/.1st/.ini/
-  .prof/.conf) ima LF bez CR, prepisuje ga sa CRLF zavrsetcima. }
+{ S5 (oracle CommonTools): if a file (.bat/.txt/.nfo/.diz/.1st/.ini/
+  .prof/.conf) has LF without CR, rewrites it with CRLF line endings. }
 procedure TestAndFixLineWrap(const FileName: string);
-{ S5 (oracle CommonTools.OpenFileInEditor): AutoFixLineWrap pa
-  otvaranje u tekstualnom editoru (custom iz podesavanja, inace
-  sistemski default). Vraca False kad fajl fali ili editor nece da krene. }
+{ S5 (oracle CommonTools.OpenFileInEditor): AutoFixLineWrap then
+  opening in the text editor (custom from settings, otherwise
+  the system default). Returns False when the file is missing or the editor fails to start. }
 function OpenFileInTextEditor(const FileName: string): Boolean;
-{ S2: oracle CommonTools.RenameAllFiles - preimenovanje medija
-  (screenshot/sound/video) u capture folderu po izrazu sa
-  %P (ime profila), %N (redni broj, zero-pad) i %E (ekstenzija).
-  Err se vraca za placeholder gresku / "nema fajlova" poruku. }
+{ S2: oracle CommonTools.RenameAllFiles - renaming media
+  (screenshot/sound/video) in the capture folder by an expression with
+  %P (profile name), %N (sequence number, zero-padded) and %E (extension).
+  Err is returned for placeholder error / "no files" message. }
 type TRenameFiles = (rfScreenshots, rfSounds, rfVideos);
 function RenameAllFiles(const Folder, Expression, GameName: string;
   RenameFiles: TRenameFiles; ShowNoFilesInfo: Boolean;
@@ -109,9 +109,9 @@ var
 begin
   Result := '';
   Dir := ExtractFilePath(ParamStr(0));
-  // Binarije iz lazarus builda leze u lib/x86_64-linux/, pa idemo i par
-  // nivoa gore prema korijenu projekta, kao i u radni folder.
-  // (FileExists sa ".." u putanji radi uredu na svim platformama.)
+  // Lazarus build binaries live in lib/x86_64-linux/, so we also go up a few
+  // levels toward the project root, as well as the working folder.
+  // (FileExists with ".." in the path works fine on all platforms.)
   for i := 0 to 4 do
   begin
     Candidate := Dir + 'DOSBoxStaging' + PathDelim + DOSBoxExeName;
@@ -165,8 +165,8 @@ begin
   end;
 end;
 
-{ Location iz podešavanja: putanja do exe-a ili foldera sa emulatorom
-  (original: DOSBoxSettings[0].DosBoxDir, DOSBOX.EXE u tom folderu) }
+{ Location from the settings: path to the exe or folder with the emulator
+  (original: DOSBoxSettings[0].DosBoxDir, DOSBOX.EXE in that folder) }
 function ResolveEmulatorLocation(Loc: string): string;
 var
   Names: array[0..3] of string;
@@ -178,7 +178,7 @@ begin
   L := Loc;
   if not FileExists(L) and not DirectoryExists(L) then
   begin
-    // relativna putanja u odnosu na folder programa (kao original)
+    // relative path with respect to the program folder (like the original)
     Candidate := StringReplace(L, '\', '/', [rfReplaceAll]);
     while Copy(Candidate, 1, 2) = './' do Candidate := Copy(Candidate, 3, MaxInt);
     L := FindProgramDir + Candidate;
@@ -240,12 +240,12 @@ begin
     for i := 1 to PrgSetup.DOSBoxSettingsCount - 1 do
       if SameText(Trim(PrgSetup.DOSBoxSettings[i].Name), S) then
       begin
-        // DOSBoxDirectory je ime instalacije (oracle GetDOSBoxNr)
+        // DOSBoxDirectory is the installation name (oracle GetDOSBoxNr)
         Result := ResolveEmulatorLocation(PrgSetup.DOSBoxSettings[i].Location);
         if Result <> '' then Exit;
         Break;
       end;
-  // Profilni DOSBoxDirectory (putanja) ima prednost nad globalnim podešavanjem
+  // Profile DOSBoxDirectory (path) takes precedence over the global setting
   Result := ResolveEmulatorLocation(AProfile.CustomDOSBoxDir);
   if Result <> '' then Exit;
   Result := FindDOSBox;
@@ -256,7 +256,7 @@ begin
   if B then Result := 'true' else Result := 'false';
 end;
 
-{ ValueToList iz originala: split po ';', trim, <semicolon> -> ';' }
+{ ValueToList from the original: split on ';', trim, <semicolon> -> ';' }
 function ValueToList(const Value: string): TStringList;
 var
   S: string;
@@ -293,7 +293,7 @@ begin
   if (I >= 0) and (I < St.Count) then Result := St[I] else Result := '';
 end;
 
-{ BuildMountData (DosBoxUnit.pas originala), bez ShortName/UnmapDrive }
+{ BuildMountData (original DosBoxUnit.pas), without ShortName/UnmapDrive }
 function BuildMountData(const ProfString: string; AProfile: TGameProfile): string;
 var
   St, St2: TStringList;
@@ -315,7 +315,7 @@ begin
     if St.Count < 3 then Exit;
     S := Trim(St[0]);
     T := Trim(UpperCase(St[1]));
-    // vise putanja odvojenih sa '$' (slike diskova)
+    // multiple paths separated by '$' (disk images)
     I := Pos('$', S);
     while I > 0 do
     begin
@@ -379,7 +379,7 @@ begin
     end
     else if (T = 'PHYSFS') or (T = 'ZIP') then
     begin
-      // Staging nema physfs/zip mount kao originalni DOSBox - preskoci
+      // Staging has no physfs/zip mount like the original DOSBox - skip
       Result := 'rem unsupported mount type skipped: ' + ProfString;
     end;
   finally
@@ -399,8 +399,8 @@ begin
     St.Add('mixer ' + Channel + ' ' + IntToStr(L) + ':' + IntToStr(R) + ' /NOSHOW');
 end;
 
-{ Original D-Fend: Exe moze imati prefiks za emulator ("DOSBox:", "ScummVM:",
-  "Windows:", "QBasic:", "FreeDOS:"). Za DOSBox uklonimo barem "DOSBox:" . }
+{ Original D-Fend: Exe can have an emulator prefix ("DOSBox:", "ScummVM:",
+  "Windows:", "QBasic:", "FreeDOS:"). For DOSBox, remove at least "DOSBox:" . }
 function CleanGameExe(const S: string): string;
 begin
   Result := Trim(S);
@@ -408,7 +408,7 @@ begin
     Result := Copy(Result, 8, MaxInt);
 end;
 
-{ DOS-apsolutna putanja sa slovom drajva (C:\..., d:\...) NIJE host staza. }
+{ DOS absolute path with a drive letter (C:\..., d:\...) is NOT a host path. }
 function IsDriveLetterPath(const S: string): Boolean;
 begin
   Result := (Length(S) > 1) and (S[2] = ':') and
@@ -422,12 +422,12 @@ begin
     AProfile.IniReadBool('Extra', 'CloseOnExit', False) and (AProfile.GameExe <> ''));
 end;
 
-{ --- DOSBox shortname: port oracle D-Fend algoritma 3 ("real DOSBox") ---
-  Izvor: D-Fend/DOSBoxShortNameUnit.pas + D-Fend/FileNameConvertor.pas
-  (TFileNameConvertor je port DOSBoxovog vlastitog SFN generisanja).
-  Linux adaptacije: FindFirst '*.*' -> '*' (na Linuxu '*.*' ne hvata imena
-  bez tacke), LinuxMode=True (CompareStr), WinExpandLongPathName ->
-  case-insensitive scan zapisa, MessageDlg upozorenja izostavljena. }
+{ --- DOSBox shortname: port of oracle D-Fend algorithm 3 ("real DOSBox") ---
+  Source: D-Fend/DOSBoxShortNameUnit.pas + D-Fend/FileNameConvertor.pas
+  (TFileNameConvertor is a port of DOSBox's own SFN generation).
+  Linux adaptations: FindFirst '*.*' -> '*' (on Linux '*.*' doesn't match names
+  without a dot), LinuxMode=True (CompareStr), WinExpandLongPathName ->
+  case-insensitive scan of entries, MessageDlg warnings omitted. }
 
 type
   TFnInfo = record
@@ -590,7 +590,7 @@ end;
 
 procedure TFileNameConvertor.RemoveTrailingDot(Name: String);
 begin
-  { kao u oracle izvoru: parametar po vrijednosti, bez efekta }
+  { like in the oracle source: parameter by value, no effect }
   if (Length(Name) > 0) and (Name <> '.') and (Name <> '..') and (Name[Length(Name)] = '.') then
     Delete(Name, Length(Name), 1);
 end;
@@ -820,8 +820,8 @@ begin
     if FileName[I] <> '.' then Result := False;
 end;
 
-{ RealDOSBoxShortName / ConvertLongFileNameToShort (LinuxMode), bez
-  MessageDlg upozorenja: na gresku vrati LongName, kao oracle. }
+{ RealDOSBoxShortName / ConvertLongFileNameToShort (LinuxMode), without
+  MessageDlg warnings: on error returns LongName, like the oracle. }
 function RealDOSBoxShortName(const RootPath, LongName: string): string;
 var
   PD, RealLong, S: string;
@@ -869,7 +869,7 @@ var
 begin
   Result := False;
   Sub := AName;
-  { samo poslednja komponenta (oracle: poslije poslednjeg '\') }
+  { only the last component (oracle: after the last '\') }
   for i := Length(Sub) downto 1 do
     if (Sub[i] = '\') or (Sub[i] = '/') then
     begin
@@ -984,8 +984,8 @@ begin
       begin
         NumStr := IntToStr(i + 1);
         Result := Copy(Name, 1, 8 - 1 - Length(NumStr)) + '~' + NumStr;
-        { oracle ovdje ne dodaje ekstenziju; nas pozivalac rezultat
-          koristi kao ime fajla pa je dodajemo }
+        { oracle does not append the extension here; our caller
+          uses the result as a file name, so we append it }
         if Ext <> '' then Result := Result + '.' + Ext;
         Break;
       end;
@@ -994,12 +994,12 @@ begin
   end;
 end;
 
-{ Algoritam 1 (old): oracle koristi Windows GetShortPathName kao
-  "sistemsko kratko ime" pa od njega broji ~n po sortiranoj grupi
-  istih prefiksa. Na Linuxu nema sistemskog 8.3 aliasa, pa kao
-  izvor koristimo nas RealDOSBox algoritam (FindShortName), a
-  referencu dobijamo skidanjem '~'+cifri sa baze - isti namjerni
-  rezultat bez oracleovog minus-2 kvaka koji lomi ekstenzije. }
+{ Algorithm 1 (old): the oracle uses Windows GetShortPathName as the
+  "system short name" and from it counts ~n per sorted group of
+  same prefixes. On Linux there is no system 8.3 alias, so as the
+  source we use our RealDOSBox algorithm (FindShortName), and we obtain the
+  reference by stripping '~'+digits from the base - the same intended
+  result without the oracle's minus-2 quirk that breaks extensions. }
 function OldDOSBoxShortName(const RootPath, LongName: string): string;
 var
   PD, RealLong, SysShort, RefBase, ExtPart, CandBase, CandShort: string;
@@ -1118,15 +1118,15 @@ end;
 
 procedure RunLog(const Msg: string); forward;
 
-{ --- DOSBox-0 vezivanje (oracle DosBoxUnit BuildConfFile/BuildAutoexec) ---
-  Redoslijed rjesavanja: profil -> globalno DOSBox-0 podesavanje ->
-  hardkodirani default ('US (US)' / '437', kod oraclea iz LanguageSetup).
-  Vrijednosti layouta su oblika 'US (US)', codepage-a '437 (United States)'
-  (GameDBUnit DefaultValuesKeyboardLayout/Codepage liste): kod layouta se
-  vadi sadrzaj zagrade, kod codepage-a dio prije zagrade. }
+{ --- DOSBox-0 binding (oracle DosBoxUnit BuildConfFile/BuildAutoexec) ---
+  Resolution order: profile -> global DOSBox-0 setting ->
+  hardcoded default ('US (US)' / '437', in oracle from LanguageSetup).
+  Layout values are of the form 'US (US)', codepage '437 (United States)'
+  (GameDBUnit DefaultValuesKeyboardLayout/Codepage lists): for layout
+  the content of the parentheses is extracted, for codepage the part before the parentheses. }
 
-{ Oracle GetDOSBoxNr (GameDBTools): profil bira instalaciju po imenu
-  iz [dosbox] DOSBoxDirectory; 'default'/prazno -> 0 }
+{ Oracle GetDOSBoxNr (GameDBTools): the profile selects the installation by name
+  from [dosbox] DOSBoxDirectory; 'default'/empty -> 0 }
 function DOSBoxNrForProfile(AProfile: TGameProfile): Integer;
 var
   S: string;
@@ -1209,10 +1209,10 @@ begin
   CodepageNum := BeforeParens(Raw);
 end;
 
-{ Oracle [sdl] mapperfile: profilni CustomKeyMappingFile ('default' ->
-  globalni DOSBoxMapperFile/LocationMap), absolutizovan. Za razliku od
-  originala liniju pisemo samo ako fajl postoji (Staging inace pri svakom
-  pokretanju upozorava "Failed loading mapperfile" i koristi default). }
+{ Oracle [sdl] mapperfile: profile CustomKeyMappingFile ('default' ->
+  global DOSBoxMapperFile/LocationMap), made absolute. Unlike the
+  original, we write the line only if the file exists (otherwise Staging
+  warns "Failed loading mapperfile" on every launch and uses the default). }
 function LazDFendMapperName(AProfile: TGameProfile): string; forward;
 
 function ResolveMapperPath(AProfile: TGameProfile;
@@ -1245,10 +1245,10 @@ begin
 end;
 
 { LazDFend mapper (resources/mapperfiles/lazdfend.map): Ctrl+F10
-  capture prelazi na Ctrl+Alt+F10 da ne dira Linux sistemsku
-  precicu; ostalo je Staging default (xenon2 baza). Vazi samo
-  kad je efektivni emulator bundlovani Staging - za eksterne
-  DOSBox-X i sl. ne upisujemo nista (format/ime se razlikuju). }
+  capture changes to Ctrl+Alt+F10 so it doesn't interfere with the Linux system
+  shortcut; the rest is Staging default (xenon2 base). Applies only
+  when the effective emulator is the bundled Staging - for external
+  DOSBox-X etc. we write nothing (format/name differ). }
 function LazDFendMapperName(AProfile: TGameProfile): string;
 var
   Bundled, Effective: string;
@@ -1266,9 +1266,9 @@ begin
   end;
 end;
 
-{ Oracle [dosbox] language=: profilni CustomDOSBoxLanguage ('ENGLISH' =
-  bez linije; ''/'default' -> globalni DosBoxLanguageFile), pa basename
-  provjera u DOSBoxLang podfolderu programa; linija samo ako fajl postoji. }
+{ Oracle [dosbox] language=: profile CustomDOSBoxLanguage ('ENGLISH' =
+  no line; ''/'default' -> global DosBoxLanguageFile), then basename
+  check in the program's DOSBoxLang subfolder; line only if the file exists. }
 function ResolveDosBoxLanguage(AProfile: TGameProfile;
   ADBS: TDOSBoxSetting): string;
 var
@@ -1348,11 +1348,11 @@ begin
   end;
 end;
 
-{ Oracle RunDosBox: SDLVideodriver se NE pise u conf, nego kao env var
-  SDL_VIDEODRIVER za DOSBox proces (oracle: 'windib'/'directx' malim
-  slovima). Na Linuxu Windows vrijednosti nemaju smisla (SDL2 ih ne
-  poznaje, DOSBox bi ostao bez videa) pa ih preskacemo; eksplicitno
-  zadat SDL2 drajver (x11, wayland, ...) se prosljedjuje kakav jeste. }
+{ Oracle RunDosBox: SDLVideodriver is NOT written to conf, but as env var
+  SDL_VIDEODRIVER for the DOSBox process (oracle: 'windib'/'directx' in
+  lowercase). On Linux Windows values make no sense (SDL2 doesn't
+  recognize them, DOSBox would be left without video) so we skip them; an explicitly
+  requested SDL2 driver (x11, wayland, ...) is passed through as is. }
 function SDLVideoDriverEnvValue(AProfile: TGameProfile): string;
 var
   V: string;
@@ -1374,14 +1374,14 @@ begin
 {$ENDIF}
 end;
 
-{ Staging [sdl] output normalizacija (Linux+Windows isti skup):
-  DOSBox Staging 0.83 prihvata samo opengl/texture/texturenb;
-  legacy oracle vrijednosti (surface/overlay/openglnb/ddraw)
-  bi inace pale na opengl uz log gresku. Profili se ne diraju -
-  mapiranje je samo pri emisiji confa.
-    opengl/openglnb/overlay/ddraw (i nepoznato) -> opengl
-    surface -> texturenb (bez OpenGL zahtjeva, nearest pikseli)
-    texture/texturenb -> bez izmjene }
+{ Staging [sdl] output normalization (same set on Linux+Windows):
+  DOSBox Staging 0.83 accepts only opengl/texture/texturenb;
+  legacy oracle values (surface/overlay/openglnb/ddraw)
+  would otherwise fall back to opengl with an error log. Profiles are not touched -
+  mapping is only during conf emission.
+    opengl/openglnb/overlay/ddraw (and unknown) -> opengl
+    surface -> texturenb (no OpenGL requirement, nearest pixels)
+    texture/texturenb -> unchanged }
 function MapStagingOutput(const AValue: string): string;
 var
   V: string;
@@ -1446,9 +1446,9 @@ var
       Result := MakeAbsPath(P, PrgSetup.BaseDir);
   end;
 
-  { DOS putanja host fajla (interpreter/QBasic): ako je folder vec pod
-    nekim mountom profila koristi se to slovo+relativna putanja, inace
-    se folder temp-mountuje na prvo slobodno slovo od Y nadole
+  { DOS path of a host file (interpreter/QBasic): if the folder is already under
+    a profile mount, that letter+relative path is used, otherwise
+    the folder is temp-mounted on the first free letter from Y down
     (oracle MountUserInterpreter/MountQBasic) }
   function DosPathForHostFile(const AHostFile, AExtraUsed: string;
     out AMountLine, AUnmountLine: string): string;
@@ -1516,17 +1516,17 @@ var
 begin
   Lines := TStringList.Create;
   try
-    { [sdl] - BuildConfFile originala }
+    { [sdl] - original BuildConfFile }
     Lines.Add('[sdl]');
     Lines.Add('fullscreen=' + BoolStr(AProfile.Fullscreen));
     Lines.Add('fulldouble=' + BoolStr(IniB('sdl', 'fulldouble', False)));
     if (AProfile.FullscreenResolution <> 'original') and (AProfile.FullscreenResolution <> '0x0') then
       Lines.Add('fullresolution=' + AProfile.FullscreenResolution);
-    { Bez window_size Staging auto-velicina racuna se iz inicijalnog
-      tekstualnog moda (720x400), pa CGA/EGA sadrzaj 320x200 u
-      windowed modu pređe ivice prozora i 'presavije' se (Ace of
-      Aces: razlomljena slika). Zato za 'original'/prazno upisujemo
-      fiksnih 1024x768 - sadrzaj se letterboxa u prozor svih modova. }
+    { Without window_size, Staging auto-size is computed from the initial
+      text mode (720x400), so CGA/EGA 320x200 content in
+      windowed mode crosses the window edges and 'wraps' (Ace of
+      Aces: split image). So for 'original'/empty we write
+      fixed 1024x768 - content is letterboxed into the window in all modes. }
     if (Trim(AProfile.WindowResolution) = '') or
        SameText(Trim(AProfile.WindowResolution), 'original') or
        SameText(Trim(AProfile.WindowResolution), '0x0') then
@@ -1562,7 +1562,7 @@ begin
       Lines.Add('machine=' + Trim(AProfile.Machine))
     else
       Lines.Add('machine=' + IniS('dosbox', 'machine', 'svga_s3'));
-    { capture_dir je u [capture] sekciji kod DOSBox Staging; dodato ispod }
+    { capture_dir is in the [capture] section in DOSBox Staging; added below }
     Lines.Add('memsize=' + AProfile.Memory);
     LangPath := ResolveDosBoxLanguage(AProfile, EffectiveDOSBoxSetting(AProfile));
     if LangPath <> '' then
@@ -1588,17 +1588,17 @@ begin
     Lines.Add('[cpu]');
     Lines.Add('core=' + AProfile.Core);
     Lines.Add('cputype=' + IniS('cpu', 'type', 'auto'));
-    { 'auto' nije validno na DOSBox Staging; izostavi kljuc pa koristi
-      ugradjeni default (3000). Eksplicitnu brojnu vrijednost proslijedi. }
+    { 'auto' is not valid on DOSBox Staging; omit the key so it uses
+      the built-in default (3000). Pass an explicit numeric value. }
     if Trim(AProfile.Cycles) = '' then
       Lines.Add('cpu_cycles=max')
     else if not SameText(Trim(AProfile.Cycles), 'auto') then
       Lines.Add('cpu_cycles=' + Trim(AProfile.Cycles));
-    { Regulacija CPU hotkey-a (Ctrl+F11/F12 u Stagingu): ukljucuju se
-      samo kad je CycleHotkeys podesavanje instalacije ukljuceno
-      (DOSBox setup stranica), inace cycleup/cycledown = 0 pa hotkey-i
-      ne mogu da se sudare sa sistemskim precicama (Linux F10/F11/F12)
-      niti da slucajno mijenjaju brzinu iz profila. }
+    { CPU hotkey regulation (Ctrl+F11/F12 in Staging): they are enabled
+      only when the installation's CycleHotkeys setting is enabled
+      (DOSBox setup page), otherwise cycleup/cycledown = 0 so hotkeys
+      cannot clash with system shortcuts (Linux F10/F11/F12)
+      nor accidentally change the speed from the profile. }
     if (EffectiveDOSBoxSetting(AProfile) <> nil) and
        EffectiveDOSBoxSetting(AProfile).CycleHotkeys then
     begin
@@ -1621,10 +1621,10 @@ begin
 
     Lines.Add('[midi]');
     Lines.Add('mpu401=' + IniS('midi', 'mpu401', 'intelligent'));
-    { 'default' kod oraclea = bez posebnog MIDI syntha; mapiranje u
-      'port' na Linuxu otvara ALSA FluidSynth pa muzika ide duplo
-      (MIDI synth + GUS/OPL) i ton se mesa - zato je default 'none'.
-      Eksplicitne vrijednosti (alsa/fluidsynth/port/...) prolaze. }
+    { 'default' in the oracle = no separate MIDI synth; mapping to
+      'port' on Linux opens ALSA FluidSynth so music plays twice
+      (MIDI synth + GUS/OPL) and the tone mixes - so the default is 'none'.
+      Explicit values (alsa/fluidsynth/port/...) pass through. }
     MidiDevice := IniS('midi', 'device', 'none');
     if (MidiDevice = '') or SameText(MidiDevice, 'default') then MidiDevice := 'none';
     Lines.Add('mididevice=' + MidiDevice);
@@ -1666,10 +1666,10 @@ begin
     Lines.Add('gusbase=' + IniS('gus', 'gusbase', '240'));
     Lines.Add('gusirq=' + IntToStr(IniI('gus', 'irq1', IniI('gus', 'gusirq', 5))));
     GusDma := IniI('gus', 'dma1', IniI('gus', 'gusdma', 3));
-    { DOSBox-Staging adaptacija: GUS na DMA kanalu 1 (ili istom kao SB)
-      uz aktivan SB16 pada sa bad_function_call/SIGSEGV kad igra koristi
-      GUS DMA (npr. Airlift Rescue). Preusmjeri na slobodni DMA 3;
-      igra pravi kanal cita iz ULTRASND env varijable koju DOSBox postavi. }
+    { DOSBox-Staging adaptation: GUS on DMA channel 1 (or the same as SB)
+      with active SB16 crashes with bad_function_call/SIGSEGV when a game uses
+      GUS DMA (e.g. Airlift Rescue). Redirect to free DMA 3;
+      the game reads the channel it creates from the ULTRASND env variable that DOSBox sets. }
     if GusOn and (Trim(AProfile.SBType) <> '') and
        not SameText(Trim(AProfile.SBType), 'none') then
     begin
@@ -1716,7 +1716,7 @@ begin
       Lines.Add('');
     end;
 
-    { DOSBox extended sekcije (oracle BuildConfFile, iza Allow* gate-a) }
+    { DOSBox extended sections (oracle BuildConfFile, behind the Allow* gate) }
     if (PrgSetup <> nil) and PrgSetup.AllowVGAChipsetSettings then
     begin
       Lines.Add('[vga]');
@@ -1764,10 +1764,10 @@ begin
     Lines.Add('ems=' + BoolStr(IniB('dos', 'ems', True)));
     Lines.Add('umb=' + BoolStr(IniB('dos', 'umb', True)));
     ResolveKeyboard(AProfile, EffectiveDOSBoxSetting(AProfile), KbLayout, KbCodepage);
-    { Staging sintaksa: keyboard_layout=<layout> <codepage>. 'none'
-      Staging odbija (upozorenje + fallback 'us'), pa liniju tada
-      izostavljamo; 'keyb none ...' u autoexec-u i dalje nosi 'none'
-      kao original (klasicni DOSBox ga razumije). }
+    { Staging syntax: keyboard_layout=<layout> <codepage>. Staging rejects
+      'none' (warning + fallback 'us'), so we omit the line then;
+      'keyb none ...' in autoexec still carries 'none'
+      like the original (classic DOSBox understands it). }
     if KbLayout <> 'none' then
     begin
       if KbCodepage <> '' then
@@ -1777,7 +1777,7 @@ begin
     end;
     Lines.Add('');
 
-    { [autoexec] - BuildAutoexec originala }
+    { [autoexec] - original BuildAutoexec }
     Lines.Add('[autoexec]');
     Lines.Add('@echo off');
 
@@ -1789,8 +1789,8 @@ begin
       St.Free;
     end;
 
-    { keyb komanda (oracle BuildAutoexec uvijek dodaje; bez '> nul' da se
-      vidi greska ako layout i codepage ne idu zajedno) }
+    { keyb command (oracle BuildAutoexec always adds it; without '> nul' so an
+      error is visible if layout and codepage don't go together) }
     if KbCodepage <> '' then
       Lines.Add('keyb ' + KbLayout + ' ' + KbCodepage)
     else
@@ -1821,15 +1821,15 @@ begin
     else if SameText(TmpS, 'server') then
       Lines.Add('IPXNET STARTSERVER ' + IniS('ipx', 'port', '213'));
 
-    // Mountovi (kao original, bez AutoMountCDs/FreeDOS dodataka)
-    { A,B,C su zauzeti (C = default mount), Y je rezervisan u DOSBox
-      Stagingu (automount resources/drives/y.conf), Z je interni }
+    // Mounts (like the original, without AutoMountCDs/FreeDOS additions)
+    { A,B,C are occupied (C = default mount), Y is reserved in DOSBox
+      Staging (automount resources/drives/y.conf), Z is internal }
     FreeDriveLetters := '---DEFGHIJKLMNOPQRSTUVWX--';
     if not AProfile.AutoexecOverrideMount then
     begin
       if AProfile.Mounts.Count = 0 then
       begin
-        // Nas novi profili: mount DataDir (ili exe folder) kao C:
+        // Our new profiles: mount DataDir (or exe folder) as C:
         if AProfile.DataDir <> '' then
         begin
           Lines.Add('mount C "' + AProfile.ResolvePath(AProfile.DataDir) + '"');
@@ -1871,7 +1871,7 @@ begin
       end;
     end;
 
-    { Kanali po originalu (BuildAutoexec SetVolume): }
+    { Channels per the original (BuildAutoexec SetVolume): }
     AddVolume(Lines, AProfile, 'MASTER', 'Master');
     AddVolume(Lines, AProfile, 'DISNEY', 'Disney');
     AddVolume(Lines, AProfile, 'SPKR', 'Speaker');
@@ -1880,7 +1880,7 @@ begin
     AddVolume(Lines, AProfile, 'FM', 'FM');
     AddVolume(Lines, AProfile, 'CDAUDIO', 'CD');
 
-    { Num/Caps/Scroll lock i mis (oracle BuildAutoexec) }
+    { Num/Caps/Scroll lock and mouse (oracle BuildAutoexec) }
     NumCommands := '';
     TmpS := UpperCase(Trim(IniS('dos', 'NumLockStatus', '')));
     if (TmpS = 'ON') or (TmpS = '1') or (TmpS = 'TRUE') then NumCommands := '/N1';
@@ -1915,9 +1915,9 @@ begin
       MouseCommands := MouseCommands + '/L';
     end;
 
-    { FreeDOS temp mount (oracle TempMountFreeDOSDir): ako je FreeDOS
-      folder vec pod nekim mountom koristi se taj path, inace se
-      mountuje na slobodno slovo (od Y nadole) }
+    { FreeDOS temp mount (oracle TempMountFreeDOSDir): if the FreeDOS
+      folder is already under some mount, that path is used, otherwise
+      it is mounted on a free letter (from Y down) }
     Use4DOS := IniB('dos', '4DOS', False);
     UseDOS32A := IniB('dos', 'DOS32A', False);
     UseLoadFix := IniB('Extra', 'Loadhigh', False);
@@ -1976,7 +1976,7 @@ begin
     if (Use4DOS or UseDOS32A) and (FreeDOSMount <> '') then
       Lines.Add(FreeDOSMount);
 
-    // Korisnicki autoexec
+    // User autoexec
     if Trim(AProfile.Autoexec) <> '' then
     begin
       Lines.Add('echo.');
@@ -2071,7 +2071,7 @@ begin
       else
       begin
 
-    // Run komande (BuildRunCommands): najduzi preklapajuci mount
+    // Run commands (BuildRunCommands): longest overlapping mount
     ExeAbs := AProfile.ResolvePath(CleanGameExe(AExe));
     ExeDir := IncludeTrailingPathDelimiter(ExtractFilePath(ExeAbs));
     BestLetter := '';
@@ -2104,8 +2104,8 @@ begin
     begin
       Lines.Add(BestLetter + ':');
       Lines.Add('cd\');
-      { DOSBox ne prihvata duge/razmaknute 'cd' putanje ni u navodnicima;
-        idi po komponentama njihovim DOS 8.3 shortname-ovima. }
+      { DOSBox does not accept long/spaced 'cd' paths even in quotes;
+        go component by component using their DOS 8.3 shortnames. }
       BestInside := StringReplace(BestInside, '/', '\', [rfReplaceAll]);
       DosPath := '';
       CurHost := IncludeTrailingPathDelimiter(
@@ -2130,7 +2130,7 @@ begin
     end
     else if ExeDir <> '' then
     begin
-      // Fallback (nas profili bez mountova): mount exe foldera kao C:
+      // Fallback (our profiles without mounts): mount the exe folder as C:
       if AProfile.Mounts.Count = 0 then
       begin
         Lines.Add('C:');
@@ -2147,9 +2147,9 @@ begin
     if ExtractFileName(ExeAbs) <> '' then
     begin
       ExeFile83 := Short83FileName(ExeDir, ExtractFileName(ExeAbs));
-      { User interpreter / QBasic (oracle BuildRunCommands): ekstenzija
-        exe fajla bira interpreter; .BAS bez pogodjenog ide preko
-        QBasic-a. InterpNr=-2 je QBasic marker. }
+      { User interpreter / QBasic (oracle BuildRunCommands): the exe
+        file extension selects the interpreter; .BAS without a match goes through
+        QBasic. InterpNr=-2 is the QBasic marker. }
       InterpNr := -1;
       InterpHostFile := '';
       InterpParams := '';
@@ -2242,8 +2242,8 @@ begin
           ExeFile83 := 'loadfix -' +
             IntToStr(IniI('Extra', 'LoadFixVal', 64)) + ' ' + ExeFile83
         else if SameText(ExtractFileExt(ExeAbs), '.BAT') then
-          { oracle BuildRunCommands: .BAT se pokrece sa 'call' da se
-            autoexec nastavi poslije batch fajla }
+          { oracle BuildRunCommands: .BAT is run with 'call' so that
+            autoexec continues after the batch file }
           ExeFile83 := 'call ' + ExeFile83;
         if AParams <> '' then
           Lines.Add(ExeFile83 + ' ' + AParams)
@@ -2256,7 +2256,7 @@ begin
       end;
     end;
 
-    // Finalization iz profa, pa exit ako CloseOnExit
+    // Finalization from the prof, then exit if CloseOnExit
     if AProfile.AutoexecFinalization <> '' then
     begin
       St := TStringList.Create;
@@ -2276,8 +2276,8 @@ begin
         St.Free;
       end;
     end;
-    // WaitOnError: prije zatvaranja otvori DOS 'pause' ako je greska
-    // (DOSBox Staging nema 'waitonerror' kljuc; emuliramo autoexec 'pause').
+    // WaitOnError: before closing, open DOS 'pause' if there is an error
+    // (DOSBox Staging has no 'waitonerror' key; we emulate it with autoexec 'pause').
     if (EffectiveDOSBoxSetting(AProfile) = nil) or
        EffectiveDOSBoxSetting(AProfile).WaitOnError then
       Lines.Add('@if errorlevel 1 pause');
@@ -2285,8 +2285,8 @@ begin
        (not AProfile.AutoexecOverridegamestart) then
       Lines.Add('exit');
 
-    { CustomSettings na kraj confa (oracle BuildConfFile): prvo profilne,
-      pa globalne DOSBox-0 dodatne linije }
+    { CustomSettings at the end of the conf (oracle BuildConfFile): first profile,
+      then global DOSBox-0 additional lines }
     if Trim(AProfile.CustomSettings) <> '' then
     begin
       St := TStringList.Create;
@@ -2322,13 +2322,13 @@ begin
   Result := TStringList.Create;
   if Trim(S) = '' then Exit;
   Result.Text := DecodeMultiline(S);
-  // TStringList.Text na Linuxu dijeli po #10; ocisti #13 na krajevima linija
-  // (vec radi DecodeMultiline koji cuva [13][10] kao CRLF; Text to mijesa,
-  //  pa normalizujemo: linije bez #13 su ovdje vec ociscene od vecine)
+  // TStringList.Text on Linux splits on #10; clean #13 at line ends
+  // (DecodeMultiline already preserves [13][10] as CRLF; Text mixes this up,
+  //  so we normalize: lines without #13 are already cleared of most here)
 end;
 
-{ Razdvaja dodatne command line parametre kao sto to radi Windows
-  command line: navodnici grupisju argument, razmaci razdvajaju. }
+{ Splits additional command line parameters like Windows
+  command line does: quotes group an argument, spaces separate. }
 procedure AddCommandLineParams(Params: TStrings; const S: string);
 var
   i: Integer;
@@ -2373,7 +2373,7 @@ begin
       CloseFile(F);
     end;
   except
-    { dijagnostika ne smije rusiti pokretanje }
+    { diagnostics must not crash launch }
   end;
 end;
 
@@ -2395,11 +2395,11 @@ begin
       if (T <> 'DRIVE') and (T <> 'CDROM') and (T <> 'FLOPPY') and
          (T <> 'CDROMIMAGE') and (T <> 'FLOPPYIMAGE') and (T <> 'IMAGE') then Continue;
       Src := Trim(St[0]);
-      // CDROM specijali koje emulator sam rijesava
+      // CDROM specials that the emulator handles itself
       U := UpperCase(Src);
       if (T = 'CDROM') and ((U = 'ASK') or (Copy(U,1,7)='NUMBER:') or
          (Copy(U,1,6)='LABEL:') or (Copy(U,1,5)='FILE:') or (Copy(U,1,7)='FOLDER:')) then Continue;
-      // vise putanja odvojenih '$' (image diskovi): provjeri prvu
+      // multiple paths separated by '$' (disk images): check the first
       p := Pos('$', Src);
       if p > 0 then Src := Trim(Copy(Src, 1, p - 1));
       if Src = '' then Continue;
@@ -2409,9 +2409,9 @@ begin
       if not DirectoryExists(Resolved) and not FileExists(Resolved) then
       begin
         Result := False;
-        AError := 'Mount source not found:' + LineEnding + Resolved + LineEnding +
-          'Profile mount[' + IntToStr(i) + ']: ' + AProfile.Mounts[i] + LineEnding +
-          'Profile: ' + AProfile.Name;
+        AError := Format(LangStr('LazDFend', 'DOSBoxMountSourceNotFound',
+          'Mount source not found:[13][10]%s[13][10]Profile mount[%s]: %s[13][10]Profile: %s'),
+          [Resolved, IntToStr(i), AProfile.Mounts[i], AProfile.Name]);
         Exit;
       end;
     finally
@@ -2420,7 +2420,7 @@ begin
   end;
 end;
 
-{ Zajednicki put: napravi conf, provjeri exe, pokreni DOSBox. }
+{ Common path: build conf, check exe, start DOSBox. }
 { Port oracle GetFolderAndDriveLetter + MakeMountsFromAutoexec }
 function ParseMountParams(var Params: string; out Letter, Folder: string): Boolean;
 var
@@ -2559,7 +2559,7 @@ begin
         AutoLines.Add(Lines[i]);
     end;
 
-    { mount linije -> Mounts (kao oracle MakeMountsFromAutoexec) }
+    { mount lines -> Mounts (like oracle MakeMountsFromAutoexec) }
     i := 0;
     while i < AutoLines.Count do
     begin
@@ -2585,7 +2585,7 @@ begin
         MountType := 'Drive';
         if Pos('-T CDROM', U) > 0 then MountType := 'CDROM'
         else if Pos('-T FLOPPY', U) > 0 then MountType := 'FLOPPY';
-        { tokeni: -label X (slot 4), -freesize N (slot 5), -ioctl* (slot 3) }
+        { tokens: -label X (slot 4), -freesize N (slot 5), -ioctl* (slot 3) }
         LabelTok := '';
         FreeTok := '';
         IoctlTok := '';
@@ -2748,7 +2748,7 @@ begin
   AError := '';
   if (AProfile = nil) then
   begin
-    AError := 'No profile selected.';
+    AError := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     RunLog('LaunchExeInternal: nil profile');
     Exit;
   end;
@@ -2757,13 +2757,14 @@ begin
     ' params=' + AParams + ' confprefix=' + AConfPrefix + ' addexit=' + BoolStr(AAddExit));
   if Trim(CleanExe) = '' then
   begin
-    { autoexec-only lansiranje (npr. DOSBox output test):
-      bez exe-a ali sa autoexec komandama je dozvoljeno;
-      boot-image profil ne mora imati autoexec (boot linija je dovoljna) }
+    { autoexec-only launch (e.g. DOSBox output test):
+      without exe but with autoexec commands is allowed;
+      a boot-image profile doesn't need to have autoexec (the boot line is enough) }
     if (Trim(AProfile.Autoexec) = '') and
        (Trim(AProfile.AutoexecBootImage) = '') then
     begin
-      AError := 'No executable set for profile: ' + AProfile.Name;
+      AError := Format(LangStr('LazDFend', 'DOSBoxNoExecutableSet',
+        'No executable set for profile: %s'), [AProfile.Name]);
       RunLog('FAIL: ' + AError);
       Exit;
     end;
@@ -2772,32 +2773,32 @@ begin
   RunLog('emulator=' + Emulator);
   if Emulator = '' then
   begin
-    AError := 'DOSBox Staging not found.' + LineEnding +
-      'Expected bundled copy in DOSBoxStaging folder next to the program.';
+    AError := LangStr('LazDFend', 'DOSBoxStagingNotFound',
+      'DOSBox Staging not found.[13][10]Expected bundled copy in DOSBoxStaging folder next to the program.');
     RunLog('FAIL: ' + AError);
     Exit;
   end;
 
-  { Prije lansiranja provjeri mount izvore (originalni profili mogu pokazati na
-    nepostojece foldere/image fajlove). }
+  { Before launch, check mount sources (original profiles may point to
+    non-existent folders/image files). }
   if not ValidateMounts(AProfile, AError) then
   begin
     RunLog('FAIL: ' + AError);
     Exit;
   end;
 
-  { Prije lansiranja provjeri da exe stvarno postoji. Preskoci provjeru
-    za DOSBox-interne putanje sa slovom drajva (C:\..., d:\...) jer ih
-    emulator vidi pod mountnutim drajvovima, a ne host fajl sistem. }
+  { Before launch, check that the exe actually exists. Skip the check
+    for DOSBox-internal paths with a drive letter (C:\..., d:\...) because
+    the emulator sees them under mounted drives, not the host file system. }
   ExeAbs := AProfile.ResolvePath(CleanExe);
   RunLog('exeAbs=' + ExeAbs + ' driveLetter=' + BoolStr(IsDriveLetterPath(ExeAbs)) +
     ' exists=' + BoolStr(FileExists(ExeAbs)));
   if (CleanExe <> '') and (not IsDriveLetterPath(ExeAbs)) and
      (not FileExists(ExeAbs)) then
   begin
-    AError := 'Executable not found:' + LineEnding + ExeAbs + LineEnding +
-      'Profile: ' + AProfile.Name + LineEnding +
-      'Check the game folder, file name (case!) and mounts.';
+    AError := Format(LangStr('LazDFend', 'DOSBoxExecutableNotFound',
+      'Executable not found:[13][10]%s[13][10]Profile: %s[13][10]Check the game folder, file name (case!) and mounts.'),
+      [ExeAbs, AProfile.Name]);
     RunLog('FAIL: ' + AError);
     Exit;
   end;
@@ -2810,13 +2811,15 @@ begin
   try
     if not WriteProfileConfEx(AProfile, ConfPath, CleanExe, AParams, AAddExit) then
     begin
-      AError := 'Could not write DOSBox configuration file.';
+      AError := LangStr('LazDFend', 'DOSBoxCouldNotWriteConf',
+        'Could not write DOSBox configuration file.');
       Exit;
     end;
   except
     on E: Exception do
     begin
-      AError := 'Could not write DOSBox configuration: ' + E.Message;
+      AError := Format(LangStr('LazDFend', 'DOSBoxCouldNotWriteConfError',
+        'Could not write DOSBox configuration: %s'), [E.Message]);
       Exit;
     end;
   end;
@@ -2830,7 +2833,7 @@ begin
       AddCommandLineParams(Params,
         EffectiveDOSBoxSetting(AProfile).CommandLineParameters);
   finally
-    { Params se kopira u Proc ispod; osloboditi poslije spawn-a nije ovdje }
+    { Params is copied into Proc below; freeing after spawn is not here }
   end;
   Proc := TProcess.Create(nil);
   try
@@ -2845,10 +2848,10 @@ begin
 {$IFDEF UNIX}
     if HideConsole or (SDLDriver <> '') then
     begin
-      { Hideconsole: DOSBox izlaz sa terminala u log fajl (GUI prozor
-        ionako pokrece SDL). Env var se na Unixu najjednostavnije
-        postavlja shell prefiksom (TProcess.Environment bi zamijenio
-        cijeli environment); SDLDriver je vec validiran na prosta imena. }
+      { Hideconsole: DOSBox output from the terminal goes to a log file (the GUI window
+        starts SDL anyway). On Unix the env var is most simply
+        set with a shell prefix (TProcess.Environment would replace
+        the whole environment); SDLDriver is already validated to simple names. }
       LogFile := GetTempDir + 'lazdfend-dosbox.log';
       Proc.Executable := '/bin/sh';
       Proc.Parameters.Add('-c');
@@ -2881,7 +2884,7 @@ begin
       Proc.Parameters.Add(Params[i]);
     if SDLDriver <> '' then
     begin
-      { Oracle RunDosBox princip: roditeljski environment + SDL_VIDEODRIVER }
+      { Oracle RunDosBox principle: parent environment + SDL_VIDEODRIVER }
       EnvBlock := GetEnvironmentStrings;
       Proc.Environment.Clear;
       P := EnvBlock;
@@ -2903,8 +2906,8 @@ begin
     Result := True;
     HistoryAdd(AProfile.Name);
     RunLog('TProcess.Execute OK (app NE potvrdjuje da je igra pokrenula)');
-    { vlasnistvo nad procesom prelazi na LastDOSBoxProc (pracenje
-      za restore-on-close); prethodni objekat se oslobadja }
+    { ownership of the process transfers to LastDOSBoxProc (tracking
+      for restore-on-close); the previous object is freed }
     if LastDOSBoxProc <> nil then
       FreeAndNil(LastDOSBoxProc);
     LastDOSBoxProc := Proc;
@@ -2912,7 +2915,8 @@ begin
   except
     on E: Exception do
     begin
-      AError := 'Could not start DOSBox Staging (' + Emulator + '): ' + E.Message;
+      AError := Format(LangStr('LazDFend', 'DOSBoxCouldNotStart',
+        'Could not start DOSBox Staging (%s): %s'), [Emulator, E.Message]);
       Result := False;
       RunLog('FAIL spawn: ' + AError);
     end;
@@ -3044,12 +3048,12 @@ begin
 
   if Editor = '' then
   begin
-    { Sistemski default editor za tip fajla. Na Windowsu
-      ShellExecute koristi asocijaciju tipa (sto je i oracleov
-      GetDefaultEditor preko registra); na Linuxu xdg-open.
-      FileTypeFallbackForEditor ovdje ne mijenja izbor jer kod
-      nas nema registra tipova kao kod oraclea - zastavica se
-      ipak cuva i cita (paritet podesavanja). }
+    { System default editor for the file type. On Windows
+      ShellExecute uses the type association (which is also the oracle's
+      GetDefaultEditor via the registry); on Linux xdg-open.
+      FileTypeFallbackForEditor doesn't change the choice here because
+      we have no type registry like the oracle - the flag is
+      still stored and read (settings parity). }
 {$IFDEF WINDOWS}
     Result := ShellExecute(0, 'open', PChar(FileName), nil,
       PChar(ExtractFilePath(FileName)), SW_SHOW) > 32;
@@ -3080,7 +3084,7 @@ begin
     end;
     Proc.Free;
 {$ELSE}
-    { Windows: Cmd je vec kompletna komanda sa zamijenjenim %1 }
+    { Windows: Cmd is already the complete command with %1 substituted }
     Result := WinExec(PChar(Cmd), SW_SHOW) > 31;
 {$ENDIF}
     Exit;
@@ -3220,7 +3224,7 @@ begin
 
       if St[i] = NewName then Continue;
 
-      { Ciljno ime vec koriste kasniji fajlovi: prvo ih pomjeri }
+      { The target name is already used by later files: move them first }
       for j := i + 1 to St.Count - 1 do
       begin
         if SameText(NewName, St[j]) then
@@ -3253,7 +3257,8 @@ begin
   Exe := FindDOSBox;
   if Exe = '' then
   begin
-    AError := 'DOSBox was not found. Please check the DOSBox settings.';
+    AError := LangStr('LazDFend', 'DOSBoxNotFoundCheckSettings',
+      'DOSBox was not found. Please check the DOSBox settings.');
     Exit;
   end;
   Proc := TProcess.Create(nil);
@@ -3280,7 +3285,7 @@ begin
   if AProfile = nil then
   begin
     Result := False;
-    AError := 'No profile selected.';
+    AError := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     Exit;
   end;
   CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False) and
@@ -3298,7 +3303,8 @@ begin
   if AProfile = nil then Exit;
   if Trim(CleanGameExe(AProfile.SetupExe)) = '' then
   begin
-    AError := 'This profile has no setup executable.';
+    AError := LangStr('LazDFend', 'DOSBoxNoSetupExecutable',
+      'This profile has no setup executable.');
     Exit;
   end;
   CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False) and
@@ -3307,9 +3313,9 @@ begin
     'setup-', CloseOnExit, AError);
 end;
 
-{ Oracle RunExtraFile: pokrece dodatni program profila
-  (ExtraExe<I> iz [Extra], putanja iza prve ';') sa njegovim
-  ExtraParameter<I> parametrima. }
+{ Oracle RunExtraFile: starts the profile's additional program
+  (ExtraExe<I> from [Extra], path after the first ';') with its
+  ExtraParameter<I> parameters. }
 function LaunchExtraFileProfile(AProfile: TGameProfile; const AExe,
   AParams: string; out AError: string): Boolean;
 var
@@ -3320,7 +3326,8 @@ begin
   if AProfile = nil then Exit;
   if Trim(AExe) = '' then
   begin
-    AError := 'No additional program selected.';
+    AError := LangStr('LazDFend', 'DOSBoxNoAdditionalProgram',
+      'No additional program selected.');
     Exit;
   end;
   CloseOnExit := AProfile.IniReadBool('Extra', 'CloseOnExit', False);

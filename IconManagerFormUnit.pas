@@ -1,9 +1,9 @@
 unit IconManagerFormUnit;
 
-{ Icon manager - pandan oracle IconManagerFormUnit (ShowIconManager):
-  izbor ikonice profila iz IconLibrary foldera ili custom fajla,
-  uz upravljanje bibliotekom (Add/Delete/Tools).
-  Forma se gradi u kodu, kao DataReaderForm. }
+{ Icon manager - counterpart of oracle IconManagerFormUnit (ShowIconManager):
+  selection of a profile icon from the IconLibrary folder or a custom file,
+  with library management (Add/Delete/Tools).
+  The form is built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -25,7 +25,7 @@ type
     FBtnDelete: TBitBtn;
     FIconName: string;
     FDefaultCustomFolder: string;
-    FFiles: TStringList; // pune putanje (isti redoslijed kao FList)
+    FFiles: TStringList; // full paths (same order as FList)
     procedure BuildUI;
     procedure ReloadList;
     procedure UpdatePreview;
@@ -106,7 +106,6 @@ begin
   FLibraryRadio.Top := 8;
   FLibraryRadio.Width := 200;
   FLibraryRadio.Height := 22;
-  FLibraryRadio.Height := 26;
   FLibraryRadio.Caption := LangStr('Menu', 'Extras.IconManager.IconType.Library', 'Icon from library');
   FLibraryRadio.Checked := True;
   FLibraryRadio.OnClick := @LibraryClick;
@@ -137,7 +136,7 @@ begin
   FCustomRadio.Top := 342;
   FCustomRadio.Width := 200;
   FCustomRadio.Height := 22;
-  FCustomRadio.Height := 26;
+  FCustomRadio.AutoSize := False;
   FCustomRadio.Caption := LangStr('Menu', 'Extras.IconManager.IconType.Custom', 'Custom icon file:');
   FCustomRadio.OnClick := @LibraryClick;
 
@@ -154,7 +153,7 @@ begin
 
   MkBtn(LangStr('Global', 'Add', 'Add...'), 'add.gif', 8, 402, 110, @AddClick);
   FBtnDelete := MkBtn(LangStr('Global', 'Delete', 'Delete'), 'delete.gif', 124, 402, 110, @DeleteClick);
-  MkBtn('Tools', 'wrench.gif', 240, 402, 110, @ToolsClick);
+  MkBtn(LangStr('LazDFend', 'IconManagerTools', 'Tools'), 'wrench.gif', 240, 402, 110, @ToolsClick);
   MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 394, 402, 100, @OkClick);
   MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 500, 402, 100, @CancelClick);
 end;
@@ -194,10 +193,20 @@ end;
 procedure TIconManagerForm.UpdatePreview;
 var
   Bmp: TBitmap;
+  FileName: string;
 begin
   FPreview.Picture.Clear;
-  if FList.ItemIndex < 0 then Exit;
-  Bmp := LoadBitmapFromFile(FFiles[FList.ItemIndex], 160, 160, True);
+  FileName := '';
+  if FCustomRadio.Checked then
+    FileName := Trim(FCustomEdit.Text)
+  else if FList.ItemIndex >= 0 then
+    FileName := FFiles[FList.ItemIndex];
+  if (FileName = '') or (not FileExists(FileName)) then
+  begin
+    FPreview.Invalidate;
+    Exit;
+  end;
+  Bmp := LoadBitmapFromFile(FileName, 160, 160, True);
   if Bmp <> nil then
   begin
     try
@@ -206,6 +215,7 @@ begin
       Bmp.Free;
     end;
   end;
+  FPreview.Invalidate;
 end;
 
 procedure TIconManagerForm.ListChange(Sender: TObject);
@@ -217,12 +227,14 @@ end;
 
 procedure TIconManagerForm.LibraryClick(Sender: TObject);
 begin
-  { radio stanje je vec podeseno klikom }
+  { the radio state has already been set by the click }
+  UpdatePreview;
 end;
 
 procedure TIconManagerForm.CustomChange(Sender: TObject);
 begin
   FCustomRadio.Checked := True;
+  UpdatePreview;
 end;
 
 procedure TIconManagerForm.CustomBrowseClick(Sender: TObject);
@@ -232,10 +244,9 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose icon file';
-    Dlg.Filter :=
-      'Icon files (*.ico;*.png;*.jpg;*.jpeg;*.gif;*.bmp)|' +
-      '*.ico;*.png;*.jpg;*.jpeg;*.gif;*.bmp|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'ChooseIconFile', 'Choose icon file');
+    Dlg.Filter := LangStr('Menu', 'Extras.IconManager.Filter',
+      'Icon and image files (*.ico,*.png,*.jpeg,*.jpg,*.gif,*.bmp)|*.ico;*.png;*.jpeg;*.jpg;*.gif;*.bmp|Icon files (*.ico)|*.ico|All files (*.*)|*.*');
     Dir := ExtractFilePath(Trim(FCustomEdit.Text));
     if Dir = '' then Dir := FDefaultCustomFolder;
     if Dir = '' then Dir := IconLibraryDir;
@@ -245,6 +256,7 @@ begin
     begin
       FCustomEdit.Text := Dlg.FileName;
       FCustomRadio.Checked := True;
+      UpdatePreview;
     end;
   finally
     Dlg.Free;
@@ -259,10 +271,9 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Add icon to library';
-    Dlg.Filter :=
-      'Icon files (*.ico;*.png;*.jpg;*.jpeg;*.gif;*.bmp)|' +
-      '*.ico;*.png;*.jpg;*.jpeg;*.gif;*.bmp|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'AddIconToLibrary', 'Add icon to library');
+    Dlg.Filter := LangStr('Menu', 'Extras.IconManager.Filter',
+      'Icon and image files (*.ico,*.png,*.jpeg,*.jpg,*.gif,*.bmp)|*.ico;*.png;*.jpeg;*.jpg;*.gif;*.bmp|Icon files (*.ico)|*.ico|All files (*.*)|*.*');
     Dlg.InitialDir := FDefaultCustomFolder;
     if not Dlg.Execute then Exit;
     Dest := IconLibraryDir + ExtractFileName(Dlg.FileName);
@@ -274,7 +285,7 @@ begin
       except
         on E: Exception do
         begin
-          MessageDlg('Could not copy file: ' + E.Message, mtError, [mbOK], 0);
+          MessageDlg(Format(LangStr('LazDFend', 'CouldNotCopyFile', 'Could not copy file: %s'), [E.Message]), mtError, [mbOK], 0);
           Exit;
         end;
       end;
@@ -282,9 +293,10 @@ begin
       MS.Free;
     end;
     S := ExtractFileName(Dlg.FileName);
-    ReloadList;
     FIconName := S;
+    ReloadList;
     FLibraryRadio.Checked := True;
+    UpdatePreview;
   finally
     Dlg.Free;
   end;
@@ -297,13 +309,13 @@ var
 begin
   Dlg := TSelectDirectoryDialog.Create(Self);
   try
-    Dlg.Title := 'Add icons from folder (recursive, .ico)';
+    Dlg.Title := LangStr('LazDFend', 'AddIconsFromFolderRecursiveIco', 'Add icons from folder (recursive, .ico)');
     Dlg.InitialDir := FDefaultCustomFolder;
     if not Dlg.Execute then Exit;
     Copied := CopyIconsFromFolder(Dlg.FileName, IconLibraryDir);
     ReloadList;
     FList.ItemIndex := -1;
-    MessageDlg('Copied ' + IntToStr(Copied) + ' icon(s) to the library.',
+    MessageDlg(Format(LangStr('LazDFend', 'CopiedIconSToTheLibrary', 'Copied %s icon(s) to the library.'), [IntToStr(Copied)]),
       mtInformation, [mbOK], 0);
   finally
     Dlg.Free;
@@ -312,8 +324,8 @@ end;
 
 procedure TIconManagerForm.AddClick(Sender: TObject);
 begin
-  if MessageDlg('Add icons from a folder (recursive .ico)?',
-      'Yes = add from folder, No = add a single file.',
+  if MessageDlg(LangStr('LazDFend', 'AddIconsFromAFolderRecursiveIco', 'Add icons from a folder (recursive .ico)?'),
+      LangStr('LazDFend', 'YesAddFromFolderNoAddA', 'Yes = add from folder, No = add a single file.'),
       mtConfirmation, [mbYes, mbNo], 0) = mrYes then
     AddFromFolder
   else
@@ -326,12 +338,12 @@ var
 begin
   if FList.ItemIndex < 0 then Exit;
   F := FFiles[FList.ItemIndex];
-  if MessageDlg('Delete icon?',
-      'Delete "' + ExtractFileName(F) + '" from the library?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteIcon', 'Delete icon?'),
+      Format(LangStr('LazDFend', 'DeleteFromTheLibrary', 'Delete "%s" from the library?'), [ExtractFileName(F)]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   if not SysUtils.DeleteFile(F) then
   begin
-    MessageDlg('Could not delete icon file.', mtError, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'CouldNotDeleteIconFile', 'Could not delete icon file.'), mtError, [mbOK], 0);
     Exit;
   end;
   FIconName := '';
@@ -348,7 +360,7 @@ begin
     Proc.Parameters.Add(IconLibraryDir);
     Proc.Execute;
   except
-    ShowMessage('Opening the folder is not supported on this system.');
+    ShowMessage(LangStr('LazDFend', 'OpeningTheFolderIsNotSupportedOn', 'Opening the folder is not supported on this system.'));
   end;
   Proc.Free;
 end;
@@ -357,7 +369,7 @@ procedure TIconManagerForm.ToolsClick(Sender: TObject);
 var
   Choice: Integer;
 begin
-  Choice := MessageDlg('Tools: Yes = open library folder, No = rename extensions to lowercase',
+  Choice := MessageDlg(LangStr('LazDFend', 'ToolsYesOpenLibraryFolderNoRename', 'Tools: Yes = open library folder, No = rename extensions to lowercase'),
     mtConfirmation, [mbYes, mbNo, mbCancel], 0);
   case Choice of
     mrYes: OpenLibraryFolder;
@@ -368,7 +380,7 @@ begin
       end;
     mrCancel:
       begin
-        if MessageDlg('Rename extensions to UPPERCASE instead of lowercase?',
+        if MessageDlg(LangStr('LazDFend', 'RenameExtensionsToUPPERCASEInsteadOfLowercase', 'Rename extensions to UPPERCASE instead of lowercase?'),
             mtConfirmation, [mbYes, mbNo], 0) = mrYes then
         begin
           RenameIconExtensions(IconLibraryDir, True);

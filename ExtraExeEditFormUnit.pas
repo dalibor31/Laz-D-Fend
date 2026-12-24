@@ -1,9 +1,9 @@
 unit ExtraExeEditFormUnit;
 
-{ Dijalog za dodatne programske fajlove profila (oracle
-  ExtraExeEditFormUnit): tabela Opis / Fajl / Parametri, izbor fajla i
-  vracanje u [Extra] ExtraExe<N> = 'Opis;Putanja' + ExtraParameter<N>.
-  Forma se gradi u kodu (kao DataReader/PackageManager). }
+{ Dialog for extra program files of a profile (oracle
+  ExtraExeEditFormUnit): table Description / File / Parameters, file selection and
+  returning into [Extra] ExtraExe<N> = 'Description;Path' + ExtraParameter<N>.
+  The form is built in code (like DataReader/PackageManager). }
 
 {$mode objfpc}{$H+}
 
@@ -58,7 +58,7 @@ begin
   FGameSetup := AGameSetup;
   Caption := LangStr('ExtraExeEdit', 'Caption', 'Edit extra program files');
   Width := 680;
-  Height := 440;
+  Height := 448;
   Position := poScreenCenter;
   BorderStyle := bsDialog;
   BuildUI;
@@ -72,7 +72,7 @@ begin
   Bottom := TPanel.Create(Self);
   Bottom.Parent := Self;
   Bottom.Align := alBottom;
-  Bottom.Height := 96;
+  Bottom.Height := 104;
   Bottom.BevelOuter := bvNone;
 
   FInfo := TLabel.Create(Self);
@@ -80,7 +80,7 @@ begin
   FInfo.Left := 8;
   FInfo.Top := 8;
   FInfo.Width := 656;
-  FInfo.Height := 52;
+  FInfo.Height := 58;
   FInfo.AutoSize := False;
   FInfo.WordWrap := True;
   FInfo.Anchors := [akLeft, akTop, akRight];
@@ -90,8 +90,8 @@ begin
   FSelectBtn := TBitBtn.Create(Self);
   FSelectBtn.Parent := Bottom;
   FSelectBtn.Left := 8;
-  FSelectBtn.Top := 64;
-  FSelectBtn.Width := 150;
+  FSelectBtn.Top := 72;
+  FSelectBtn.Width := 190;
   FSelectBtn.Caption := LangStr('ExtraExeEdit', 'FileName.Select',
     'Select program file');
   FSelectBtn.OnClick := @SelectClick;
@@ -100,7 +100,7 @@ begin
   FOkBtn := TBitBtn.Create(Self);
   FOkBtn.Parent := Bottom;
   FOkBtn.Left := 470;
-  FOkBtn.Top := 64;
+  FOkBtn.Top := 72;
   FOkBtn.Width := 90;
   FOkBtn.Caption := LangStr('Global', 'OK', 'OK');
   FOkBtn.ModalResult := mrOk;
@@ -110,7 +110,7 @@ begin
   FCancelBtn := TBitBtn.Create(Self);
   FCancelBtn.Parent := Bottom;
   FCancelBtn.Left := 566;
-  FCancelBtn.Top := 64;
+  FCancelBtn.Top := 72;
   FCancelBtn.Width := 90;
   FCancelBtn.Caption := LangStr('Global', 'Cancel', 'Cancel');
   FCancelBtn.ModalResult := mrCancel;
@@ -180,9 +180,11 @@ begin
   try
     Dlg.Title := LangStr('ExtraExeEdit', 'FileName.Select', 'Select program file');
     if FWindowsMode then
-      Dlg.Filter := 'Programs (*.exe;*.com;*.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*'
+      Dlg.Filter := LangStr('LazDFend', 'FilterProgramsExeComBat',
+        'Programs (*.exe;*.com;*.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*')
     else
-      Dlg.Filter := 'All executables (*.exe, *.com, *.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*';
+      Dlg.Filter := LangStr('LazDFend', 'FilterAllExecutables',
+        'All executables (*.exe, *.com, *.bat)|*.exe;*.com;*.bat|All files (*.*)|*.*');
     Dlg.DefaultExt := 'exe';
     S := Trim(FGrid.Cells[1, FGrid.Row]);
     if S <> '' then

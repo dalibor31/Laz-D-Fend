@@ -1,13 +1,13 @@
 unit AutoSetupUnit;
 
-{ AutoSetup templatei - pandan oracle ZipPackageUnit
-  GetTemplateFromFolder (nivo 1: ime + MD5 exe fajla) i primjeni
-  u wizardu/skenu. Template je .prof sa Exe=basename + ExeMD5
-  (+ opcionalno Setup=basename + SetupMD5).
-  Primjena: Clone templatea pa prepravljene identitetske putanje
-  (ime, exe, data, capture) skeniranog foldera; mount templatea
-  se cuva, a ako ne pokriva exe folder dodaje se mount skeniranog
-  foldera na vrh liste. }
+{ AutoSetup templates - counterpart of oracle ZipPackageUnit
+  GetTemplateFromFolder (level 1: name + MD5 of exe file) and apply
+  in wizard/scan. Template is .prof with Exe=basename + ExeMD5
+  (+ optionally Setup=basename + SetupMD5).
+  Application: clone the template, then adjust identity paths
+  (name, exe, data, capture) to the scanned folder; template mounts
+  are kept, and if they do not cover the exe folder, the scanned
+  folder's mount is added to the top of the list. }
 
 {$mode objfpc}{$H+}
 
@@ -16,21 +16,21 @@ interface
 uses
   Classes, SysUtils, GameProfileUnit;
 
-{ Folder templatea pored programa (kao oracle PrgDataDir\AutoSetup) }
+{ Templates folder next to the program (like oracle PrgDataDir\AutoSetup) }
 function AutoSetupDir: string;
-{ Ucitava sve *.prof iz foldera u listu (sortirano); dodaje u listu,
-  ne cisti je. Vraca broj ucitanih. }
+{ Loads all *.prof from the folder into the list (sorted); appends to the list,
+  does not clear it. Returns number loaded. }
 function LoadAutoSetupTemplates(const ADir: string; AList: TList): Integer;
-{ Globalna kes-lista ucitana jednom iz AutoSetupDir (lenjo) }
+{ Global cache list loaded once from AutoSetupDir (lazily) }
 function LoadedAutoSetupTemplates: TList;
-{ Nivo 1 podudaranje: basename(ExeAbs) = basename(tpl.GameExe)
-  (case-insensitive) i MD5 se poklapa; ako template ima SetupExe
-  i fajl tog imena postoji pored exe fajla, mora se poklopiti i
-  SetupMD5. Vraca prvi pogodak ili nil. }
+{ Level 1 match: basename(ExeAbs) = basename(tpl.GameExe)
+  (case-insensitive) and MD5 matches; if template has SetupExe
+  and a file with that name exists next to the exe file, SetupMD5
+  must match too. Returns first match or nil. }
 function FindAutoSetupTemplate(AList: TList;
   const AExeAbs: string): TGameProfile;
-{ Clone templatea sa identitetom skeniranog foldera. ABaseDir je
-  baza za relativne mount putanje templatea. }
+{ Clone of template with scanned folder identity. ABaseDir is
+  base for template's relative mount paths. }
 function ApplyAutoSetupTemplate(ATemplate: TGameProfile;
   const AName, AExeStored, AExeAbs, ADataDirStored, ACaptureDir,
   ABaseDir: string): TGameProfile;
@@ -147,7 +147,7 @@ begin
     if not SameText(Tpl.GameExeMD5, Sum) then Continue;
     if (Tpl.SetupExe <> '') and (Tpl.SetupExeMD5 = '') then
     begin
-      // template bez setup checksuma: setup provjera se preskace
+      // template without setup checksum: setup check is skipped
     end
     else if (Tpl.SetupExe <> '') and (Tpl.SetupExeMD5 <> '') then
     begin
@@ -180,7 +180,7 @@ begin
     Result.CaptureDir := ACaptureDir;
   Result.GameExeMD5 := FileMD5Hex(AExeAbs);
 
-  { Da li mountovi templatea pokrivaju exe folder? }
+  { Do template mounts cover the exe folder? }
   Covered := False;
   if AExeAbs <> '' then
   begin

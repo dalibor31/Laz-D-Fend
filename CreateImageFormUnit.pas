@@ -1,13 +1,13 @@
 unit CreateImageFormUnit;
 
-{ Create image dijalog - pandan oracle CreateImageUnit.pas
-  (Floppy/HD tabovi): format/FAT, bootable + FreeDOS nadogradnje
-  (tastatura/mis/memorijski menadzer/disk alatke/editor/DosZip)
-  i CreateProfile checkbox (novi profil za boot sliku preko
-  NewProfileFromImageCreator). WriteToFloppy i ISO/Expand/
-  BuildImage dijalazi nisu portovani (odlozeno u TODO). FAT:
-  mkfs.vfat ako je dostupan, inace nas deterministicki FAT
-  formatter iz CreateImageToolsUnit. }
+{ Create image dialog - counterpart of oracle CreateImageUnit.pas
+  (Floppy/HD tabs): format/FAT, bootable + FreeDOS upgrades
+  (keyboard/mouse/memory manager/disk tools/editor/DosZip)
+  and CreateProfile checkbox (new profile for a boot image via
+  NewProfileFromImageCreator). WriteToFloppy and ISO/Expand/
+  BuildImage dialogs are not ported (deferred to TODO). FAT:
+  mkfs.vfat if available, otherwise our deterministic FAT
+  formatter from CreateImageToolsUnit. }
 
 {$mode objfpc}{$H+}
 
@@ -18,19 +18,19 @@ uses
   Buttons, ComCtrls, Spin, GameProfileUnit;
 
 var
-  { Oracle NewProfileFromImageCreator: profil napravljen iz dijaloga
-    (CreateProfile checkbox); main forma ga snima i dodaje u listu. }
+  { Oracle NewProfileFromImageCreator: profile created from the dialog
+    (CreateProfile checkbox); the main form saves it and adds it to the list. }
   NewProfileFromImageCreator: TGameProfile = nil;
 
-{ Prikazuje dijalog; vraca putanju kreiranog fajla ili ''.
-  AProfileBaseDir = folder u odnosu na koji se racunaju relativne putanje
-  novog profila (kod nas roditelj Confs foldera). }
+{ Shows the dialog; returns the path of the created file or ''.
+  AProfileBaseDir = folder relative to which relative paths of the
+  new profile are calculated (in our case the parent of the Confs folder). }
 function ShowCreateImageDialog(AOwner: TComponent;
   const AProfileBaseDir: string = ''): string;
-{ I5 batch 15b: slika iz foldera / ekstrakcija slike u folder.
-  WriteToFloppy iz oracle dijaloga nije portovan (odlozeno u
-  TODO); jezgro ide preko ImageFromFolder/ExtractImageToFolder
-  iz CreateImageToolsUnit. }
+{ I5 batch 15b: image from folder / image extraction to folder.
+  WriteToFloppy from the oracle dialog is not ported (deferred to
+  TODO); the core goes via ImageFromFolder/ExtractImageToFolder
+  from CreateImageToolsUnit. }
 function ShowImageFromFolderDialog(AOwner: TComponent): Boolean;
 function ShowExtractImageDialog(AOwner: TComponent): Boolean;
 
@@ -104,7 +104,7 @@ begin
   if FileExists(IndexFile) then
     if OpenURL('file://' +
         StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then Exit;
-  ShowMessage('Help files could not be opened.');
+  ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure TCreateImageForm.CalcFloppySize;
@@ -173,7 +173,7 @@ begin
   D := TSaveDialog.Create(Self);
   try
     D.Title := LangStr('CreateImageForm', 'Filename', 'Filename');
-    D.Filter := 'Disk images (*.img;*.ima)|*.img;*.ima|All files (*.*)|*.*';
+    D.Filter := LangStr('LazDFend', 'FilterDiskImages', 'Disk images (*.img;*.ima)|*.img;*.ima|All files (*.*)|*.*');
     D.FileName := FFileEdit.Text;
     if D.Execute then
       FFileEdit.Text := D.FileName;
@@ -224,7 +224,7 @@ begin
         [AbsFile]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
     if not SysUtils.DeleteFile(AbsFile) then
     begin
-      ShowMessage('Could not delete the existing file:' + LineEnding + AbsFile);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotDeleteTheExistingFile', 'Could not delete the existing file:[13][10]%s'), [AbsFile]));
       Exit;
     end;
   end;
@@ -238,7 +238,7 @@ begin
     SPT := StrToIntDef(Trim(FSPT.Text), 0);
     if (C <= 0) or (H <= 0) or (SPT <= 0) then
     begin
-      ShowMessage('Please enter valid floppy geometry values.');
+      ShowMessage(LangStr('LazDFend', 'PleaseEnterValidFloppyGeometryValues', 'Please enter valid floppy geometry values.'));
       Exit;
     end;
   end
@@ -247,7 +247,7 @@ begin
     MB := StrToIntDef(Trim(FHDSizeEdit.Text), 0);
     if (MB <= 0) or (MB > 1000) then
     begin
-      ShowMessage('Please enter a valid HD image size (1-1000 MB).');
+      ShowMessage(LangStr('LazDFend', 'PleaseEnterAValidHDImageSize', 'Please enter a valid HD image size (1-1000 MB).'));
       Exit;
     end;
   end;
@@ -290,7 +290,7 @@ begin
     Ok := DiskImageCreatorHD(MB, AbsFile, FFatChk.Checked);
   if not Ok then
   begin
-    ShowMessage('Could not create the image file:' + LineEnding + AbsFile);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotCreateTheImageFile', 'Could not create the image file:[13][10]%s'), [AbsFile]));
     Exit;
   end;
 
@@ -298,8 +298,7 @@ begin
     if not DiskImageCreatorUpgrade(AbsFile, IsHD, Upgrades, nil, nil, nil,
       nil, C, H, SPT) then
     begin
-      ShowMessage('Could not apply the requested options to the image file:' +
-        LineEnding + AbsFile);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotApplyTheRequestedOptionsTo', 'Could not apply the requested options to the image file:[13][10]%s'), [AbsFile]));
       Exit;
     end;
 
@@ -354,6 +353,7 @@ var
   begin
     Result := TCheckBox.Create(Self);
     Result.Parent := Self;
+    Result.AutoSize := False;
     Result.Left := ALeft;
     Result.Top := ATop;
     Result.Width := AWidth;
@@ -374,14 +374,14 @@ begin
   Caption := LangStr('CreateImageForm', 'Caption', 'Create image file');
   BorderStyle := bsDialog;
   Position := poScreenCenter;
-  Width := 560;
-  Height := 535;
+  Width := 700;
+  Height := 550;
 
   FPageControl := TPageControl.Create(Self);
   FPageControl.Parent := Self;
   FPageControl.Left := 12;
   FPageControl.Top := 12;
-  FPageControl.Width := 532;
+  FPageControl.Width := 664;
   FPageControl.Height := 210;
 
   TabF := TTabSheet.Create(Self);
@@ -395,7 +395,7 @@ begin
 
   MkLabel(LangStr('CreateImageForm', 'Floppy.ImageType', 'Disk type') + ':',
     12, 12, TabF);
-  FFloppyType := MkCombo(TabF, 180, 8, @TypeChange);
+  FFloppyType := MkCombo(TabF, 180, 8, nil);
   FFloppyType.Width := 320;
   for i := 0 to 8 do
     FFloppyType.Items.Add(FloppyTypeNames[i]);
@@ -439,11 +439,11 @@ begin
   FFileEdit.Parent := Self;
   FFileEdit.Left := 12;
   FFileEdit.Top := 252;
-  FFileEdit.Width := 440;
+  FFileEdit.Width := 580;
   FFileEdit.Height := 26;
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
-  Btn.Left := 460;
+  Btn.Left := 600;
   Btn.Top := 252;
   Btn.Width := 84;
   Btn.Height := 26;
@@ -453,9 +453,10 @@ begin
 
   FFatChk := TCheckBox.Create(Self);
   FFatChk.Parent := Self;
+  FFatChk.AutoSize := False;
   FFatChk.Left := 12;
   FFatChk.Top := 286;
-  FFatChk.Width := 470;
+  FFatChk.Width := 650;
   FFatChk.Height := 24;
   FFatChk.Caption := LangStr('CreateImageForm', 'Format',
     'Create a preformated image');
@@ -464,45 +465,46 @@ begin
 
   FMakeBootableChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable', 'Make image bootable'),
-    12, 314, 500, @FormatChange);
+    12, 314, 650, nil);
   FMakeBootableChk.Checked := True;
 
   FKeyboardChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithKeyboardDriver',
-    'Use DOSBox default keyboard layout'), 24, 340, 250, nil);
+    'Use DOSBox default keyboard layout'), 24, 340, 350, nil);
   FKeyboardChk.Checked := True;
   FMouseChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithMouseDriver', 'Include mouse driver'),
-    24, 364, 250, nil);
+    24, 364, 350, nil);
   FMouseChk.Checked := True;
   FMemMgrChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithMemoryManager',
-    'Use memory manager on disk image'), 24, 388, 250, nil);
+    'Use memory manager on disk image'), 24, 388, 350, nil);
   FMemMgrChk.Checked := True;
 
   FDiskToolsChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithDiskUtilities',
-    'Add disk management utilities'), 280, 340, 260, nil);
+    'Add disk management utilities'), 400, 340, 280, nil);
   FDiskToolsChk.Checked := True;
   FEditChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithEdit', 'Add text editor'),
-    280, 364, 260, nil);
+    400, 364, 280, nil);
   FEditChk.Checked := True;
   FDoszipChk := MkCheck(LangStr('CreateImageForm',
     'MakeDiskImageBootable.WithDosZip', 'Add DosZip file manager'),
-    280, 388, 260, nil);
+    400, 388, 280, nil);
   FDoszipChk.Checked := True;
 
   FCreateProfileChk := MkCheck(LangStr('CreateImageForm', 'CreateProfile',
     'Create DOSBox profile for booting the image'),
-    24, 414, 500, nil);
+    24, 414, 650, nil);
 
   FNeedFreeDOSLbl := TLabel.Create(Self);
   FNeedFreeDOSLbl.Parent := Self;
+  FNeedFreeDOSLbl.AutoSize := False;
   FNeedFreeDOSLbl.Left := 24;
   FNeedFreeDOSLbl.Top := 440;
-  FNeedFreeDOSLbl.Width := 510;
-  FNeedFreeDOSLbl.Height := 34;
+  FNeedFreeDOSLbl.Width := 650;
+  FNeedFreeDOSLbl.Height := 46;
   FNeedFreeDOSLbl.WordWrap := True;
   FNeedFreeDOSLbl.Caption := LangStr('ProfileEditorForm', 'NeedFreeDOS',
     'This feature uses the FreeDOS command line tools. The FreeDOS directory can be configured in the "DOSBox" section of the setup dialog.');
@@ -515,7 +517,7 @@ begin
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
   Btn.Left := 12;
-  Btn.Top := 480;
+  Btn.Top := 496;
   Btn.Width := 90;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Help', 'Help');
@@ -524,8 +526,8 @@ begin
 
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
-  Btn.Left := 340;
-  Btn.Top := 480;
+  Btn.Left := 480;
+  Btn.Top := 496;
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'OK', 'OK');
@@ -534,14 +536,19 @@ begin
 
   Btn := TBitBtn.Create(Self);
   Btn.Parent := Self;
-  Btn.Left := 448;
-  Btn.Top := 480;
+  Btn.Left := 588;
+  Btn.Top := 496;
   Btn.Width := 100;
   Btn.Height := 30;
   Btn.Caption := LangStr('Global', 'Cancel', 'Cancel');
   Btn.ModalResult := mrCancel;
   SetBtnGlyph(Btn, 'door_in.gif');
 
+  { We attach handlers only after all controls are created: LCL calls
+    OnChange immediately when setting Checked/ItemIndex, which previously
+    caused an Access Violation in FormatChange/TypeChange. }
+  FFloppyType.OnChange := @TypeChange;
+  FMakeBootableChk.OnChange := @FormatChange;
   TypeChange(Self);
   HDSizeChange(Self);
   FormatChange(Self);
@@ -568,7 +575,7 @@ begin
   end;
 end;
 
-{ --- I5 batch 15b: slika iz foldera / ekstrakcija slike --- }
+{ --- I5 batch 15b: image from folder / image extraction --- }
 
 procedure ImgOpenHelp(const APageFile: string);
 var
@@ -584,7 +591,7 @@ begin
   if FileExists(IndexFile) then
     if OpenURL('file://' +
         StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then Exit;
-  ShowMessage('Help files could not be opened.');
+  ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 function ImgMkLabel(AParent: TWinControl; const ACaption: string;
@@ -773,7 +780,7 @@ begin
       FFreeEdit.Value, Err) then
   begin
     if Err = '' then
-      Err := 'Could not create the image file.';
+      Err := LangStr('LazDFend', 'CreateImageCouldNotCreateImage', 'Could not create the image file.');
     ShowMessage(Err);
     Exit;
   end;
@@ -942,7 +949,7 @@ begin
   if not ExtractImageToFolder(FileName, Dir, FTypeGroup.ItemIndex, Err) then
   begin
     if Err = '' then
-      Err := 'Could not extract the image contents.';
+      Err := LangStr('LazDFend', 'CreateImageCouldNotExtractContents', 'Could not extract the image contents.');
     ShowMessage(Err);
     Exit;
   end;
@@ -956,7 +963,7 @@ begin
     'Extract image file to folder');
   BorderStyle := bsDialog;
   Position := poScreenCenter;
-  Width := 560;
+  Width := 640;
   Height := 380;
 
   ImgMkLabel(Self,
@@ -988,10 +995,11 @@ begin
 
   FOpenChk := TCheckBox.Create(Self);
   FOpenChk.Parent := Self;
+  FOpenChk.AutoSize := False;
   FOpenChk.Left := 290;
   FOpenChk.Top := 136;
-  FOpenChk.Width := 254;
-  FOpenChk.Height := 40;
+  FOpenChk.Width := 330;
+  FOpenChk.Height := 30;
   FOpenChk.Caption := LangStr('ExtractImage',
     'OpenDestinationFolderAfterUnpacking',
     'Open destination folder after unpacking files');

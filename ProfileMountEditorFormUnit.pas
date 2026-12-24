@@ -1,10 +1,10 @@
 unit ProfileMountEditorFormUnit;
 
-{ Editor jednog mounta - po ugledu na originalni ProfileMountEditorForm
-  sa frame-ovima po tipu (Drive / Floppy drive / CDROM drive /
-  Floppy image / CDROM image / HD image). Ovdje jedan dialog sa
-  dinamicnim poljima po tipu. Rezultat je mount string istog formata
-  kojeg parsa DosBoxUnit.BuildMountData:
+{ Editor for a single mount - modeled after the original ProfileMountEditorForm
+  with frames per type (Drive / Floppy drive / CDROM drive /
+  Floppy image / CDROM image / HD image). Here a single dialog with
+  dynamic fields per type. The result is a mount string of the same format
+  parsed by DosBoxUnit.BuildMountData:
     path($path2...);TYPE;Letter;IO;Label;FreeSpace/Size }
 
 {$mode objfpc}{$H+}
@@ -103,6 +103,14 @@ begin
   Caption := LangStr('ProfileMountingForm', 'Caption', 'Edit drive');
   btnOk.Caption := LangStr('Global', 'OK', 'OK');
   btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
+  lblType.Caption := LangStr('LazDFend', 'ProfileMountTypeLabel', 'Type:');
+  OpenDialogMulti.Title := LangStr('LazDFend', 'ChooseImageFiles', 'Choose image file(s)');
+  SelectDirectoryDialog1.Title := LangStr('LazDFend', 'ChooseFolderForMounting', 'Choose folder for mounting');
+  btnBrowsePath.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnAddFiles.Caption := LangStr('LazDFend', 'ProfileMountingAddFiles', 'Add files...');
+  btnRemoveFile.Caption := LangStr('LazDFend', 'ProfileMountingRemove', 'Remove');
+  lblWarn.Caption := LangStr('LazDFend', 'ProfileMountingDriveLetterInUse',
+    'Drive letter already in use!');
   lblLetter.Caption := LangStr('ProfileMountingForm', 'Letter', 'Drive letter:');
   lblIO.Caption := LangStr('ProfileEditorForm', 'Mounting.IOControl', 'I/O Control:');
   lblLabel.Caption := LangStr('ProfileMountingForm', 'Label', 'Drive label:');
@@ -147,7 +155,7 @@ begin
   edtFree.Visible := Idx = 0;
   lblSize.Visible := Idx = 5;
   edtSize.Visible := Idx = 5;
-  // slova po tipu
+  // letters per type
   cbLetter.Items.Clear;
   if Idx = 3 then
   begin
@@ -317,18 +325,18 @@ begin
   begin
     if lbFiles.Items.Count = 0 then
     begin
-      ShowMessage('No image file selected.');
+      ShowMessage(LangStr('LazDFend', 'NoImageFileSelected', 'No image file selected.'));
       Exit;
     end;
   end
   else if Trim(edtPath.Text) = '' then
   begin
-    ShowMessage('No folder selected.');
+    ShowMessage(LangStr('LazDFend', 'NoFolderSelected', 'No folder selected.'));
     Exit;
   end;
   if Trim(cbLetter.Text) = '' then
   begin
-    ShowMessage('No drive letter selected.');
+    ShowMessage(LangStr('LazDFend', 'NoDriveLetterSelected', 'No drive letter selected.'));
     Exit;
   end;
   FResultMount := MS;

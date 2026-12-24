@@ -1,14 +1,14 @@
 unit ScanGamesFolderFormUnit;
 
-{ Scan games folder - po ugledu na originalni ScanGamesFolderFormUnit:
-  skenira podfoldere izabranog foldera, za svaki folder bez poznatog
-  profila bira glavni program po heuristici iz ZipPackageUnit
+{ Scan games folder - modeled after original ScanGamesFolderFormUnit:
+  scans subfolders of selected folder; for each folder without a known
+  profile picks main program by heuristic from ZipPackageUnit
   (GetPrgFilesFromFolder/RatePrgFiles: RUNME.BAT/RUN.BAT=20,
-  GAME.*=10, ostali BAT=1, setup.*=-10, inace 0; DOS4GW/README se
-  preskacu), korisnik pregleda/oznacava pogotke i bira ime i fajl,
-  pa se profili snimaju kao .prof (mount C: = folder igre,
-  Capture folder i prva .ico ikona iz foldera, kao AddGame originala).
-  AutoSetup template match (MD5) namjerno nije ukljucen u ovoj verziji. }
+  GAME.*=10, other BAT=1, setup.*=-10, otherwise 0; DOS4GW/README are
+  skipped), user reviews/checks hits and chooses name and file,
+  then profiles are saved as .prof (mount C: = game folder,
+  Capture folder and first .ico icon from folder, like original AddGame).
+  AutoSetup template match (MD5) is intentionally not included in this version. }
 
 {$mode objfpc}{$H+}
 
@@ -22,7 +22,7 @@ type
   TNewGame = class
   public
     Name: string;
-    ExeFile: string;       // apsolutna putanja
+    ExeFile: string;       // absolute path
     AllExeFiles: TStringList;
     constructor Create(const AName, AExeFile: string);
     destructor Destroy; override;
@@ -70,7 +70,7 @@ type
     procedure ClearResults;
   public
     destructor Destroy; override;
-    { Vraca broj dodatih profila }
+    { Returns number of added profiles }
     class function ShowScan(AOwner: TComponent; AProfiles: TList;
       const AProfilesDir, ABaseDir: string): Integer;
   end;
@@ -174,8 +174,11 @@ procedure TScanGamesFolderForm.FormCreate(Sender: TObject);
 var
   Col: TListColumn;
 begin
-  { H1: natpisi iz jezika ([AutoDetectGames] kljucevi) }
+  { H1: captions from language ([AutoDetectGames] keys) }
   Caption := LangStr('AutoDetectGames', 'Caption', 'Scan games folder');
+  lblFolder.Caption := LangStr('LazDFend', 'GamesFolderLabel', 'Games folder:');
+  SelectDirectoryDialog1.Title := LangStr('LazDFend', 'ChooseGamesFolder', 'Choose games folder');
+  btnBrowseFolder.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   btnScan.Caption := LangStr('AutoDetectGames', 'ScanButton', 'Scan');
   rbNameFolder.Caption := LangStr('AutoDetectGames', 'ProfileNameSelection.Foldername',
     'Choose folder name as profile name');
@@ -414,12 +417,12 @@ begin
     FolderStored := StoredPath(FolderAbs);
     P.DataDir := FolderStored;
     P.Mounts.Add(FolderStored + ';Drive;C;false');
-    // setup u istom folderu (detektovan, kao u wizardu)
+    // setup in same folder (detected, as in wizard)
     if FileExists(FolderAbs + 'SETUP.EXE') then P.SetupExe := 'SETUP.EXE'
     else if FileExists(FolderAbs + 'setup.exe') then P.SetupExe := 'setup.exe'
     else if FileExists(FolderAbs + 'INSTALL.EXE') then P.SetupExe := 'INSTALL.EXE'
     else if FileExists(FolderAbs + 'install.exe') then P.SetupExe := 'install.exe';
-    // capture folder (kao original: Capture\<ime>\)
+    // capture folder (like original: Capture\<name>\)
     CapDir := '.\Capture\' + MakeSafeFileName(P.Name) + '\';
     N := 1;
     while ((PrgSetup = nil) or (not PrgSetup.IgnoreDirectoryCollisions)) and
@@ -429,15 +432,15 @@ begin
       CapDir := '.\Capture\' + MakeSafeFileName(P.Name) + IntToStr(N) + '\';
     P.CaptureDir := CapDir;
     ForceDirectories(FBaseDir + 'Capture' + PathDelim + ExtractFileName(ExcludeTrailingPathDelimiter(CapDir)));
-    // prva .ico ikona iz foldera igre (kao original)
+    // first .ico icon from game folder (like original)
     if FindFirst(FolderAbs + '*.ico', faAnyFile, Rec) = 0 then
     begin
       P.Icon := StoredPath(FolderAbs + Rec.Name);
       FindClose(Rec);
     end;
-    { AutoSetup template po imenu+MD5 exe fajla (G2c2): clone
-      templatea sa identitetom skeniranog foldera; detektovani
-      setup/ikona skena imaju prednost }
+    { AutoSetup template by name+MD5 of exe file (G2c2): clone
+      of template with scanned folder identity; detected
+      setup/icon from scan take precedence }
     Tpl := FindAutoSetupTemplate(LoadedAutoSetupTemplates, NG.ExeFile);
     if Tpl <> nil then
     begin
@@ -495,7 +498,7 @@ begin
     ModalResult := mrOk;
   end
   else
-    ShowMessage('No games were added. Check at least one game in the list.');
+    ShowMessage(LangStr('LazDFend', 'NoGamesWereAddedCheckAtLeast', 'No games were added. Check at least one game in the list.'));
 end;
 
 class function TScanGamesFolderForm.ShowScan(AOwner: TComponent; AProfiles: TList;
@@ -509,8 +512,8 @@ begin
     F.FProfiles := AProfiles;
     F.FProfilesDir := AProfilesDir;
     F.FBaseDir := ABaseDir;
-    // FormCreate skenira sa podrazumijevanim folderom; ako je zadati
-    // BaseDir razlicit, folder za skeniranje je BaseDir\VirtualHD
+    // FormCreate scans with default folder; if given
+    // BaseDir is different, scanning folder is BaseDir\VirtualHD
     if DirectoryExists(ABaseDir + 'VirtualHD') then
       F.edtFolder.Text := ABaseDir + 'VirtualHD' + PathDelim;
     F.ScanFolders;

@@ -1,8 +1,8 @@
 unit FileExportFormUnit;
 
 { File > Create conf files + File > Export (games list) -
-  pandan oracle CreateConfFormUnit + ExportGamesListFormUnit.
-  Forme se grade u kodu (bez .lfm). }
+  counterpart of oracle CreateConfFormUnit + ExportGamesListFormUnit.
+  The forms are built in code (without .lfm). }
 
 {$mode objfpc}{$H+}
 
@@ -72,7 +72,7 @@ begin
   St := TStringList.Create;
   try
     case Fmt of
-      2: begin { Table = CSV po oracle }
+      2: begin { Table = CSV as in oracle }
         S := '';
         for j := 0 to 5 do
         begin
@@ -152,7 +152,7 @@ begin
   end;
 end;
 
-{ ---------- zajednicki graditelj forme ---------- }
+{ ---------- common form builder ---------- }
 
 type
   TFileOpsFormBase = class(TForm)
@@ -192,7 +192,7 @@ begin
   L.Parent := Self;
   L.Left := 8;
   L.Top := 8;
-  L.Caption := 'Profiles:';
+  L.Caption := LangStr('LazDFend', 'Profiles', 'Profiles:');
   lstProfiles := TCheckListBox.Create(Self);
   lstProfiles.Parent := Self;
   lstProfiles.Left := 8;
@@ -281,7 +281,7 @@ begin
   btnBrowse.Top := 252;
   btnBrowse.Width := 80;
   btnBrowse.Height := 28;
-  btnBrowse.Caption := 'Browse...';
+  btnBrowse.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   btnBrowse.OnClick := @BrowseClick;
   SetBtnGlyph(btnBrowse, 'folder_go.gif');
   btnAll := TBitBtn.Create(Self);
@@ -343,13 +343,13 @@ var
 begin
   if Trim(edtFolder.Text) = '' then
   begin
-    MessageDlg('Please select a target folder.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'PleaseSelectATargetFolder', 'Please select a target folder.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   Dir := IncludeTrailingPathDelimiter(edtFolder.Text);
   if not ForceDirectories(Dir) then
   begin
-    MessageDlg('Could not create folder:' + LineEnding + Dir, mtError, [mbOK], 0);
+    MessageDlg(Format(LangStr('LazDFend', 'CouldNotCreateFolder2', 'Could not create folder:[13][10]%s'), [Dir]), mtError, [mbOK], 0);
     Exit;
   end;
   Sel := SelectedProfiles;
@@ -377,8 +377,7 @@ begin
     S := '';
     if Skipped > 0 then
       S := LineEnding + IntToStr(Skipped) + ' skipped (ScummVM or errors).';
-    MessageDlg('Created ' + IntToStr(Created) + ' conf file(s) in' +
-      LineEnding + Dir + S, mtInformation, [mbOK], 0);
+    MessageDlg(Format(LangStr('LazDFend', 'CreatedConfFileSIn', 'Created %s conf file(s) in[13][10]%s%s'), [IntToStr(Created), Dir, S]), mtInformation, [mbOK], 0);
   finally
     Sel.Free;
   end;
@@ -412,7 +411,7 @@ begin
   L.Parent := Self;
   L.Left := 8;
   L.Top := 236;
-  L.Caption := 'Export file:';
+  L.Caption := LangStr('LazDFend', 'ExportFile', 'Export file:');
   edtFileName := TEdit.Create(Self);
   edtFileName.Parent := Self;
   edtFileName.Left := 8;
@@ -424,7 +423,7 @@ begin
   btnBrowse.Top := 252;
   btnBrowse.Width := 80;
   btnBrowse.Height := 28;
-  btnBrowse.Caption := 'Browse...';
+  btnBrowse.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   btnBrowse.OnClick := @BrowseClick;
   SetBtnGlyph(btnBrowse, 'folder_page.gif');
   L := TLabel.Create(Self);
@@ -438,11 +437,11 @@ begin
   cbFormat.Top := 306;
   cbFormat.Width := 200;
   cbFormat.Style := csDropDownList;
-  cbFormat.Items.Add('Auto (by extension)');
-  cbFormat.Items.Add('Text');
-  cbFormat.Items.Add('Table (CSV)');
-  cbFormat.Items.Add('HTML');
-  cbFormat.Items.Add('XML');
+  cbFormat.Items.Add(LangStr('Menu', 'File.Export.GamesList.Format.Auto', 'Auto select format from file extension'));
+  cbFormat.Items.Add(LangStr('Menu', 'File.Export.GamesList.Format.Text', 'Export as text file'));
+  cbFormat.Items.Add(LangStr('Menu', 'File.Export.GamesList.Format.Table', 'Export as table'));
+  cbFormat.Items.Add(LangStr('Menu', 'File.Export.GamesList.Format.HTML', 'Export as HTML file'));
+  cbFormat.Items.Add(LangStr('Menu', 'File.Export.GamesList.Format.XML', 'Export as XML file'));
   cbFormat.ItemIndex := 0;
   btnAll := TBitBtn.Create(Self);
   btnAll.Parent := Self;
@@ -471,7 +470,7 @@ var
 begin
   D := TSaveDialog.Create(Self);
   try
-    D.Filter := 'CSV (*.csv)|*.csv|HTML (*.html)|*.html|XML (*.xml)|*.xml|Text (*.txt)|*.txt';
+    D.Filter := LangStr('LazDFend', 'FilterCSVHTMLXMLText', 'CSV (*.csv)|*.csv|HTML (*.html)|*.html|XML (*.xml)|*.xml|Text (*.txt)|*.txt');
     D.FileName := edtFileName.Text;
     if D.Execute then edtFileName.Text := D.FileName;
   finally
@@ -501,20 +500,19 @@ var
 begin
   if Trim(edtFileName.Text) = '' then
   begin
-    MessageDlg('Please enter an export file name.', mtWarning, [mbOK], 0);
+    MessageDlg(LangStr('LazDFend', 'PleaseEnterAnExportFileName', 'Please enter an export file name.'), mtWarning, [mbOK], 0);
     Exit;
   end;
   Sel := SelectedProfiles;
   try
     if Sel.Count = 0 then
     begin
-      MessageDlg('No profiles selected.', mtWarning, [mbOK], 0);
+      MessageDlg(LangStr('LazDFend', 'NoProfilesSelected', 'No profiles selected.'), mtWarning, [mbOK], 0);
       Exit;
     end;
     if not ExportGamesListToFile(Sel, Trim(edtFileName.Text), cbFormat.ItemIndex) then
     begin
-      MessageDlg('Could not save export file:' + LineEnding +
-        Trim(edtFileName.Text), mtError, [mbOK], 0);
+      MessageDlg(Format(LangStr('LazDFend', 'CouldNotSaveExportFile', 'Could not save export file:[13][10]%s'), [Trim(edtFileName.Text)]), mtError, [mbOK], 0);
       Exit;
     end;
   finally

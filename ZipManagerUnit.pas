@@ -1,12 +1,12 @@
 unit ZipManagerUnit;
 
-{ ZIP paketi (G6) - pandan oracle ZipManagerUnit/ZipPackageUnit
-  nad FPC paszlib (zipper/unzip) jedinicama: isti rezultat na
-  Linuxu i Windowsu, bez vanjskih zip programa. Paket je .zip sa
-  .prof u korijenu i BaseDir-relativnim putanjama fajlova igre
-  (npr. VirtualHD/<igra>/...), kao oracle DFR paketi.
-  ZIP programs podesavanja (Packer sekcije) ostaju za buduce
-  .7z pakete; G6 paketi su iskljucivo .zip. }
+{ ZIP packages (G6) - counterpart of oracle ZipManagerUnit/ZipPackageUnit
+  on top of FPC paszlib (zipper/unzip) units: same result on
+  Linux and Windows, without external zip programs. A package is a .zip with
+  a .prof at the root and BaseDir-relative paths of game files
+  (e.g. VirtualHD/<game>/...), like oracle DFR packages.
+  ZIP programs settings (Packer sections) remain for future
+  .7z packages; G6 packages are exclusively .zip. }
 
 {$mode objfpc}{$H+}
 
@@ -15,20 +15,20 @@ interface
 uses
   Classes, SysUtils;
 
-{ Pravi zip od liste punih putanja; arc imena su relativne u
-  odnosu na ABaseDir ('/' separatori). Fajlovi van baze idu pod
-  svojim imenom. }
+{ Creates a zip from a list of full paths; arc names are relative to
+  ABaseDir ('/' separators). Files outside the base go under
+  their own name. }
 function ZipCreate(const AZipPath: string; AFiles: TStringList;
   const ABaseDir: string): Boolean;
-{ Raspakuje ceo zip u ADestDir (arc putanje ocuvane) }
+{ Extracts the whole zip into ADestDir (arc paths preserved) }
 function ZipExtractAll(const AZipPath, ADestDir: string): Boolean;
-{ Lista arc imena u zipu (redoslijed kao u arhivi) }
+{ List of arc names in the zip (order as in the archive) }
 function ZipListEntries(const AZipPath: string;
   ANames: TStringList): Boolean;
-{ Ekstrahuje jednu stavku u tacan fajl }
+{ Extracts a single entry to an exact file }
 function ZipExtractEntryToFile(const AZipPath, AEntry,
   ADestFile: string): Boolean;
-{ Relativna arc putanja fajla u odnosu na bazu ('/' separatori) }
+{ Relative arc path of a file with respect to the base ('/' separators) }
 function ZipArcNameFor(const AFile, ABaseDir: string): string;
 
 implementation
@@ -101,7 +101,7 @@ function CheckArcSafe(const AArcName: string): Boolean;
 var
   S: string;
 begin
-  { Odbij apsolutne putanje i '..' komponente (zip-slip zastita) }
+  { Reject absolute paths and '..' components (zip-slip protection) }
   Result := False;
   S := NormSlashes(AArcName);
   if (S = '') or (S[1] = '/') then Exit;
@@ -192,8 +192,8 @@ begin
     U.Free;
   end;
   Src := TmpDir + NormSlashes(AEntry);
-  { NormSlashes na Linuxu nisu separatori; putanja na disku koristi
-    PathDelim - zamjena je vec uradjena pri raspakivanju }
+  { NormSlashes are not separators on Linux; the disk path uses
+    PathDelim - the replacement has already been done during extraction }
   Src := StringReplace(Src, '/', PathDelim, [rfReplaceAll]);
   if not FileExists(Src) then Exit;
   ForceDirectories(ExtractFilePath(ADestFile));

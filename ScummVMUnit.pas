@@ -1,18 +1,18 @@
 unit ScummVMUnit;
 
-{ ScummVM pokretanje - pandan oracle ScummVMUnit.pas:
+{ ScummVM launch - counterpart of oracle ScummVMUnit.pas:
   BuildScummVMIniFile + GetScummVMCommandLine + RunScummVMGame.
-  - temp scummvm ini: [scummvm] globalni dio + [DFR<target>] dio
-    (DFR prefiks da ne diramo korisnikovu metu u njegovom iniju)
-  - kljucevi iz default scummvm ini/rc [scummvm] sekcije se kopiraju
-  - komanda: <exe> [globalni parametri+profil parametri]
+  - temp scummvm ini: [scummvm] global part + [DFR<target>] part
+    (DFR prefix so we don't touch the user's target in their ini)
+  - keys from the default scummvm ini/rc [scummvm] section are copied
+  - command: <exe> [global parameters+profile parameters]
       [--no-console] --config="<temp ini>"
       [--render-mode=X] [--platform=Y] DFR<target>
-  Linux prilagodbe: exe 'scummvm', default ini
-  ~/.config/scummvm/scummvmrc (pa ~/.scummvmrc, pa uz exe);
-  CenterScummVMWindow: na Windowsu primijenjen kao kod oraclea
-  (pauza pa centriranje prozora po PID-u), na Linuxu preskocen
-  (window manager sam smjesta prozor; X11 nema PID ekvivalent). }
+  Linux adaptations: exe 'scummvm', default ini
+  ~/.config/scummvm/scummvmrc (then ~/.scummvmrc, then next to exe);
+  CenterScummVMWindow: on Windows applied as in oracle
+  (pause then center window by PID), on Linux skipped
+  (the window manager places the window itself; X11 has no PID equivalent). }
 
 {$mode objfpc}{$H+}
 
@@ -35,15 +35,15 @@ function LaunchScummVMProfile(AProfile: TGameProfile; out AError: string;
 implementation
 
 uses
-  IniFiles, DosBoxUnit, HistoryUnit
+  IniFiles, DosBoxUnit, HistoryUnit, LanguageSetupUnit
 {$IFDEF WINDOWS}
   , Windows
 {$ENDIF}
   ;
 
 {$IFDEF WINDOWS}
-{ Oracle CenterWindowFromProcessID (CommonTools): nadje vidljiv
-  caption prozor procesa i centrira ga na ekranu. }
+{ Oracle CenterWindowFromProcessID (CommonTools): finds a visible
+  caption window of the process and centers it on the screen. }
 function CenterEnumProc(Wnd: HWND; LParam: LPARAM): BOOL; stdcall;
 var
   Pid: Cardinal;
@@ -173,7 +173,7 @@ begin
       end;
 {$ENDIF}
     end;
-    { relativna putanja u odnosu na folder programa }
+    { relative path with respect to the program folder }
     Dir := FindProgramDir + StringReplace(Loc, '\', '/', [rfReplaceAll]);
     if FileExists(Dir) then
     begin
@@ -192,8 +192,8 @@ begin
   end;
   Result := FindInPathS(ScummVMExeName);
   if Result = '' then
-    AError := 'ScummVM not found.' + LineEnding +
-      'Install ScummVM or set its path in Program options > ScummVM.';
+    AError := LangStr('LazDFend', 'ScummVMNotFound',
+      'ScummVM not found.[13][10]Install ScummVM or set its path in Program options > ScummVM.');
 end;
 
 function FindDefaultScummVMIni(const AExePath: string): string;
@@ -243,9 +243,9 @@ begin
   Result := FindDefaultScummVMIni(Exe);
 end;
 
-{ Oracle ScummVMToolsUnit.LoadListFromScummVMStringList pandan:
-  linije izlaza `scummvm -z`, poslije '---' separatora parovi
-  id/opis; J = pozicija prve praznine u separatoru. }
+{ Counterpart of Oracle ScummVMToolsUnit.LoadListFromScummVMStringList:
+  lines from the output of `scummvm -z`, after the '---' separator pairs
+  id/description; J = position of the first space in the separator. }
 function ParseScummVMGamesList(AStrings: TStringList;
   ADescriptions: TStringList): Boolean;
 var
@@ -276,46 +276,35 @@ end;
 function GetScummVMGamesDescriptions(ADescriptions: TStringList;
   out AError: string): Boolean;
 var
-  Exe: string;
-  Proc: TProcess;
-  OutLines: TStringList;
-  SL: TStringList;
-  i: Integer;
+  Exe, OutStr: string;
+  Lines: TStringList;
 begin
   Result := False;
   AError := '';
   Exe := FindScummVMExe(AError);
   if Exe = '' then Exit;
-  Proc := TProcess.Create(nil);
-  OutLines := TStringList.Create;
+  { RunCommand reads stdout while the process runs; the old poUsePipes+poWaitOnExit
+    could hang because `scummvm -z` output is larger than the pipe buffer. }
   try
-    Proc.Executable := Exe;
-    Proc.Parameters.Add('-z');
-    Proc.Options := [poUsePipes, poWaitOnExit];
-    try
-      Proc.Execute;
-    except
-      on E: Exception do
-      begin
-        AError := E.Message;
-        Exit;
-      end;
+    if not RunCommand(Exe, ['-z'], OutStr) then
+      OutStr := '';
+  except
+    on E: Exception do
+    begin
+      AError := E.Message;
+      Exit;
     end;
-    SL := TStringList.Create;
-    try
-      SL.LoadFromStream(Proc.Output);
-    finally
-      SL.Free;
-    end;
-    for i := 0 to SL.Count - 1 do
-      OutLines.Add(SL[i]);
-    Result := ParseScummVMGamesList(OutLines, ADescriptions);
-    if not Result then
-      AError := 'Could not read the ScummVM games list.';
-  finally
-    OutLines.Free;
-    Proc.Free;
   end;
+  Lines := TStringList.Create;
+  try
+    Lines.Text := OutStr;
+    Result := ParseScummVMGamesList(Lines, ADescriptions);
+  finally
+    Lines.Free;
+  end;
+  if not Result then
+    AError := LangStr('LazDFend', 'ScummVMCouldNotReadGamesList',
+      'Could not read the ScummVM games list.');
 end;
 
 function B2S(B: Boolean): string;
@@ -342,8 +331,10 @@ begin
     St1.Add('gfx_mode=' + SvmS(AProfile, 'Filter', '2x'));
     St1.Add('fullscreen=' + B2S(AProfile.Fullscreen));
     St1.Add('confirm_exit=' + B2S(SvmB(AProfile, 'ConfirmExit', False)));
+    {$IFDEF WINDOWS}
     if (PrgSetup <> nil) and PrgSetup.HideScummVMConsole then
       St1.Add('console=false');
+    {$ENDIF}
 
     St2.Add('[DFR' + Target + ']');
     St2.Add('gameid=' + Target);
@@ -407,8 +398,8 @@ begin
     if Lk = 'kyra1' then
       St2.Add('walkspeed=' + IntToStr(SvmI(AProfile, 'Walkspeed', 2)));
 
-    { themepath/gui_theme/extrapath + ostali [scummvm] kljucevi iz
-      podrazumijevanog inija (oracle AddKeysFromDefaultScummVMIni) }
+    { themepath/gui_theme/extrapath + other [scummvm] keys from
+      the default ini (oracle AddKeysFromDefaultScummVMIni) }
     ExePath := FindScummVMExe(Err);
     DefaultIniFile := FindDefaultScummVMIni(ExePath);
     if DefaultIniFile <> '' then
@@ -499,7 +490,7 @@ begin
   AError := '';
   if AProfile = nil then
   begin
-    AError := 'No profile selected.';
+    AError := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     Exit;
   end;
   Exe := FindScummVMExe(AError);
@@ -507,7 +498,8 @@ begin
   Target := Trim(SvmS(AProfile, 'GameName', ''));
   if Target = '' then
   begin
-    AError := 'This ScummVM profile has no game target ([ScummVM] GameName).';
+    AError := LangStr('LazDFend', 'ScummVMNoGameTarget',
+      'This ScummVM profile has no game target ([ScummVM] GameName).');
     Exit;
   end;
 
@@ -519,7 +511,8 @@ begin
     except
       on E: Exception do
       begin
-        AError := 'Could not write ScummVM config: ' + E.Message;
+        AError := Format(LangStr('LazDFend', 'ScummVMCouldNotWriteConfig',
+          'Could not write ScummVM config: %s'), [E.Message]);
         Exit;
       end;
     end;
@@ -539,8 +532,10 @@ begin
     if PrgSetup <> nil then
     begin
       AddCommandLineParams(Params, PrgSetup.ScummVMAdditionalCommandLine);
+      {$IFDEF WINDOWS}
       if PrgSetup.HideScummVMConsole then
         Params.Add('--no-console');
+      {$ENDIF}
     end;
     AddCommandLineParams(Params,
       Trim(SvmS(AProfile, 'AdditionalParameters', '')));
@@ -563,7 +558,7 @@ begin
 {$IFDEF UNIX}
       if (PrgSetup <> nil) and PrgSetup.HideScummVMConsole then
       begin
-        LogFile := GetTempDir + 'lazdfend-dosbox.log';
+        LogFile := GetTempDir + 'lazdfend-scummvm.log';
         Proc.Executable := '/bin/sh';
         Proc.Parameters.Add('-c');
         Proc.Parameters.Add('exec "$@" >>"' + LogFile + '" 2>&1');
@@ -583,9 +578,9 @@ begin
       Proc.Execute;
       HistoryAdd(AProfile.Name);
 {$IFDEF WINDOWS}
-      { Oracle: ako je CenterScummVMWindow i nije fullscreen,
-        pauza 1s pa centriranje prozora. Na Linuxu preskoceno
-        (vidi napomenu u zaglavlju jedinice). }
+      { Oracle: if CenterScummVMWindow is set and it's not fullscreen,
+        pause 1s then center the window. Skipped on Linux
+        (see note in the unit header). }
       if (PrgSetup <> nil) and PrgSetup.CenterScummVMWindow and
          (not AProfile.Fullscreen) then
         CenterWindowsOfProcess(Cardinal(Proc.ProcessID));
@@ -595,7 +590,8 @@ begin
     except
       on E: Exception do
       begin
-        AError := 'Could not start ScummVM (' + Exe + '): ' + E.Message;
+        AError := Format(LangStr('LazDFend', 'ScummVMCouldNotStart',
+          'Could not start ScummVM (%s): %s'), [Exe, E.Message]);
         Proc.Free;
       end;
     end;

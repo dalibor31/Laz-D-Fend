@@ -12,12 +12,12 @@ uses
   Interfaces, // this includes the LCL widgetset
   Forms, Dialogs, SysUtils, MainFormUnit, ProfileEditorFormUnit, SetupFormUnit,
   WizardFormUnit, GameProfileUnit, DosBoxUnit, PrgSetupUnit, ViewImageFormUnit,
-  ProfileMountEditorFormUnit, ScanGamesFolderFormUnit;
+  ProfileMountEditorFormUnit, ScanGamesFolderFormUnit, LanguageSetupUnit;
 
-{ SingleInstanceOnly (oracle SingleInstanceUnit: named event + druga
-  instanca se terminise; kod nas bez aktivacije prve instance -
-  druga se odbija sa porukom). Unix: flock na lock fajlu u temp
-  folderu (drzi se do kraja procesa); Windows: named mutex. }
+{ SingleInstanceOnly (oracle SingleInstanceUnit: named event + the second
+  instance is terminated; in our implementation without activating the first instance -
+  the second is refused with a message). Unix: flock on a lock file in the temp
+  folder (held until the process ends); Windows: named mutex. }
 {$IFDEF UNIX}
 var
   LockFD: cint = -1;
@@ -54,12 +54,11 @@ begin
   if (PrgSetup <> nil) and PrgSetup.SingleInstance and
      InstanceAlreadyRunning then
   begin
-    ShowMessage('D-Fend Reloaded is already running.' + LineEnding +
-      'Close the running instance first.');
+    ShowMessage(LangStr('LazDFend', 'LazDFendIsAlreadyRunningClose', 'Laz-D-Fend is already running.[13][10]Close the running instance first.'));
     Halt(0);
   end;
   Application.MainFormOnTaskbar := True;
-  Application.Title := 'D-Fend Reloaded';
+  Application.Title := LangStr('LazDFend', 'LazDFend', 'Laz-D-Fend');
   Application.CreateForm(TMainForm, MainForm);
   Application.Run;
 end.

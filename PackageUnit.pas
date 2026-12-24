@@ -1,13 +1,13 @@
 unit PackageUnit;
 
-{ DFR zip paketi (G6) - pandan oracle ZipPackageUnit
-  BuildZipPackage/ImportZipPackage (pojednostavljeno):
-  paket = .zip sa .prof u korijenu i fajlovima igre pod
-  BaseDir-relativnim putanjama (npr. VirtualHD/<igra>/...).
-  Instalacija raspakuje u BaseDir i registruje profil u
-  folder profila. Online repositories/PackageDB iz oraclea
-  nisu preneseni (lokalni paketi); generisani .conf se ne
-  pakuje (pravi se pri pokretanju iz profila). }
+{ DFR zip packages (G6) - counterpart of oracle ZipPackageUnit
+  BuildZipPackage/ImportZipPackage (simplified):
+  package = .zip with .prof in root and game files under
+  BaseDir-relative paths (e.g. VirtualHD/<game>/...).
+  Installation extracts into BaseDir and registers the profile in
+  the profiles folder. Online repositories/PackageDB from oracle
+  were not ported (local packages); generated .conf is not
+  packed (it is created on launch from profile). }
 
 {$mode objfpc}{$H+}
 
@@ -16,22 +16,22 @@ interface
 uses
   Classes, SysUtils, GameProfileUnit;
 
-{ Pravi paket od profila: prof (klon za fajl) + svi fajlovi
-  DataDir foldera (rekurzivno) ili foldera GameExe fajla.
-  Putanje u profu moraju biti relativne u odnosu na BaseDir
-  profila (inace greska). }
+{ Creates package from profile: prof (clone for the file) + all files
+  of DataDir folder (recursively) or of GameExe file folder.
+  Paths in profile must be relative to profile's BaseDir
+  (otherwise error). }
 function CreateGamePackage(AProfile: TGameProfile;
   const AZipPath: string; out AError: string): Boolean;
-{ Instalira paket: raspakuje u ABaseDir, kopira prof u
-  AProfilesDir (jedinstveno ime), vraca ucitan profil
-  (vlasnistvo prelazi na pozivaoca) ili nil uz AError. }
+{ Installs package: extracts into ABaseDir, copies prof into
+  AProfilesDir (unique name), returns loaded profile
+  (ownership passes to caller) or nil with AError. }
 function InstallGamePackage(const AZipPath, AProfilesDir,
   ABaseDir: string; out AError: string): TGameProfile;
 
 implementation
 
 uses
-  ZipManagerUnit, ShortcutUnit, PrgSetupUnit;
+  ZipManagerUnit, ShortcutUnit, PrgSetupUnit, LanguageSetupUnit;
 
 function NormSl(const S: string): string;
 begin
@@ -168,11 +168,11 @@ begin
   AError := '';
   if AProfile = nil then
   begin
-    AError := 'No profile selected.';
+    AError := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     Exit;
   end;
   Base := AProfile.BaseDir;
-  { Folder igre: DataDir, inace folder GameExe fajla }
+  { Game folder: DataDir, otherwise GameExe file folder }
   GameDir := '';
   if Trim(AProfile.DataDir) <> '' then
     GameDir := AProfile.ResolvePath(AProfile.DataDir);
@@ -180,17 +180,18 @@ begin
     GameDir := ExtractFilePath(AProfile.ResolvePath(AProfile.GameExe));
   if (GameDir = '') or (not DirectoryExists(GameDir)) then
   begin
-    AError := 'Game folder not found: ' + GameDir;
+    AError := Format(LangStr('LazDFend', 'PackageGameFolderNotFound',
+      'Game folder not found: %s'), [GameDir]);
     Exit;
   end;
-  { Putanje moraju biti relativne u odnosu na BaseDir (oracle) }
+  { Paths must be relative to BaseDir (oracle) }
   if Base = '' then Base := FindProgramDir;
   if not SameText(Copy(NormSl(GameDir), 1,
       Length(NormSl(IncludeTrailingPathDelimiter(Base)))),
       NormSl(IncludeTrailingPathDelimiter(Base))) then
   begin
-    AError := 'Game folder is outside the base folder and cannot be packed: ' +
-      GameDir;
+    AError := Format(LangStr('LazDFend', 'PackageGameFolderOutsideBase',
+      'Game folder is outside the base folder and cannot be packed: %s'), [GameDir]);
     Exit;
   end;
 
@@ -199,16 +200,17 @@ begin
   ProfTemp := '';
   try
     ListFilesRecursive(GameDir, Files);
-    { Prof za paket: klon sa sacuvanim (relativnim) putanjama,
-      fajl u temp folderu pod svojim imenom }
+    { Profile for package: clone with saved (relative) paths,
+      file in temp folder under its own name }
     ProfTemp := GetTempDir + 'lazdfend-pkg-' +
       MakeFileSysOKName(AProfile.Name) + '.prof';
     if (AProfile.ProfileFile <> '') and FileExists(AProfile.ProfileFile) then
     begin
-      { kopija originalnog fajla cuva i passthrough kljuceve }
+      { copy of original file preserves passthrough keys too }
       if not CopyFileBytes(AProfile.ProfileFile, ProfTemp) then
       begin
-        AError := 'Could not copy profile for packaging.';
+        AError := LangStr('LazDFend', 'PackageCouldNotCopyProfile',
+          'Could not copy profile for packaging.');
         Exit;
       end;
     end
@@ -217,14 +219,16 @@ begin
       Clone := AProfile.Clone;
       if not Clone.SaveToFile(ProfTemp) then
       begin
-        AError := 'Could not write profile for packaging.';
+        AError := LangStr('LazDFend', 'PackageCouldNotWriteProfile',
+          'Could not write profile for packaging.');
         Exit;
       end;
     end;
     Files.Add(ProfTemp);
     if not ZipCreate(AZipPath, Files, Base) then
     begin
-      AError := 'Could not create package file: ' + AZipPath;
+      AError := Format(LangStr('LazDFend', 'PackageCouldNotCreateFile',
+        'Could not create package file: %s'), [AZipPath]);
       Exit;
     end;
     Result := True;
@@ -268,38 +272,42 @@ begin
   AError := '';
   if not FileExists(AZipPath) then
   begin
-    AError := 'Package file not found: ' + AZipPath;
+    AError := Format(LangStr('LazDFend', 'PackageFileNotFound',
+      'Package file not found: %s'), [AZipPath]);
     Exit;
   end;
   TmpDir := GetTempDir + 'lazdfend-pkgin-' + IntToStr(GetTickCount64) + PathDelim;
   try
     if not ZipExtractAll(AZipPath, TmpDir) then
     begin
-      AError := 'Could not extract package: ' + AZipPath;
+      AError := Format(LangStr('LazDFend', 'PackageCouldNotExtract',
+        'Could not extract package: %s'), [AZipPath]);
       Exit;
     end;
     ProfFile := FindProfInRoot(TmpDir);
     if ProfFile = '' then
     begin
-      AError := 'No .prof profile found in package.';
+      AError := LangStr('LazDFend', 'PackageNoProfInPackage',
+        'No .prof profile found in package.');
       Exit;
     end;
-    { Odredišni prof fajl: kopija temp profa (FIni se veže za
-      odredište; passthrough ključevi se čuvaju) }
+    { Destination prof file: copy of temp prof (FIni is bound to
+      destination; passthrough keys are preserved) }
     DestProfFile := '';
     P := nil;
     try
       P := TGameProfile.Create;
-      { ime se određuje poslije učitavanja (treba Name iz profa);
-        ovdje samo učitavamo temp prof pa ga kopiramo dolje }
+      { name is determined after loading (Name from prof is needed);
+        here we only load temp prof then copy it below }
       if not P.LoadFromFile(ProfFile) then
       begin
-        AError := 'Could not load profile from package.';
+        AError := LangStr('LazDFend', 'PackageCouldNotLoadProfile',
+          'Could not load profile from package.');
         P.Free;
         Exit;
       end;
       P.BaseDir := ABaseDir;
-      { Folder igre iz profa (relativna putanja u odnosu na BaseDir) }
+      { Game folder from profile (relative path to BaseDir) }
       RelGameDir := '';
       if Trim(P.DataDir) <> '' then
         RelGameDir := NormSl(P.DataDir)
@@ -317,7 +325,7 @@ begin
         else if DirectoryExists(TmpDir) then
           CopyFolderContents(TmpDir, DestDir);
       end;
-      { Apsolutne (npr. Windows) putanje u profu -> relativne }
+      { Absolute (e.g. Windows) paths in profile -> relative }
       ExecBase := ExtractFileName(P.GameExe);
       if ExecBase <> '' then
       begin
@@ -348,8 +356,8 @@ begin
           St.Free;
         end;
       end;
-      { Jedinstveno ime prof fajla u folderu profila + kopija
-        temp profa na odredište (FIni se ponovo veže učitavanjem) }
+      { Unique prof file name in profiles folder + copy
+        of temp prof to destination (FIni is re-bound by loading) }
       SafeName := MakeFileSysOKName(P.Name);
       if SafeName = '' then SafeName := 'game';
       ForceDirectories(AProfilesDir);
@@ -363,7 +371,8 @@ begin
       end;
       if not CopyFileBytes(ProfFile, DestProfFile) then
       begin
-        AError := 'Could not save installed profile.';
+        AError := LangStr('LazDFend', 'PackageCouldNotSaveInstalledProfile',
+          'Could not save installed profile.');
         P.Free;
         Exit;
       end;
@@ -371,14 +380,16 @@ begin
       P := TGameProfile.Create;
       if not P.LoadFromFile(DestProfFile) then
       begin
-        AError := 'Could not load installed profile.';
+        AError := LangStr('LazDFend', 'PackageCouldNotLoadInstalledProfile',
+          'Could not load installed profile.');
         P.Free;
         Exit;
       end;
       P.BaseDir := ABaseDir;
       if not P.SaveToFile(DestProfFile) then
       begin
-        AError := 'Could not save installed profile.';
+        AError := LangStr('LazDFend', 'PackageCouldNotSaveInstalledProfile',
+          'Could not save installed profile.');
         P.Free;
         Exit;
       end;
@@ -386,7 +397,8 @@ begin
     except
       on E: Exception do
       begin
-        AError := 'Install failed: ' + E.Message;
+        AError := Format(LangStr('LazDFend', 'InstallFailed',
+          'Install failed: %s'), [E.Message]);
         if P <> nil then P.Free;
         Result := nil;
       end;

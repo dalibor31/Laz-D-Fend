@@ -1,17 +1,17 @@
 unit UninstallFormUnit;
 
-{ Uninstall profila - pandan oracle UninstallFormUnit.pas +
-  UninstallSelectFormUnit.pas (DeinstallGame/DeinstallSelectGame
-  jezicke sekcije):
-  - UninstallProfile: dijalog (Delete record only / Uninstall
-    sa checklist-om komponenti: program folder, capture folder,
-    data folder, ikona, extra files/dirs, mount fajlovi/folderi
-    koje ne dijeli drugi profil)
-  - UninstallMultipleProfiles: izbor profila + akcije
-    (record only / + program folder / + sve / pitaj po profilu)
-  Brisanje ide preko recycle-bina po DeleteToRecycleBin bitovima
-  (ftProfile=bit3, ftUninstall=bit4 u oracle enumu) uz
-  DeleteOnlyInBaseDir zastitu. Forme se grade u kodu. }
+{ Profile uninstall - oracle UninstallFormUnit.pas +
+  UninstallSelectFormUnit.pas counterpart (DeinstallGame/DeinstallSelectGame
+  language sections):
+  - UninstallProfile: dialog (Delete record only / Uninstall
+    with checklist of components: program folder, capture folder,
+    data folder, icon, extra files/dirs, mount files/folders
+    not shared by another profile)
+  - UninstallMultipleProfiles: profile selection + actions
+    (record only / + program folder / + all / ask per profile)
+  Deletion goes through the recycle bin according to DeleteToRecycleBin bits
+  (ftProfile=bit3, ftUninstall=bit4 in the oracle enum) with
+  DeleteOnlyInBaseDir protection. Forms are built in code. }
 
 {$mode objfpc}{$H+}
 
@@ -21,13 +21,13 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
   Buttons, CheckLst, GameProfileUnit;
 
-{ Vraca True kad je zapis profila obrisan (pozivalac treba da ga
-  skloni iz liste profila). Za Windows-mode profile uvijek radi
-  samo brisanje zapisa (oracle 4006 grana). }
+{ Returns True when the profile record has been deleted (the caller should
+  remove it from the profile list). For Windows-mode profiles it always
+  only deletes the record (oracle 4006 branch). }
 function UninstallProfile(AOwner: TComponent; AProfiles: TList;
   AProfile: TGameProfile): Boolean;
-{ Multiple dijalog; sam mijenja listu AProfiles (brise iz nje
-  obrisane profile). Vraca True kad je ikoji profil obrisan. }
+{ Multiple dialog; modifies the AProfiles list itself (removes the
+  deleted profiles from it). Returns True when any profile was deleted. }
 function TrashPathExternal(const APath: string): Boolean;
 function UninstallMultipleProfiles(AOwner: TComponent;
   AProfiles: TList): Boolean;
@@ -44,14 +44,14 @@ uses
 type
   TUninstallKind = (ukRecord, ukProgramDir, ukFile, ukFolder);
 
-  { Jedna stavka checklist-e }
+  { One checklist item }
   TUninstallItem = class
     Caption: string;
     Path: string;
     Kind: TUninstallKind;
   end;
 
-{ --- zajednicki helperi --- }
+{ --- shared helpers --- }
 
 function Up(const S: string): string;
 begin
@@ -132,9 +132,9 @@ begin
   APath := AProfile.ResolvePath(Raw);
 end;
 
-{ Oracle UsedByOtherGame (pojednostavljeno na nase tipizirane
-  profile): True kad folder koristi drugi profil, ili je to
-  sam games folder / FreeDOS folder (nikad se ne nudi). }
+{ Oracle UsedByOtherGame (simplified to our typed
+  profiles): True when the folder is used by another profile, or it is
+  the games folder itself / FreeDOS folder (never offered). }
 function DirUsedByOther(AProfiles: TList; ASubject: TGameProfile;
   const ADir: string): Boolean;
 var
@@ -384,7 +384,7 @@ begin
   end;
   if FileExists(APath) then
   begin
-    { rename preko filesystema nije prosao: kopiraj pa obrisi izvor }
+    { rename across filesystems failed: copy then delete the source }
     try
       SrcS := TFileStream.Create(APath, fmOpenRead);
       try
@@ -405,8 +405,8 @@ begin
   end;
   if DirectoryExists(APath) then
   begin
-    { rename/gio nisu prosli (npr. drugi filesystem): kopiraj
-      stablo u trash pa obrisi izvor }
+    { rename/gio failed (e.g. another filesystem): copy
+      the tree to trash then delete the source }
     if CopyTree(APath, Dest) then
       Result := DeleteFolderRecursive(APath);
     Exit;
@@ -449,8 +449,8 @@ begin
 end;
 {$ENDIF}
 
-{ oracle ExtDeleteFile/ExtDeleteFolder: bit po FileType-u
-  (ftProfile=3. pozicija, ftUninstall=4.) }
+{ oracle ExtDeleteFile/ExtDeleteFolder: bit per FileType
+  (ftProfile=3rd position, ftUninstall=4th) }
 function DeletePathFT(const APath: string; AIsFile: Boolean;
   ABitPos: Integer): Boolean;
 begin
@@ -493,9 +493,9 @@ begin
       [IncludeTrailingPathDelimiter(ADir)]));
 end;
 
-{ Brisanje samo zapisa profila (oracle GameDB.Delete ekvivalent):
-  .prof fajl u recycle po ftProfile bitu, DeleteOnlyInBaseDir
-  zastita kao kod DeleteClick-a. }
+{ Deleting only the profile record (oracle GameDB.Delete equivalent):
+  .prof file to recycle per ftProfile bit, DeleteOnlyInBaseDir
+  protection as in DeleteClick. }
 procedure DeleteProfileRecordOnly(AProfile: TGameProfile);
 var
   ProfFile: string;
@@ -506,12 +506,11 @@ begin
      (AProfile.BaseDir <> '') and
      (not IsUnderDir(ProfFile, AProfile.BaseDir)) then
   begin
-    ShowMessage('The profile file is outside the base folder and will ' +
-      'be kept on disk:' + LineEnding + ProfFile);
+    ShowMessage(Format(LangStr('LazDFend', 'TheProfileFileIsOutsideTheBase', 'The profile file is outside the base folder and will be kept on disk:[13][10]%s'), [ProfFile]));
     Exit;
   end;
   if not DeletePathFT(ProfFile, True, 3) then
-    ShowMessage('Could not delete the profile file:' + LineEnding + ProfFile);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotDeleteTheProfileFile', 'Could not delete the profile file:[13][10]%s'), [ProfFile]));
 end;
 
 procedure AddItem(AItems: TList; const ACaption, APath: string;
@@ -550,7 +549,7 @@ begin
   Result := SameText(Trim(AProfile.ProfileMode), 'Windows');
 end;
 
-{ Gradi listu komponenti kao oracle UninstallForm.FormShow }
+{ Builds the component list like oracle UninstallForm.FormShow }
 procedure BuildItemList(AProfiles: TList; AProfile: TGameProfile;
   AItems: TList);
 var
@@ -603,8 +602,8 @@ begin
           Dir, ukFolder)
       else
       begin
-        { folder se dijeli: ponudi barem exe/setup fajlove kad su
-          direktno u games folderu (oracle fallback) }
+        { folder is shared: offer at least exe/setup files when they are
+          directly in the games folder (oracle fallback) }
         if (PrgSetup <> nil) and (Trim(PrgSetup.GamesDir) <> '') then
         begin
           S := Trim(AProfile.GameExe);
@@ -670,7 +669,7 @@ begin
     St.Free;
   end;
 
-  { mount fajlovi/folderi koje ne koristi drugi profil }
+  { mount files/folders not used by another profile }
   for i := 0 to AProfile.Mounts.Count - 1 do
   begin
     MountPathOf(AProfile.Mounts[i], MPath, MIsFile, AProfile);
@@ -690,7 +689,7 @@ begin
   end;
 end;
 
-{ Izvrsava cekirane stavke (osim zapisa); False = prekid (dijalog ostaje) }
+{ Executes checked items (except the record); False = aborted (dialog remains) }
 function ExecuteItems(AItems: TList; AChecked: array of Boolean): Boolean;
 var
   i: Integer;
@@ -710,7 +709,7 @@ begin
       end;
       if not DeletePathFT(It.Path, True, 4) then
       begin
-        ShowMessage('Could not delete the file:' + LineEnding + It.Path);
+        ShowMessage(Format(LangStr('LazDFend', 'CouldNotDeleteTheFile', 'Could not delete the file:[13][10]%s'), [It.Path]));
         Result := False;
         Exit;
       end;
@@ -724,7 +723,7 @@ begin
       end;
       if not DeletePathFT(It.Path, False, 4) then
       begin
-        ShowMessage('Could not delete the folder:' + LineEnding + It.Path);
+        ShowMessage(Format(LangStr('LazDFend', 'CouldNotDeleteTheFolder', 'Could not delete the folder:[13][10]%s'), [It.Path]));
         Result := False;
         Exit;
       end;
@@ -749,10 +748,10 @@ begin
         StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then
       Exit;
   end;
-  ShowMessage('Help files could not be opened.');
+  ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
-{ --- pojedinacni uninstall dijalog --- }
+{ --- single uninstall dialog --- }
 
 type
   TUninstallForm = class(TForm)
@@ -1124,7 +1123,7 @@ var
   It: TUninstallItem;
   Done: Boolean;
 begin
-  { obradjuj unazad da brisanje iz liste ne pomjeri indekse }
+  { process backwards so deleting from the list does not shift indices }
   for i := FProfiles.Count - 1 downto 0 do
   begin
     if (i >= FLst.Count) or not FLst.Checked[i] then Continue;

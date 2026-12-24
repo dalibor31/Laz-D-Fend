@@ -1,11 +1,11 @@
 unit FirstRunWizardFormUnit;
 
-{ First run wizard - pandan oracle FirstRunWizardFormUnit
-  (ShowFirstRunWizardDialog), prilagodjeno nasem modelu:
-  DOSBox (bundlovani/custom), DOSBox jezik (DOSBoxLang/*.lng),
-  auto-update checkbox. Program language combo je disabled
-  placeholder dok Phase H (jezik) ne dodje.
-  Forma se gradi u kodu, kao DataReaderForm. }
+{ First run wizard - counterpart of oracle FirstRunWizardFormUnit
+  (ShowFirstRunWizardDialog), adapted to our model:
+  DOSBox (bundled/custom), DOSBox language (DOSBoxLang/*.lng),
+  auto-update checkbox. The program language combo is a disabled
+  placeholder until Phase H (language) arrives.
+  The form is built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -25,7 +25,7 @@ type
     FDOSBoxLangCombo: TComboBox;
     FUpdatesChk: TCheckBox;
     FDOSBoxLangFiles: TStringList;
-    FProgLangFiles: TStringList; // paralelno sa combo stavkama ('' = default)
+    FProgLangFiles: TStringList; // parallel to combo items ('' = default)
     procedure BuildUI;
     procedure DOSBoxComboChange(Sender: TObject);
     procedure DOSBoxBrowseClick(Sender: TObject);
@@ -98,7 +98,8 @@ procedure TFirstRunWizardForm.BuildUI;
 var
   Lbl: TLabel;
 begin
-  Lbl := MkLabel('Welcome! Please check the basic settings for first use.', 12);
+  Lbl := MkLabel(LangStr('LazDFend', 'FirstRunWizardWelcome',
+    'Welcome! Please check the basic settings for first use.'), 12);
   Lbl.Width := 530;
   Lbl.WordWrap := True;
 
@@ -120,8 +121,10 @@ begin
   FDOSBoxCombo.Width := 380;
   FDOSBoxCombo.Height := 26;
   FDOSBoxCombo.Style := csDropDownList;
-  FDOSBoxCombo.Items.Add('Bundled DOSBox (DOSBoxStaging)');
-  FDOSBoxCombo.Items.Add('Custom DOSBox folder...');
+  FDOSBoxCombo.Items.Add(LangStr('LazDFend', 'FirstRunWizardBundledDOSBox',
+    'Bundled DOSBox (DOSBoxStaging)'));
+  FDOSBoxCombo.Items.Add(LangStr('LazDFend', 'FirstRunWizardCustomDOSBox',
+    'Custom DOSBox folder...'));
   FDOSBoxCombo.OnChange := @DOSBoxComboChange;
 
   FDOSBoxEdit := TEdit.Create(Self);
@@ -158,8 +161,8 @@ begin
   FUpdatesChk.Caption := LangStr('FirstRunWizard', 'AutoUpdate', 'Check for updates automatically');
   FUpdatesChk.Checked := True;
 
-  MkBtn('OK', 'accept.gif', 328, @OkClick);
-  MkBtn('Cancel', 'door_in.gif', 444, @CancelClick);
+  MkBtn(LangStr('Global', 'OK', 'OK'), 'accept.gif', 328, @OkClick);
+  MkBtn(LangStr('Global', 'Cancel', 'Cancel'), 'door_in.gif', 444, @CancelClick);
 end;
 
 procedure TFirstRunWizardForm.DOSBoxComboChange(Sender: TObject);
@@ -177,7 +180,7 @@ var
 begin
   Dlg := TSelectDirectoryDialog.Create(Self);
   try
-    Dlg.Title := 'DOSBox folder';
+    Dlg.Title := LangStr('SetupForm', 'DOSBoxDir', 'DOSBox folder');
     Dlg.InitialDir := FDOSBoxEdit.Text;
     if Dlg.Execute then
       FDOSBoxEdit.Text := Dlg.FileName;
@@ -194,7 +197,7 @@ var
 begin
   FDOSBoxLangCombo.Items.Clear;
   FDOSBoxLangFiles.Clear;
-  FDOSBoxLangCombo.Items.Add('(default)');
+  FDOSBoxLangCombo.Items.Add('(' + LangStr('Global', 'Default', 'Default') + ')');
   FDOSBoxLangFiles.Add('');
   Dir := IncludeTrailingPathDelimiter(FindProgramDir) + 'DOSBoxLang' + PathDelim;
   if FindFirst(Dir + '*.lng', faAnyFile, Rec) = 0 then
@@ -233,7 +236,7 @@ var
   LangFile: string;
 begin
   if PrgSetup = nil then Exit;
-  { oracle FormClose semantika }
+  { oracle FormClose semantics }
   if (FProgLangCombo.ItemIndex >= 0) and
      (FProgLangCombo.ItemIndex < FProgLangFiles.Count) then
     PrgSetup.LanguageFile := FProgLangFiles[FProgLangCombo.ItemIndex];
@@ -283,6 +286,9 @@ begin
   for i := 0 to FProgLangFiles.Count - 1 do
     FProgLangCombo.Items.Add(LangDisplayName(FProgLangFiles[i]));
   Idx := FProgLangFiles.IndexOf(LangCurrentFile);
+  if (PrgSetup <> nil) and PrgSetup.FirstRun and
+     SameText(LangCurrentFile, 'English.ini') then
+    Idx := FProgLangFiles.IndexOf(LangDetectSystemFile);
   if Idx < 0 then Idx := FProgLangFiles.IndexOf('English.ini');
   if Idx < 0 then Idx := 0;
   if FProgLangFiles.Count > 0 then
@@ -295,7 +301,7 @@ var
   i: Integer;
 begin
   FillDOSBoxLanguages;
-  { DOSBox izbor: bundlovani ako postoji, inace sistemski/custom }
+  { DOSBox selection: bundled if it exists, otherwise system/custom }
   FDOSBoxEdit.Text := '';
   FDOSBoxCombo.ItemIndex := 0;
   if PrgSetup <> nil then

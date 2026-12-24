@@ -1,10 +1,10 @@
 unit MainFormUnit;
 
-{ Glavna forma - replika rasporeda originalnog D-Fend Reloaded-a:
-  toolbar + search na vrhu, stablo grupa lijevo, lista igara desno,
-  dole radni panel sa tabovima (Screenshots/Sounds/Videos/Notes/Data).
-  UI faza: podaci su demo profili iz GameProfileUnit-a, pokretanje
-  DOSBox-a/ScummVM-a jos nije implementirano. }
+{ Main form - replica of the original D-Fend Reloaded layout:
+  toolbar + search at the top, group tree on the left, game list on the right,
+  work panel with tabs (Screenshots/Sounds/Videos/Notes/Data) below.
+  UI phase: data comes from demo profiles in GameProfileUnit, launching
+  DOSBox/ScummVM is not implemented yet. }
 
 {$mode objfpc}{$H+}
 
@@ -15,14 +15,6 @@ uses
   ComCtrls, ExtCtrls, Buttons, Process, GameProfileUnit, DosBoxUnit;
 
 type
-  { Screenshot galerija: TPanel umjesto TPaintBox-a, da desni klik
-    (popup meni) radi i na GTK2 (graphic kontrole ne dobijaju
-    button-3 evente ni PopupMenu obradu). Crtanje delegira formi. }
-  TScreenshotPanel = class(TPanel)
-  protected
-    procedure Paint; override;
-  end;
-
   TMainForm = class(TForm)
     MainMenu1: TMainMenu;
     MenuFile: TMenuItem;
@@ -183,7 +175,7 @@ type
     TabNotes: TTabSheet;
     TabData: TTabSheet;
     ScreenshotScroll: TScrollBox;
-    ScreenshotPaint: TScreenshotPanel;
+    ScreenshotPaint: TPanel;
     lblScreenshotsInfo: TLabel;
     lblSoundsInfo: TLabel;
     lblVideosInfo: TLabel;
@@ -537,8 +529,8 @@ type
     FTestRunName: string;
     FTestRunSetup: Boolean;
     FCurrentCaptureDir: string;
-    FThumbs: TList; // TBitmap thumbnaili, paralelno FThumbFiles
-    FIconCache: TStringList; // puni put ikone -> index u GameIconImageList
+    FThumbs: TList; // TBitmap thumbnails, parallel to FThumbFiles
+    FIconCache: TStringList; // full icon path -> index in GameIconImageList
     FThumbFiles: TStringList;
     FLastMouseX, FLastMouseY: Integer;
     function ResolveIconFile(P: TGameProfile): string;
@@ -560,11 +552,12 @@ type
     function IconSetFile(const AName: string): string;
     procedure RestoreLastSelected;
     procedure UpdateCaptureLists;
+    procedure UpdateOpenFolderMenus;
     procedure FillTree;
     procedure RefreshList;
     function SelectedProfile: TGameProfile;
     procedure OpenFolderPath(const APath: string);
-{ TreeFilterGenre uklonjen (B3): filter se racuna iz root/sub teksta }
+{ TreeFilterGenre removed (B3): the filter is computed from root/sub text }
     procedure SetStatus(const S: string);
     function FindProjectRoot: string;
     procedure LoadInitialProfiles;
@@ -615,7 +608,7 @@ begin
     SameText(Trim(AProfile.IniReadString('Extra', 'ProfileMode', '')), 'Windows');
 end;
 
-{ Oracle CommonTools.RemoveUnderline: '&&' -> '&', pojedinacni '&' se brise }
+{ Oracle CommonTools.RemoveUnderline: '&&' -> '&', single '&' is removed }
 function RemoveUnderline(const S: string): string;
 var
   i: Integer;
@@ -652,8 +645,8 @@ begin
   end;
 end;
 
-{ MakeAbsIconName iz originala (CommonTools): putanja -> u odnosu na
-  BaseDir; samo ime -> IconLibrary (i podfolderi) }
+{ MakeAbsIconName from the original (CommonTools): path -> relative to
+  BaseDir; name only -> IconLibrary (and subfolders) }
 function FindIconInLibrary(const Dir, AName: string; ADepth: Integer): string;
 var
   Rec: TSearchRec;
@@ -693,7 +686,8 @@ var
 begin
   Result := LoadBitmapFromFile(AFile, W, H, True);
   if Result <> nil then Exit;
-  { fallback: stari TPicture put }
+  if (ExtractFileExt(AFile) = '.ico') or (ExtractFileExt(AFile) = '.cur') then Exit;
+  { fallback: old TPicture path }
   Pic := TPicture.Create;
   try
     try
@@ -701,8 +695,8 @@ begin
     except
       Exit;
     end;
-    { .ico: izaberi sloj za ciljnu velicinu (najveci sloj 256px bi se
-      pri smanjenju na 16/32px isprugao) }
+    { .ico: choose the layer for the target size (the largest 256px layer
+      would stretch when scaled down to 16/32px) }
     if Pic.Graphic is TCustomIcon then
       TCustomIcon(Pic.Graphic).Current :=
         TCustomIcon(Pic.Graphic).GetBestIndexForSize(Types.Size(W, H));
@@ -717,8 +711,8 @@ begin
     DH := Round(SH * Scale);
     Result := Graphics.TBitmap.Create;
     Result.SetSize(W, H);
-    { providna pozadina umjesto clBtnFace kvadrata (maska se pravi
-      pri crtanju providnog grafika; Transparent=True je aktivira) }
+    { transparent background instead of clBtnFace square (the mask is built
+      while drawing the transparent graphic; Transparent=True enables it) }
     Result.Canvas.Brush.Style := bsClear;
     Result.Canvas.FillRect(0, 0, W, H);
     Result.Canvas.StretchDraw(Types.Rect((W - DW) div 2, (H - DH) div 2, (W - DW) div 2 + DW, (H - DH) div 2 + DH), Pic.Graphic);
@@ -756,7 +750,7 @@ begin
         end;
       end;
     end;
-    // podrazumijevana ikona: oracle koristi ImageList index 0 =
+    // default icon: oracle uses ImageList index 0 =
     // Icons.ini [Main] slot 1 (disk.gif, floppy)
     Result := IconSetImageFile('disk.gif');
   finally
@@ -819,13 +813,13 @@ var
 begin
   Root := FindProjectRoot;
   FProfilesDir := Root + 'Confs';
-  // 1) nase Confs folder pored programa (kao original: <BaseDir>\Confs)
+  // 1) our Confs folder next to the program (as in original: <BaseDir>\Confs)
   if DirectoryExists(FProfilesDir) then
   begin
     Count := LoadProfilesFromFolder(FProfilesDir, FProfiles);
     if Count > 0 then Exit;
   end;
-  // 2) postojeca D-Fend biblioteka ~/DOS/Confs (751 .prof kod korisnika)
+  // 2) existing D-Fend library ~/DOS/Confs (751 .prof files on the user's system)
   HomeDir := SysUtils.GetEnvironmentVariable('HOME');
   if HomeDir <> '' then
   begin
@@ -836,7 +830,7 @@ begin
       if Count > 0 then Exit;
     end;
   end;
-  // 3) demo profili (UI faza)
+  // 3) demo profiles (UI phase)
   FProfilesDir := Root + 'Confs';
   FreeProfiles(FProfiles);
   FProfiles := CreateDemoProfiles;
@@ -867,7 +861,7 @@ begin
 end;
 
 { RenameProfFileOnRenamingProfile (oracle ModernProfileEditorBaseFrame):
-  ako se ime profila razlikuje od imena .prof fajla, fajl se preimenuje }
+  if the profile name differs from the .prof filename, the file is renamed }
 procedure TMainForm.RenameProfileFileIfNeeded(P: TGameProfile);
 var
   SafeName, NewFile: string;
@@ -894,7 +888,7 @@ begin
 end;
 
 { CreateConfFilesForProfiles (oracle GameDB.CreateConfFilesOnSave):
-  pri snimanju profila pise i <ime>.conf pored .prof fajla }
+  when saving a profile, also writes <name>.conf next to the .prof file }
 procedure TMainForm.MaybeCreateConfFile(P: TGameProfile);
 begin
   if (PrgSetup = nil) or (not PrgSetup.CreateConfFilesForProfiles) then Exit;
@@ -904,7 +898,7 @@ begin
       P.GameExe, P.GameParameters,
       P.IniReadBool('Extra', 'CloseOnExit', False));
   except
-    // .conf je pomocni izlaz, ne smije rusiti snimanje profila
+    // .conf is an auxiliary output, it must not break saving the profile
   end;
 end;
 
@@ -914,7 +908,7 @@ begin
   try
     P.SaveToFile(P.ProfileFile);
   except
-    // snimanje u pozadini ne smije rusiti program
+    // background saving must not crash the program
   end;
   MaybeCreateConfFile(P);
 end;
@@ -937,8 +931,8 @@ begin
   FProfiles := TList.Create;
   FIconCache := TStringList.Create;
   FWindowsProcs := TList.Create;
-  { Toolbar popup i na djeci panela (GTK2 pozadina panela ne prima
-    desni klik; dugmad/search su windowed kontrole) }
+  { Toolbar popup also on panel children (GTK2 panel background does not
+    receive right-click; buttons/search are windowed controls) }
   if PanelTop <> nil then
     for i := 0 to PanelTop.ControlCount - 1 do
       if not (PanelTop.Controls[i] is TEdit) then
@@ -953,17 +947,17 @@ begin
   if PrgSetup.FirstRun then
     Application.QueueAsyncCall(@FirstRunAsync, 0);
 
-  Col := GamesListView.Columns.Add; Col.Caption := 'Name'; Col.Width := 280;
-  Col := GamesListView.Columns.Add; Col.Caption := 'Genre'; Col.Width := 120;
-  Col := GamesListView.Columns.Add; Col.Caption := 'Developer'; Col.Width := 150;
-  Col := GamesListView.Columns.Add; Col.Caption := 'Publisher'; Col.Width := 150;
-  Col := GamesListView.Columns.Add; Col.Caption := 'Year'; Col.Width := 60;
-  Col := GamesListView.Columns.Add; Col.Caption := 'Favorite'; Col.Width := 70;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('ProfileEditorForm', 'Mounting.Label', 'Name'); Col.Width := 280;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('GameSetup', 'Genre', 'Genre'); Col.Width := 120;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('GameSetup', 'Developer', 'Developer'); Col.Width := 150;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('GameSetup', 'Publisher', 'Publisher'); Col.Width := 150;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('GameSetup', 'Year', 'Year'); Col.Width := 60;
+  Col := GamesListView.Columns.Add; Col.Caption := LangStr('GameSetup', 'Favorite', 'Favorite'); Col.Width := 70;
 
   FThumbs := TList.Create;
   FThumbFiles := TStringList.Create;
-  Col := SoundListView.Columns.Add; Col.Caption := 'Sound'; Col.Width := 300;
-  Col := VideoListView.Columns.Add; Col.Caption := 'Video'; Col.Width := 300;
+  Col := SoundListView.Columns.Add; Col.Caption := LangStr('ProfileEditorForm', 'SoundSheet', 'Sound'); Col.Width := 300;
+  Col := VideoListView.Columns.Add; Col.Caption := LangStr('LazDFend', 'Video', 'Video'); Col.Width := 300;
 
   GamesListView.OnCustomDrawItem := @GamesListCustomDrawItem;
   Application.OnIdle := @AppIdleScumm;
@@ -975,14 +969,14 @@ begin
   FBtnClose.Top := btnRun.Top;
   FBtnClose.Width := 75;
   FBtnClose.Height := btnRun.Height;
-  FBtnClose.Caption := 'Close';
+  FBtnClose.Caption := LangStr('LazDFend', 'Close', 'Close');
   FBtnClose.OnClick := @CloseButtonClick;
   SetBtnGlyph(FBtnClose, 'door_in.gif');
   PanelTop.OnPaint := @PanelTopPaint;
   PanelTop.OnResize := @PanelTopResize;
 
-  { Tray ikona (C1): popup po oracle TrayIconPopupMenu rasporedu
-    (Restore / Run / Recently started / Add grupa / Close) }
+  { Tray icon (C1): popup according to oracle TrayIconPopupMenu layout
+    (Restore / Run / Recently started / Add group / Close) }
   FTrayPopup := TPopupMenu.Create(Self);
   FTrayPopup.OnPopup := @TrayMenuPopup;
   FTrayRestoreItem := AddTrayItem(LangStr('TrayIconMenu', 'Restore', 'Restore'), 0);
@@ -1008,13 +1002,22 @@ begin
   SetMenuItemIcon(FTrayAddScummVMItem, 'scummvm.gif');
   SetMenuItemIcon(FTrayCloseItem, 'door_in.gif');
   FTrayIcon := TTrayIcon.Create(Self);
-  FTrayIcon.Hint := 'D-Fend Reloaded';
+  FTrayIcon.Hint := LangStr('LazDFend', 'LazDFend', 'Laz-D-Fend');
   FTrayIcon.PopupMenu := FTrayPopup;
   FTrayIcon.OnDblClick := @TrayDblClick;
   FTrayIcon.Visible := False;
-  if FileExists(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico') then
+  if FileExists(FindProgramDir + 'Resources' + PathDelim + 'LazDFend.ico') then
+  begin
+    Icon.LoadFromFile(FindProgramDir + 'Resources' + PathDelim + 'LazDFend.ico');
+    Application.Icon.Assign(Icon);
+    FTrayIcon.Icon.LoadFromFile(FindProgramDir + 'Resources' + PathDelim + 'LazDFend.ico');
+  end
+  else if FileExists(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico') then
+  begin
+    Icon.LoadFromFile(FindProgramDir + 'IconLibrary' + PathDelim + 'dosbox.ico');
     FTrayIcon.Icon.LoadFromFile(FindProgramDir + 'IconLibrary' +
       PathDelim + 'dosbox.ico');
+  end;
   FRecentGames := TStringList.Create;
   Application.AddOnMinimizeHandler(@AppMinimizeEvt);
   Application.OnShowHint := @AppShowHint;
@@ -1028,15 +1031,16 @@ begin
     Visible := False;
   end;
   CapturePageControl.OnChange := @CapturePageChange;
+  ScreenshotPaint.OnPaint := @ScreenshotBoxPaint;
   if (PrgSetup <> nil) and PrgSetup.RestorePreviewerCategory and
      (PrgSetup.PreviewerCategory >= 0) and
      (PrgSetup.PreviewerCategory < CapturePageControl.PageCount) then
     CapturePageControl.ActivePageIndex := PrgSetup.PreviewerCategory;
 
-  { Prije FillTree/RefreshList: ApplySettingsVisibility podesi velicinu
-    GameIconImageList (16/32/...) i tada bi prvi RefreshList ucitavao
-    ikonice u pogresnoj velicini pa bi ih drugi put cistio i ucitavao
-    ponovo. Ovako se lista puni samo jednom, vec u tacnoj velicini. }
+  { Before FillTree/RefreshList: ApplySettingsVisibility sets the size of
+    GameIconImageList (16/32/...) and then the first RefreshList would load
+    icons at the wrong size, so the second one would clear them and load them
+    again. This way the list is filled only once, already at the correct size. }
   ApplySettingsVisibility;
   FillTree;
   RefreshList;
@@ -1052,12 +1056,12 @@ begin
   LoadLinkFile('Links.txt', FOldNames, FOldLinks);
   RebuildOldGamesMenu;
   RestoreLastSelected;
-  SetStatus('Ready');
+  SetStatus(LangStr('LazDFend', 'Ready', 'Ready'));
 end;
 
-{ UI ikone iz IconSets/<IconSet> (oracle: UserIconLoader + Icons.ini);
-  razrjesavanje fajla (uklj. Classic fallback i dosbox.ico) je
-  centralizovano u DialogIconsUnit.IconSetImageFile. }
+{ UI icons from IconSets/<IconSet> (oracle: UserIconLoader + Icons.ini);
+  file resolution (incl. Classic fallback and dosbox.ico) is
+  centralized in DialogIconsUnit.IconSetImageFile. }
 function TMainForm.IconSetFile(const AName: string): string;
 begin
   Result := IconSetImageFile(AName);
@@ -1100,7 +1104,7 @@ procedure TMainForm.ApplyToolbarIcons;
 
 begin
   if PrgSetup = nil then Exit;
-  { Modern set, [Main] indeksi iz oracle Icons.ini:
+  { Modern set, [Main] indices from oracle Icons.ini:
     2=action_go (Run), 3=cog (Run setup), 4=add, 5=pencil (Edit),
     6=delete, 7=wrench (Setup), 18=icon_info (Help) }
   SetBtnGlyph(btnRun, 'action_go.gif');
@@ -1111,10 +1115,10 @@ begin
   SetBtnGlyph(btnSetup, 'wrench.gif');
   SetBtnGlyph(btnHelp, 'icon_info.gif');
 
-  { Meni ikonice po oracle MainUnit ImageIndex -> Icons.ini [Main] slot
+  { Menu icons by oracle MainUnit ImageIndex -> Icons.ini [Main] slot
     (index = slot-1): 1=action_go, 2=cog, 6=wrench, 7=door_in,
     9=folder_star, 11=folder, 13=folder_page, 15=page_copy,
-    16=dosbox (slot 17, ugradjena), 19=link, 21=page_down,
+    16=dosbox (slot 17, built-in), 19=link, 21=page_down,
     22=page_up, 37=scummvm, 41=wand, 42=folder_camera }
   SetMenuIcon(MenuFileImport, 'page_down.gif');
   SetMenuIcon(MenuFileExport, 'page_up.gif');
@@ -1197,15 +1201,15 @@ begin
   SetBtnGlyph(btnNotesCut, 'cut.gif');
   SetBtnGlyph(btnNotesCopy, 'page_copy.gif');
   SetBtnGlyph(btnNotesPaste, 'action_paste.gif');
-  SetBtnGlyph(btnNotesUndo, 'arrow_undo.gif'); // nema u setu -> caption 'Undo' ostaje
+  SetBtnGlyph(btnNotesUndo, 'arrow_undo.gif'); // not in the set -> caption 'Undo' remains
   BuildTreeIcons;
 end;
 
-{ I4: ikonice stabla grupa - oracle TreeView.Images = [Main] ImageList,
-  indeksi cvorova iz GameDBToolsUnit.InitTreeViewForGamesList:
-  All=8, Favorites=9, korijen kategorije/Emulation=12, list=10,
-  DOSBox=16, ScummVM=37, Windows=40. Lista se puni do 40 sa
-  praznim slotovima da indeksi budu oracleovi. }
+{ I4: group tree icons - oracle TreeView.Images = [Main] ImageList,
+  node indices from GameDBToolsUnit.InitTreeViewForGamesList:
+  All=8, Favorites=9, category root/Emulation=12, list=10,
+  DOSBox=16, ScummVM=37, Windows=40. The list is filled up to 40 with
+  empty slots so the indices match oracle. }
 procedure TMainForm.BuildTreeIcons;
 var
   i: Integer;
@@ -1247,8 +1251,8 @@ begin
       12: AddSlot('folder_magnify.gif');
       16: AddSlot('dosbox.gif');
       37: AddSlot('scummvm.gif');
-      { oracle slot 41 = ugradjena Windows ikona; nemamo fajl,
-        pa koristimo page_world kao najblize }
+      { oracle slot 41 = built-in Windows icon; we have no file,
+        so we use page_world as the closest }
       40: AddSlot('page_world.gif');
     else
       AddSlot('');
@@ -1259,11 +1263,11 @@ procedure TMainForm.ApplyMainGeometry;
 begin
   if PrgSetup = nil then Exit;
   { Oracle MainUnit: StartWindowSize 0=design, 1=restore last,
-    2=minimized, 3=maximized, 4=fullscreen bez okvira }
+    2=minimized, 3=maximized, 4=fullscreen without borders }
   case PrgSetup.StartWindowSize of
     0:
       begin
-        { legacy 'Minimize' polje (oracle ga je zamijenio StartWindowSize=2) }
+        { legacy 'Minimize' field (oracle replaced it with StartWindowSize=2) }
         if PrgSetup.MinimizeMain then WindowState := wsMinimized;
       end;
     1:
@@ -1377,7 +1381,7 @@ begin
   end;
 end;
 
-{ Oracle numeracija kolona (GameDBTools InitListViewForGamesList):
+{ Oracle column numbering (GameDBTools InitListViewForGamesList):
   0=Name, 1=Setup, 2=Genre, 3=Developer, 4=Publisher, 5=Year,
   6=Language, 7=Notes, 8=Number of starts }
 function ColNrForCaption(const ACaption: string): Integer;
@@ -1424,19 +1428,19 @@ begin
     O := O + Chr(Ord('0') + Length(O) + 1);
   while Length(V) < 8 do
     V := V + '1';
-  { Oracle InitListViewForGamesList: kolone se grade iznova -
-    Name uvijek; bez ShowExtraInfo samo Name+Setup, sa njim
-    vidljive kolone po ColOrder/ColVisible }
+  { Oracle InitListViewForGamesList: columns are rebuilt from scratch -
+    Name always; without ShowExtraInfo only Name+Setup, with it
+    visible columns according to ColOrder/ColVisible }
   GamesListView.Columns.BeginUpdate;
   try
     GamesListView.Columns.Clear;
     C := GamesListView.Columns.Add;
-    C.Caption := 'Name';
+    C.Caption := LangStr('ProfileEditorForm', 'Mounting.Label', 'Name');
     C.Width := 300;
     if not PrgSetup.ShowExtraInfo then
     begin
       C := GamesListView.Columns.Add;
-      C.Caption := 'Setup';
+      C.Caption := LangStr('ProfileEditorForm', 'Setup', 'Setup');
       C.Width := 60;
     end
     else
@@ -1450,7 +1454,7 @@ begin
         else if O[i] in ['a'..'z'] then
           Nr := Ord(O[i]) - Ord('a') + 10;
         if Nr < 1 then Continue;
-        if Nr > 8 then Continue; // user kolone kod nas nemaju model
+        if Nr > 8 then Continue; // user columns have no model in our implementation
         if V[Nr] = '0' then Continue;
         C := GamesListView.Columns.Add;
         C.Caption := ColCaptionForNr(Nr);
@@ -1466,7 +1470,7 @@ begin
   finally
     GamesListView.Columns.EndUpdate;
   end;
-  { sirine: ColWidths[0]=Name, ColWidths[Nr]=kolona Nr (oracle format) }
+  { widths: ColWidths[0]=Name, ColWidths[Nr]=column Nr (oracle format) }
   St := TStringList.Create;
   try
     St.Delimiter := ';';
@@ -1511,8 +1515,8 @@ begin
   end;
 end;
 
-{ Legacy system tray na GNOME-u ne postoji (ikona bi bila nevidljiva,
-  a prozor sakriven bez nacina da se vrati) - tu ne skrivamo u tray }
+{ Legacy system tray does not exist on GNOME (the icon would be invisible,
+  and the window hidden with no way to restore it) - there we do not hide to tray }
 function TMainForm.TrayAvailable: Boolean;
 var
   Desk: string;
@@ -1556,8 +1560,8 @@ begin
 end;
 
 type
-  { Oracle MiniRunFormUnit: modalni izbor profila za pokretanje
-    (tray "Run..."), sa filterom po podstringu imena. }
+  { Oracle MiniRunFormUnit: modal profile selection for launching
+    (tray "Run..."), with a filter by name substring. }
   TMiniRunForm = class(TForm)
   private
     FMain: TMainForm;
@@ -1720,7 +1724,7 @@ var
   M: TMenuItem;
   Rec: TStringList;
 begin
-  { oracle TrayIconPopupMenuPopup: aktivni mini-run dijalog se zatvara }
+  { oracle TrayIconPopupMenuPopup: the active mini-run dialog is closed }
   if FActiveMiniRun <> nil then
     FActiveMiniRun.ModalResult := mrCancel;
   if FTrayRecentItem = nil then Exit;
@@ -1809,8 +1813,8 @@ begin
     TrySetColor(TreeView, PrgSetup.GamesTreeViewBackground, False);
     TrySetColor(TreeView, PrgSetup.GamesTreeViewFontColor, True);
 
-    { Oracle: report/list small ikonice su 16px (ListviewImageList);
-      IconSize (32/64/128/256) vazi samo za icon mod }
+    { Oracle: report/list small icons are 16px (ListviewImageList);
+      IconSize (32/64/128/256) applies only to icon mode }
     S := UpperCase(Trim(PrgSetup.ILVS));
     if (S = 'ICONS') or (S = 'SCREENSHOTS') then
       NewSize := PrgSetup.IconSize
@@ -1919,7 +1923,7 @@ begin
   MenuViewTooltips.Checked := PrgSetup.TooltipsInGamesList;
   GamesListView.ShowHint := PrgSetup.TooltipsInGamesList;
 
-  { toolbar captions + Close dugme }
+  { toolbar captions + Close button }
   if FBtnClose <> nil then
     FBtnClose.Visible := PrgSetup.ShowToolbarButtonClose;
   if PrgSetup.ShowToolbarCaptions then
@@ -1932,10 +1936,10 @@ begin
   ApplyToolbarBackground;
 end;
 
-{ ToolbarBackground polje je kod oraclea ili boja ili fajl slike
-  (SetupFrameToolbar ToolbarImage); fajl ima prednost ako postoji }
-{ StartWithWindows: Linux .desktop autostart / Windows Run kljuc;
-  primjenjuje se pri cuvanju podešavanja (oracle paritet) }
+{ In oracle, the ToolbarBackground field is either a color or an image file
+  (SetupFrameToolbar ToolbarImage); the file takes precedence if it exists }
+{ StartWithWindows: Linux .desktop autostart / Windows Run key;
+  applied when saving settings (oracle parity) }
 procedure TMainForm.ApplyStartWithWindows;
 var
   Exe: string;
@@ -1974,7 +1978,7 @@ begin
     try
       Lines.Add('[Desktop Entry]');
       Lines.Add('Type=Application');
-      Lines.Add('Name=D-Fend Reloaded');
+      Lines.Add('Name=Laz-D-Fend');
       Lines.Add('Exec=' + ExecLine);
       Lines.Add('X-GNOME-Autostart-enabled=true');
       Lines.SaveToFile(AutoFile);
@@ -2137,9 +2141,9 @@ begin
 end;
 
 
-{ Faza H: natpisi menija i toolbar dugmadi iz trenutnog
-  jezika (Lang/*.ini, oracle [Menu] ključevi); defaulti su
-  trenutni engleski natpisi pa bez fajla ništa ne mijenja }
+{ Phase H: menu and toolbar button captions from the current
+  language (Lang/*.ini, oracle [Menu] keys); defaults are the
+  current English captions, so without a file nothing changes }
 procedure TMainForm.LoadMenuLanguage;
 
   procedure MI(Item: TMenuItem; const AKey, ADefault: string);
@@ -2280,7 +2284,7 @@ begin
   MI(MenuExtrasTranslation, 'Extras.TranslationEditor', '&Translation editor');
   MI(MenuExtrasTranslationDFendReloaded,
     'Extras.TranslationEditor.DFendReloaded',
-    'D-Fend Reloaded translation editor...');
+    'Laz-D-Fend translation editor...');
   MI(MenuExtrasTranslationDOSBox,
     'Extras.TranslationEditor.DOSBox', 'DOSBox translation editor...');
   MI(MenuExtrasCheckProfiles, 'Extras.CheckProfiles', 'Check profiles for not existing files...');
@@ -2314,6 +2318,18 @@ begin
   MI(MenuHelpContents, 'Help.HelpContent', '&Help contents');
   MI(MenuHelpUpdates, 'Help.SearchForUpdates', 'Check for &updates');
   MI(MenuHelpAbout, 'Help.About', '&About...');
+  MI(PopupRun, 'Popup.RunGame', 'Run &program');
+  MI(PopupRunSetup, 'Popup.RunSetup', 'Run &setup');
+  MI(PopupEdit, 'Popup.Edit', '&Edit...');
+  MI(PopupFavorite, 'Popup.MarkAsFavorite', 'Mark as &favorite');
+  MI(MenuExtrasPackages, 'Extras.PackageManager', 'Package manager...');
+  if btnNotesCut <> nil then btnNotesCut.Hint := LangStr('Global', 'Cut', 'Cut');
+  if btnNotesCopy <> nil then btnNotesCopy.Hint := LangStr('Global', 'Copy', 'Copy');
+  if btnNotesPaste <> nil then btnNotesPaste.Hint := LangStr('Global', 'Paste', 'Paste');
+  if SelectDirectoryDialog1 <> nil then
+    SelectDirectoryDialog1.Title := LangStr('Menu', 'File.Import.Folder.Caption', 'Select folder to import');
+  if OpenDialogExe <> nil then
+    OpenDialogExe.Title := LangStr('Global', 'ChooseFile', 'Choose file');
   if PopupOpenInEditor <> nil then
     PopupOpenInEditor.Caption :=
       LangStr('QuickStarter', 'Menu.OpenInTextEditor', 'Open in text editor');
@@ -2355,6 +2371,25 @@ begin
   MI(VidPopRename, 'ScreenshotPopup.Rename', '&Rename...');
   MI(VidPopDelete, 'ScreenshotPopup.Delete', '&Delete');
   MI(VidPopDeleteAll, 'ScreenshotPopup.DeleteAll', 'Delete &all');
+  TabScreenshots.Caption := LangStr('Capture', 'Screenshots', 'Screenshots');
+  TabSounds.Caption := LangStr('Capture', 'Sounds', 'Sounds');
+  TabVideos.Caption := LangStr('Capture', 'Videos', 'Videos');
+  TabNotes.Caption := LangStr('Capture', 'Notes', 'Notes');
+  TabData.Caption := LangStr('LazDFend', 'CaptureDataFiles', 'Data files');
+  if lblScreenshotsInfo <> nil then
+    lblScreenshotsInfo.Caption := LangStr('Capture', 'Screenshots.Info',
+      'You can save screenshots by pressing Ctrl+F5 in DOSBox.');
+  if lblSoundsInfo <> nil then
+    lblSoundsInfo.Caption := LangStr('Capture', 'Sounds.Info',
+      'You can start/stop sound recording by pressing Ctrl+F6 in DOSBox.');
+  if lblVideosInfo <> nil then
+    lblVideosInfo.Caption := LangStr('Capture', 'Videos.Info',
+      'You can start/stop video recording by pressing Ctrl+Alt+F5 in DOSBox.');
+  if lblDataInfo <> nil then
+    lblDataInfo.Caption := LangStr('LazDFend', 'NoFilesInDataFolder',
+      'No files in data folder (UI phase).');
+  if btnNotesUndo <> nil then
+    btnNotesUndo.Caption := LangStr('Global', 'Undo', 'Undo');
   if btnRun <> nil then btnRun.Caption := LangStr('Menu', 'Button.Run', 'Run');
   if btnRunSetup <> nil then btnRunSetup.Caption := LangStr('Menu', 'Button.RunSetup', 'Run setup');
   if btnAdd <> nil then btnAdd.Caption := LangStr('Menu', 'Button.Add', 'Add...');
@@ -2365,10 +2400,10 @@ begin
   if FBtnClose <> nil then FBtnClose.Caption := LangStr('Menu', 'Button.Close', 'Close');
   if lblSearch <> nil then lblSearch.Caption := LangStr('Global', 'Search', 'Search') + ':';
   RelayoutToolbarButtons;
-  { Oracle OldDeleteMenuItem semantika: u modernom rezimu (default)
-    Delete stavka je sakrivena a Uninstall nosi caption 'Delete...'
-    i precicu Del (toolbar dugme Delete tada radi uninstall);
-    u starom rezimu obje stavke su vidljive, Delete=Del,
+  { Oracle OldDeleteMenuItem semantics: in modern mode (default)
+    the Delete item is hidden and Uninstall has caption 'Delete...'
+    and shortcut Del (the toolbar Delete button then performs uninstall);
+    in old mode both items are visible, Delete=Del,
     Uninstall=Shift+Del. }
   if PrgSetup <> nil then
   begin
@@ -2419,9 +2454,9 @@ begin
   UpdateProfileAddMenus;
 end;
 
-{ Oracle LoadGUISetup deo: ScummVM stavke vidljive samo kad je ScummVM
-  putanja podesena, "other platform" samo kad ima definisanih emulatora;
-  podmeniji se pune iz WindowsBasedEmulators listi (Tag 4100+I). }
+{ Oracle LoadGUISetup part: ScummVM items visible only when the ScummVM
+  path is set, "other platform" only when there are defined emulators;
+  submenus are filled from WindowsBasedEmulators lists (Tag 4100+I). }
 procedure TMainForm.UpdateProfileAddMenus;
 var
   ScummVisible, OtherVisible: Boolean;
@@ -2462,8 +2497,8 @@ begin
   RebuildOther(FTrayAddOtherItem);
 end;
 
-{ Toolbar dugmad prate dužinu caption-a (prijevodi mogu biti duži
-  od engleskih, npr. njemački Hinzufügen/Bearbeiten) }
+{ Toolbar buttons follow caption length (translations can be longer
+  than the English ones, e.g. German Hinzufügen/Bearbeiten) }
 procedure TMainForm.RelayoutToolbarButtons;
 var
   Btns: array[0..7] of TBitBtn;
@@ -2501,8 +2536,8 @@ begin
     Exit;
   end;
 
-  { Search je desno poravnat; kad se prozor suzi, polje se skuplja da
-    ne bi prešlo preko toolbar dugmadi, a ispod minimuma se sakrije. }
+  { Search is right-aligned; when the window narrows, the field shrinks so
+    it does not overlap the toolbar buttons, and below the minimum it is hidden. }
   LabelW := Canvas.TextWidth(lblSearch.Caption) + 6;
   Space := PanelTop.ClientWidth - 8 - (RightEdge + 8) - LabelW - 4;
   EditW := 216;
@@ -2533,7 +2568,7 @@ begin
   if ShowFirstRunWizardDialog(Self) then
   begin
     LoadMenuLanguage;
-    SetStatus('First run settings saved.');
+    SetStatus(LangStr('LazDFend', 'FirstRunSettingsSaved', 'First run settings saved.'));
   end;
   PrgSetup.FirstRun := False;
   PrgSetup.Save;
@@ -2551,15 +2586,14 @@ begin
     end;
   UpdateCaptureLists;
   if SelectedProfile <> nil then
-    SetStatus('Captures for ' + SelectedProfile.Name + ': ' +
-      IntToStr(FThumbs.Count) + ' in ' + FCurrentCaptureDir)
+    SetStatus(Format(LangStr('LazDFend', 'CapturesForIn', 'Captures for %s: %s in %s'), [SelectedProfile.Name, IntToStr(FThumbs.Count), FCurrentCaptureDir]))
   else
-    SetStatus('test-captures: no profile selected');
+    SetStatus(LangStr('LazDFend', 'TestCapturesNoProfileSelected', 'test-captures: no profile selected'));
 end;
 
-{ I5 batch 17 self-test: struktura Profile menija, dinamicki "other
-  platform" podmeni, ScummVM vidljivost, Windows mod editora, setup
-  parametri, mini-run filter, IsDOSExe i StartWindowsFile. }
+{ I5 batch 17 self-test: Profile menu structure, dynamic "other
+  platform" submenu, ScummVM visibility, editor Windows mode, setup
+  parameters, mini-run filter, IsDOSExe and StartWindowsFile. }
 procedure TMainForm.TestProfileParityAsync(Data: PtrInt);
 var
   Results: TStringList;
@@ -2686,7 +2720,7 @@ begin
     Check('IsDOSExe text', not IsDOSExe(TmpDir + 'text.exe'));
     Check('IsDOSExe non EXE extension', not IsDOSExe(TmpDir + 'dos.bin'));
 
-    { Profile meni }
+    { Profile menu }
     Check('menu add-manually group', MenuProfileAddManually <> nil);
     Check('menu add-manually 4 items', MenuProfileAddManually.Count = 4);
     Check('menu add tag', MenuProfileAddManually.Items[0].Tag = 4001);
@@ -2697,7 +2731,7 @@ begin
     Check('menu import zip tag', MenuProfileImportZip.Tag = 1010);
     Check('menu download packages tag', MenuProfileDownloadPackages.Tag = 1011);
 
-    { dinamicki Other + ScummVM vidljivost }
+    { dynamic Other + ScummVM visibility }
     OldNames := TStringList.Create;
     OldNames.Assign(PrgSetup.WindowsBasedEmulatorsNames);
     OldScumm := PrgSetup.ScummVMPath;
@@ -2730,7 +2764,7 @@ begin
       OldNames.Free;
     end;
 
-    { Windows mod editora }
+    { Editor Windows mode }
     P := TGameProfile.Create;
     EF := TProfileEditorForm.Create(Self);
     try
@@ -2870,7 +2904,7 @@ begin
       MF.Free;
     end;
 
-    { Razdvajanje parametara }
+    { Parameter splitting }
     St := TStringList.Create;
     try
       AddCommandLineParams(St, 'a "b c" d');
@@ -2880,7 +2914,7 @@ begin
       St.Free;
     end;
 
-    { Pokretanje Windows fajla (na Linuxu /bin/true) }
+    { Launching a Windows file (on Linux /bin/true) }
 {$IFDEF UNIX}
     S := '/bin/true';
     Check('windows run check valid', WindowsRunCheck(S) and (S = '/bin/true'));
@@ -2892,7 +2926,7 @@ begin
       TProcess(FWindowsProcs[0]).Free;
       FWindowsProcs.Delete(0);
     end;
-    { Additional program file: prazan ExtraExe pada na glavni exe }
+    { Additional program file: empty ExtraExe falls back to the main exe }
     P := TGameProfile.Create;
     try
       P.BaseDir := TmpDir;
@@ -2936,7 +2970,7 @@ begin
     end;
   if not Found then
   begin
-    SetStatus('test-run: profile not found: ' + FTestRunName);
+    SetStatus(Format(LangStr('LazDFend', 'TestRunProfileNotFound', 'test-run: profile not found: %s'), [FTestRunName]));
     Exit;
   end;
   if FTestRunSetup then
@@ -2951,7 +2985,7 @@ var
   Arg: string;
   WF: TWizardForm;
 begin
-  // Testni/preview rezim: LazDFend --test-form=editor|setup|wizard
+  // Test/preview mode: LazDFend --test-form=editor|setup|wizard
   if FTestShown then Exit;
   FTestShown := True;
   for i := 1 to ParamCount do
@@ -2970,11 +3004,11 @@ begin
       SetupClick(Self);
     end
     else if Arg = '--test-form=wizard' then AddWizardClick(Self)
-    else if Arg = '--test-form=wizard-prince' then
+    else if Arg = '--test-form=wizard-game' then
     begin
       WF := TWizardForm.Create(Self);
       try
-        WF.SetGameExe('/home/dasko/DOS/VirtualHD/prince/PRINCE.EXE');
+        WF.SetGameExe(ParamStr(2));
         WF.ShowModal;
       finally
         WF.Free;
@@ -3008,12 +3042,12 @@ begin
     else if Arg = '--test-form=mount' then
     begin
       if TProfileMountEditorForm.EditMount(Self, '.\VirtualHD\;Drive;C;false', 'DE', Arg) then
-        SetStatus('Mount: ' + Arg);
+        SetStatus(Format(LangStr('LazDFend', 'Mount', 'Mount: %s'), [Arg]));
     end
     else if Arg = '--test-captures' then
     begin
-      // async: realizacija TreeView-a poslije FormShow-a radi RefreshList
-      // i obrisala bi selekciju; selektuj tek kad se to slegne
+      // async: TreeView realization after FormShow triggers RefreshList
+      // and would clear the selection; select only once that settles
       Application.QueueAsyncCall(@TestCapturesAsync, 0);
     end
     else if Arg = '--test-profile-parity' then
@@ -3065,7 +3099,7 @@ var
       for K := 0 to FProfiles.Count - 1 do
       begin
         PP := TGameProfile(FProfiles[K]);
-        // originalni profili: vise vrijednosti odvojeno sa ';' (npr. Action;Adventure)
+        // original profiles: multiple values separated by ';' (e.g. Action;Adventure)
         R := ProfileFieldValue(PP, AKey);
         while R <> '' do
         begin
@@ -3128,9 +3162,9 @@ begin
     N := TreeView.Items.Add(nil, 'Favorites');
     N.ImageIndex := 9;
     N.SelectedIndex := 9;
-    { DefaultTreeFilter bitovi (oracle GameDBTools InitTreeViewForGamesList):
+    { DefaultTreeFilter bits (oracle GameDBTools InitTreeViewForGamesList):
       1 Genre, 2 Developer, 3 Publisher, 4 Year, 5 Language, 6 License,
-      7 Emulation type, 8 Recently played (kod nas bez polja - preskace se) }
+      7 Emulation type, 8 Recently played (no field in our implementation - skipped) }
     if Filter[1] <> '0' then AddFieldRoot('Genres', 'Genre');
     if Filter[2] <> '0' then AddFieldRoot('Developers', 'Developer');
     if Filter[3] <> '0' then AddFieldRoot('Publishers', 'Publisher');
@@ -3152,8 +3186,8 @@ begin
       Child.ImageIndex := 40;
       Child.SelectedIndex := 40;
     end;
-    { User groups: svaka linija je ime [ExtraInfo] polja profila;
-      djeca su razlicite vrijednosti tog polja (oracle GetKeyValueList) }
+    { User groups: each line is the name of a profile [ExtraInfo] field;
+      the children are the distinct values of that field (oracle GetKeyValueList) }
     if PrgSetup <> nil then
     begin
       Lines := TStringList.Create;
@@ -3206,8 +3240,8 @@ begin
     end;
   if N = nil then N := TreeView.Items[0];
   TreeView.Selected := N;
-  { Oracle pocinje sa zatvorenim grupama; prosiriti samo putanju
-    do selektovanog cvora (FullExpand bi otvorio sve grupe) }
+  { Oracle starts with groups collapsed; expand only the path
+    to the selected node (FullExpand would open all groups) }
   N := N.Parent;
   while N <> nil do
   begin
@@ -3216,8 +3250,8 @@ begin
   end;
 end;
 
-{ Vrijednost [ExtraInfo] polja profila po imenu (za tree filtere i
-  user grupe); nepoznata imena idu passthrough citanjem iz .prof }
+{ Value of a profile [ExtraInfo] field by name (for tree filters and
+  user groups); unknown names pass through by reading from .prof }
 function ProfileFieldValue(P: TGameProfile; const AKey: string): string;
 begin
   Result := '';
@@ -3234,7 +3268,7 @@ begin
   else Result := P.IniReadString('ExtraInfo', AKey, '');
 end;
 
-{ Vrijednosti polja mogu biti vise clanova odvojenih sa ';' }
+{ Field values can consist of multiple members separated by ';' }
 function ProfileHasValueToken(P: TGameProfile; const AKey,
   AToken: string): Boolean;
 var
@@ -3265,7 +3299,7 @@ begin
   end;
 end;
 
-{ Vrijednost za extra kolonu liste (oracle AddGameToList subitems) }
+{ Value for an extra list column (oracle AddGameToList subitems) }
 function ProfileColumnValue(P: TGameProfile; const ACaption: string): string;
 var
   S: string;
@@ -3309,7 +3343,7 @@ begin
     Result := 'DOSBox';
 end;
 
-{ (TreeFilterGenre zamijenjen Root/Sub logikom u RefreshList, B3) }
+{ (TreeFilterGenre replaced by Root/Sub logic in RefreshList, B3) }
 
 procedure TMainForm.RefreshList;
 var
@@ -3360,7 +3394,7 @@ begin
         else if SameText(RootText, 'Emulation type') then
           FiltOK := SameText(ProfileEmulationType(P), SubText)
         else
-          { user grupa: root caption je ime [ExtraInfo] polja }
+          { user group: root caption is the name of the [ExtraInfo] field }
           FiltOK := ProfileHasValueToken(P, RootText, SubText);
         if not FiltOK then Continue;
       end;
@@ -3380,7 +3414,7 @@ begin
   finally
     GamesListView.Items.EndUpdate;
   end;
-  StatusBar.Panels[0].Text := Format('%d game(s)', [GamesListView.Items.Count]);
+  StatusBar.Panels[0].Text := Format(LangStr('LazDFend', 'StatusGameCount', '%d game(s)'), [GamesListView.Items.Count]);
   UpdateCaptureLists;
 end;
 
@@ -3401,10 +3435,10 @@ begin
   Close;
 end;
 
-{ S1: Help contents - oracle otvara HTML Help (.chm iz Help/English
-  ili Help/German); mi otvaramo Index.html iz istog izvora u
-  defaultnom browseru. Za ostale jezike fallback na English
-  (oracle i salje samo English i German help). }
+{ S1: Help contents - oracle opens HTML Help (.chm from Help/English
+  or Help/German); we open Index.html from the same source in the
+  default browser. For other languages, fall back to English
+  (oracle only ships English and German help). }
 procedure TMainForm.OpenHelpPage(const APageFile: string);
 var
   LangBase, HelpFolder, IndexFile: string;
@@ -3422,11 +3456,7 @@ begin
         StringReplace(IndexFile, ' ', '%20', [rfReplaceAll])) then
       Exit;
   end;
-  ShowMessage('Help files could not be opened.' + LineEnding + LineEnding +
-    'The help pages are in the Help folder next to the program' +
-    ' (Help' + PathDelim + HelpFolder + PathDelim + APageFile + ').' +
-    LineEnding +
-    'Open that file in any web browser to read the manual.');
+  ShowMessage(Format(LangStr('LazDFend', 'HelpFilesCouldNotBeOpenedThe2', 'Help files could not be opened.[13][10][13][10]The help pages are in the Help folder next to the program (Help%s%s%s%s).[13][10]Open that file in any web browser to read the manual.'), [PathDelim, HelpFolder, PathDelim, APageFile]));
 end;
 
 procedure TMainForm.MenuHelpContentsClick(Sender: TObject);
@@ -3436,10 +3466,9 @@ end;
 
 procedure TMainForm.StubClick(Sender: TObject);
 begin
-  // UI faza: funkcionalnost dolazi kasnije, na nas nacin
-  SetStatus('Not yet implemented (UI phase): ' + TMenuItem(Sender).Caption);
-  ShowMessage('This part is not implemented yet.' + LineEnding +
-    'The current phase is the user interface. Functionality will be added later.');
+  // UI phase: functionality comes later, in our own way
+  SetStatus(Format(LangStr('LazDFend', 'NotYetImplementedUIPhase', 'Not yet implemented (UI phase): %s'), [TMenuItem(Sender).Caption]));
+  ShowMessage(LangStr('LazDFend', 'ThisPartIsNotImplementedYetThe', 'This part is not implemented yet.[13][10]The current phase is the user interface. Functionality will be added later.'));
 end;
 
 procedure TMainForm.SetupClick(Sender: TObject);
@@ -3459,21 +3488,21 @@ begin
     begin
       EditorMode := F.LanguageEditorMode;
       LoadMenuLanguage;
-      // Service akcije su direktno mijenjale .prof fajlove na disku;
-      // reloadaj listu da UI vidi nove vrijednosti
+      // Service actions directly modified .prof files on disk;
+      // reload the list so the UI sees the new values
       if F.ServiceChangedProfiles then
       begin
         FreeProfiles(FProfiles);
         FProfiles := TList.Create;
         LoadProfilesFromFolder(FProfilesDir, FProfiles);
       end;
-      // SetupForm je vec sacuvao u PrgSetup (btnOkClick); primijeni ovdje
+      // SetupForm has already saved into PrgSetup (btnOkClick); apply here
       ApplySettingsVisibility;
       ApplyToolbarIcons;
       ApplyStartWithWindows;
       FillTree;
       RefreshList;
-      SetStatus('Settings saved: ' + PrgSetup.FileName);
+      SetStatus(Format(LangStr('LazDFend', 'SettingsSaved', 'Settings saved: %s'), [PrgSetup.FileName]));
     end;
   finally
     F.Free;
@@ -3493,7 +3522,7 @@ begin
   begin
     FillTree;
     RefreshList;
-    SetStatus(Format('%d game(s) added from folder scan', [Added]));
+    SetStatus(Format(LangStr('LazDFend', 'StatusGamesAddedFromScan', '%d game(s) added from folder scan'), [Added]));
   end;
 end;
 
@@ -3503,7 +3532,7 @@ var
 begin
   S := '';
   if ShowIconManager(Self, S, '') then
-    SetStatus('Icon manager: selected ' + S);
+    SetStatus(Format(LangStr('LazDFend', 'IconManagerSelected', 'Icon manager: selected %s'), [S]));
 end;
 
 procedure TMainForm.EditMultipleClick(Sender: TObject);
@@ -3514,7 +3543,7 @@ var
 begin
   if (FProfiles = nil) or (FProfiles.Count = 0) then
   begin
-    ShowMessage('No profiles loaded.');
+    ShowMessage(LangStr('LazDFend', 'NoProfilesLoaded', 'No profiles loaded.'));
     Exit;
   end;
   P := SelectedProfile;
@@ -3533,8 +3562,7 @@ begin
             GamesListView.Selected := GamesListView.Items[i];
             Break;
           end;
-      SetStatus(IntToStr(F.ChangedProfiles.Count) +
-        ' profile(s) updated.');
+      SetStatus(Format(LangStr('LazDFend', 'ProfileSUpdated', '%s profile(s) updated.'), [IntToStr(F.ChangedProfiles.Count)]));
     end;
   finally
     F.Free;
@@ -3548,18 +3576,18 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    SetStatus('No game selected');
-    ShowMessage('Select a profile in the games list first.');
+    SetStatus(LangStr('LazDFend', 'NoGameSelected', 'No game selected'));
+    ShowMessage(LangStr('LazDFend', 'SelectAProfileInTheGamesList', 'Select a profile in the games list first.'));
     Exit;
   end;
   if ShowCreateShortcutDialog(Self, P) then
-    SetStatus('Shortcut created for: ' + P.Name);
+    SetStatus(Format(LangStr('LazDFend', 'ShortcutCreatedFor', 'Shortcut created for: %s'), [P.Name]));
 end;
 
 procedure TMainForm.ShortcutsClick(Sender: TObject);
 begin
   if ShowCreateShortcutsDialog(Self, FProfiles) then
-    SetStatus('Shortcuts created.');
+    SetStatus(LangStr('LazDFend', 'ShortcutsCreated', 'Shortcuts created.'));
 end;
 
 
@@ -3573,14 +3601,14 @@ var
 begin
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Install package';
-    Dlg.Filter := 'ZIP packages (*.zip)|*.zip|All files (*.*)|*.*';
+    Dlg.Title := LangStr('LazDFend', 'InstallPackage', 'Install package');
+    Dlg.Filter := LangStr('LazDFend', 'FilterZIPPackagesAll', 'ZIP packages (*.zip)|*.zip|All files (*.*)|*.*');
     if not Dlg.Execute then Exit;
     BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
     P := InstallGamePackage(Dlg.FileName, FProfilesDir, BaseDir, Err);
     if P = nil then
     begin
-      ShowMessage('Install failed: ' + Err);
+      ShowMessage(Format(LangStr('LazDFend', 'InstallFailed', 'Install failed: %s'), [Err]));
       Exit;
     end;
     FProfiles.Add(P);
@@ -3592,7 +3620,7 @@ begin
         GamesListView.Selected := GamesListView.Items[i];
         Break;
       end;
-    SetStatus('Installed package: ' + P.Name);
+    SetStatus(Format(LangStr('LazDFend', 'InstalledPackage', 'Installed package: %s'), [P.Name]));
   finally
     Dlg.Free;
   end;
@@ -3607,8 +3635,8 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    SetStatus('No game selected');
-    ShowMessage('Select a profile in the games list first.');
+    SetStatus(LangStr('LazDFend', 'NoGameSelected', 'No game selected'));
+    ShowMessage(LangStr('LazDFend', 'SelectAProfileInTheGamesList', 'Select a profile in the games list first.'));
     Exit;
   end;
   BaseDir := ExtractFilePath(ExcludeTrailingPathDelimiter(FProfilesDir));
@@ -3616,16 +3644,16 @@ begin
   ForceDirectories(PkgDir);
   Dlg := TSaveDialog.Create(Self);
   try
-    Dlg.Title := 'Create package';
-    Dlg.Filter := 'ZIP packages (*.zip)|*.zip';
+    Dlg.Title := LangStr('LazDFend', 'CreatePackage', 'Create package');
+    Dlg.Filter := LangStr('LazDFend', 'FilterZIPPackages', 'ZIP packages (*.zip)|*.zip');
     Dlg.DefaultExt := 'zip';
     Dlg.InitialDir := PkgDir;
     Dlg.FileName := MakeFileSysOKName(P.Name) + '.zip';
     if not Dlg.Execute then Exit;
     if CreateGamePackage(P, Dlg.FileName, Err) then
-      SetStatus('Package created: ' + Dlg.FileName)
+      SetStatus(Format(LangStr('LazDFend', 'PackageCreated', 'Package created: %s'), [Dlg.FileName]))
     else
-      ShowMessage('Creating package failed: ' + Err);
+      ShowMessage(Format(LangStr('LazDFend', 'CreatingPackageFailed', 'Creating package failed: %s'), [Err]));
   finally
     Dlg.Free;
   end;
@@ -3648,7 +3676,7 @@ begin
       begin
         FillTree;
         RefreshList;
-        SetStatus(IntToStr(Installed.Count) + ' package(s) installed.');
+        SetStatus(Format(LangStr('LazDFend', 'PackageSInstalled', '%s package(s) installed.'), [IntToStr(Installed.Count)]));
       end;
     end;
   finally
@@ -3673,13 +3701,13 @@ begin
     if not F.Execute then Exit;
     if F.SelectedTemplateFile = '' then Exit;
 
-    { Profil iz templatea: clone sa imenom templatea, sacuvaj kao novi
-      pa otvori u editoru (kao AddClick tok) }
+    { Profile from template: clone with the template name, save as new
+      then open in the editor (like the AddClick flow) }
     Src := TGameProfile.Create;
     try
       if not Src.LoadFromFile(F.SelectedTemplateFile) then
       begin
-        ShowMessage('Could not load template: ' + F.SelectedTemplateFile);
+        ShowMessage(Format(LangStr('LazDFend', 'CouldNotLoadTemplate', 'Could not load template: %s'), [F.SelectedTemplateFile]));
         Exit;
       end;
       NP := Src.Clone;
@@ -3692,7 +3720,7 @@ begin
     EF := TProfileEditorForm.Create(Self);
     try
       EF.Profile := NP;
-      EF.Caption := 'Add profile from template: ' + NP.Name;
+      EF.Caption := Format(LangStr('LazDFend', 'AddProfileFromTemplate', 'Add profile from template: %s'), [NP.Name]);
       if EF.ShowModal = mrOk then
       begin
         if NP.Name = '' then NP.Name := 'New game';
@@ -3701,11 +3729,11 @@ begin
           FProfiles.Add(NP);
           FillTree;
           RefreshList;
-          SetStatus('Profile saved: ' + NP.ProfileFile);
+          SetStatus(Format(LangStr('LazDFend', 'ProfileSaved', 'Profile saved: %s'), [NP.ProfileFile]));
         end
         else
         begin
-          ShowMessage('Could not save profile file in ' + FProfilesDir);
+          ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveProfileFileIn', 'Could not save profile file in %s'), [FProfilesDir]));
           NP.Free;
         end;
       end
@@ -3727,11 +3755,9 @@ begin
   R := CheckForProgramUpdate(FoundVer, Err);
   case R of
     urUpdateAvailable:
-      ShowMessage('A new version is available: ' + FoundVer + LineEnding +
-        'Current version: ' + LazDFendVersion + LineEnding +
-        '(Automatic installation is not available in this build.)');
+      ShowMessage(Format(LangStr('LazDFend', 'ANewVersionIsAvailableCurrentVersion', 'A new version is available: %s[13][10]Current version: %s[13][10](Automatic installation is not available in this build.)'), [FoundVer, LazDFendVersion]));
     urNoUpdatesAvailable:
-      ShowMessage('No updates available.');
+      ShowMessage(LangStr('UpdateCheck', 'Status.NoUpdates', 'No updates available.'));
   else
     ShowMessage(Err);
   end;
@@ -3739,10 +3765,7 @@ end;
 
 procedure TMainForm.AboutClick(Sender: TObject);
 begin
-  ShowMessage('D-Fend Reloaded - Lazarus edition (in development)' + LineEnding +
-    'UI replica of the original Delphi/VCL application.' + LineEnding +
-    'Bundled emulator: DOSBox Staging ' + BundledDOSBoxVersion + LineEnding +
-    'Current phase: interface / forms look.');
+  ShowMessage(Format(LangStr('LazDFend', 'LazDFendLazarusEditionInDevelopment', 'Laz-D-Fend - Lazarus edition (in development)[13][10]Reimplementation compatible with D-Fend Reloaded (GPLv3).[13][10]Bundled emulator: DOSBox Staging %s[13][10]Current phase: interface / forms look.'), [BundledDOSBoxVersion]));
 end;
 
 procedure TMainForm.AddClick(Sender: TObject);
@@ -3802,20 +3825,20 @@ begin
   if P.Name = '' then P.Name := 'New game';
   if not SaveProfileAsNew(P) then
   begin
-    ShowMessage('Could not save profile file in ' + FProfilesDir);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveProfileFileIn', 'Could not save profile file in %s'), [FProfilesDir]));
     Exit;
   end;
   FProfiles.Add(P);
   FillTree;
   RefreshList;
   SelectProfileInList(P);
-  SetStatus('Profile saved: ' + P.ProfileFile);
+  SetStatus(Format(LangStr('LazDFend', 'ProfileSaved', 'Profile saved: %s'), [P.ProfileFile]));
   Result := True;
 end;
 
-{ Oracle AddProfile: novi profil (ili kopija templatea) u editoru.
-  TemplateNr >= 0 ovdje nije podrzan - nasi sabloni idu kroz
-  TemplatesClick (menadzer sablona). }
+{ Oracle AddProfile: new profile (or template copy) in the editor.
+  TemplateNr >= 0 is not supported here - our templates go through
+  TemplatesClick (template manager). }
 procedure TMainForm.AddProfile(const ExeFile, Mode: string; TemplateNr: Integer);
 var
   P: TGameProfile;
@@ -3837,9 +3860,9 @@ begin
       F.PresetWindows := SameText(Mode, 'Windows');
       F.NewExeFile := ExeFile;
       if Mode = '' then
-        F.Caption := 'Add profile'
+        F.Caption := LangStr('LazDFend', 'AddProfile2', 'Add profile')
       else
-        F.Caption := 'Add ' + Mode + ' profile';
+        F.Caption := Format(LangStr('LazDFend', 'AddProfile', 'Add %s profile'), [Mode]);
       if F.ShowModal = mrOk then
         if SaveNewProfile(P) then
           P := nil;
@@ -3900,9 +3923,9 @@ begin
   end;
 end;
 
-{ Oracle GameDBToolsUnit.SelectProgramFile: bira program/data fajl sa
-  filterima po emulatoru ili po korisnickim interpreterima; vraca
-  relativnu putanju u odnosu na BaseDir. }
+{ Oracle GameDBToolsUnit.SelectProgramFile: selects a program/data file with
+  filters by emulator or by user interpreters; returns a
+  relative path with respect to BaseDir. }
 function TMainForm.SelectProgramFile(var FileName: string;
   const HintFirstFile, HintSecondFile: string;
   WindowsMode: Boolean; OtherEmulator: Integer): Boolean;
@@ -4100,7 +4123,7 @@ begin
         EF := TProfileEditorForm.Create(Self);
         try
           EF.Profile := P;
-          EF.Caption := 'Edit profile: ' + P.Name;
+          EF.Caption := Format(LangStr('LazDFend', 'EditProfile', 'Edit profile: %s'), [P.Name]);
           EF.ShowModal;
         finally
           EF.Free;
@@ -4117,11 +4140,11 @@ begin
             GamesListView.Selected := GamesListView.Items[i];
             Break;
           end;
-        SetStatus('Profile created: ' + P.ProfileFile);
+        SetStatus(Format(LangStr('LazDFend', 'ProfileCreated', 'Profile created: %s'), [P.ProfileFile]));
       end
       else
       begin
-        ShowMessage('Could not save profile file in ' + FProfilesDir);
+        ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveProfileFileIn', 'Could not save profile file in %s'), [FProfilesDir]));
         P.Free;
       end;
     end;
@@ -4140,7 +4163,7 @@ begin
   F := TProfileEditorForm.Create(Self);
   try
     F.Profile := P;
-    F.Caption := 'Edit profile: ' + P.Name;
+    F.Caption := Format(LangStr('LazDFend', 'EditProfile', 'Edit profile: %s'), [P.Name]);
     if F.ShowModal = mrOk then
     begin
       if (P.ProfileFile <> '') and (PrgSetup <> nil) and
@@ -4158,8 +4181,8 @@ begin
   end;
 end;
 
-{ Freedesktop trash (Linux) / recycle bin (Windows), kao oracle
-  ExtDeleteFile sa ftProfile bitom iz DeleteToRecycleBin. }
+{ Freedesktop trash (Linux) / recycle bin (Windows), like oracle
+  ExtDeleteFile with the ftProfile bit from DeleteToRecycleBin. }
 function TrashEscapePath(const S: string): string;
 var
   i: Integer;
@@ -4227,7 +4250,7 @@ begin
     Result := True;
     Exit;
   end;
-  { cross-device: kopiraj pa obriši izvor (rekurzivno za foldere) }
+  { cross-device: copy then delete the source (recursively for folders) }
   if FileExists(APath) then
   begin
     try
@@ -4254,11 +4277,11 @@ begin
   end
   else if DirectoryExists(APath) then
   begin
-    { folderi idu preko gio fallbacka ispod (rekurzivno kopiranje
-      za profile delete nije potrebno - .prof je fajl) }
+    { folders go through the gio fallback below (recursive copying
+      is not needed for profile delete - .prof is a file) }
   end;
   SysUtils.DeleteFile(InfoFile);
-  { fallback (npr. drugi filesystem): gio trash }
+  { fallback (e.g. another filesystem): gio trash }
   Proc := TProcess.Create(nil);
   try
     Proc.Executable := 'gio';
@@ -4328,7 +4351,7 @@ begin
   if P = nil then Exit;
   if SameText(Trim(P.ProfileMode), 'Windows') then
   begin
-    { oracle 4006 Windows grana: samo brisanje zapisa }
+    { oracle 4006 Windows branch: delete the entry only }
     DeleteClick(Self);
     Exit;
   end;
@@ -4340,7 +4363,7 @@ begin
     NotesMemo.Text := '';
     FillTree;
     RefreshList;
-    SetStatus('Profile uninstalled: ' + Nm);
+    SetStatus(Format(LangStr('LazDFend', 'ProfileUninstalled', 'Profile uninstalled: %s'), [Nm]));
   end;
 end;
 
@@ -4361,22 +4384,22 @@ begin
       FillTree;
       RefreshList;
       SelectProfileInList(P);
-      SetStatus('Profile created: ' + P.ProfileFile);
+      SetStatus(Format(LangStr('LazDFend', 'ProfileCreated', 'Profile created: %s'), [P.ProfileFile]));
     end
     else
     begin
-      ShowMessage('Could not save profile file in ' + FProfilesDir);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveProfileFileIn', 'Could not save profile file in %s'), [FProfilesDir]));
       P.Free;
     end;
   end;
   if F <> '' then
-    SetStatus('Image created: ' + F);
+    SetStatus(Format(LangStr('LazDFend', 'ImageCreated2', 'Image created: %s'), [F]));
 end;
 
 procedure TMainForm.ImageFromFolderClick(Sender: TObject);
 begin
   if ShowImageFromFolderDialog(Self) then
-    SetStatus('Image created.');
+    SetStatus(LangStr('LazDFend', 'ImageCreated', 'Image created.'));
 end;
 
 procedure TMainForm.ImageFromProfileClick(Sender: TObject);
@@ -4393,11 +4416,11 @@ begin
     FillTree;
     RefreshList;
     SelectProfileInList(P);
-    SetStatus('Profile created: ' + P.ProfileFile);
+    SetStatus(Format(LangStr('LazDFend', 'ProfileCreated', 'Profile created: %s'), [P.ProfileFile]));
   end
   else
   begin
-    ShowMessage('Could not save profile file in ' + FProfilesDir);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveProfileFileIn', 'Could not save profile file in %s'), [FProfilesDir]));
     P.Free;
   end;
 end;
@@ -4452,7 +4475,7 @@ end;
 procedure TMainForm.ExtractImageClick(Sender: TObject);
 begin
   if ShowExtractImageDialog(Self) then
-    SetStatus('Image extracted.');
+    SetStatus(LangStr('LazDFend', 'ImageExtracted', 'Image extracted.'));
 end;
 
 procedure TMainForm.TransferClick(Sender: TObject);
@@ -4467,7 +4490,7 @@ begin
     NotesMemo.Text := '';
     FillTree;
     RefreshList;
-    SetStatus('Profiles uninstalled');
+    SetStatus(LangStr('LazDFend', 'ProfilesUninstalled', 'Profiles uninstalled'));
   end;
 end;
 
@@ -4475,6 +4498,7 @@ procedure TMainForm.ShowInfoTextDialog(const ACaption: string;
   ALines: TStringList);
 var
   F: TForm;
+  Bottom: TPanel;
   Memo: TMemo;
   Btn: TBitBtn;
 begin
@@ -4485,6 +4509,11 @@ begin
     F.Position := poScreenCenter;
     F.Width := 640;
     F.Height := 460;
+    Bottom := TPanel.Create(F);
+    Bottom.Parent := F;
+    Bottom.Align := alBottom;
+    Bottom.Height := 44;
+    Bottom.BevelOuter := bvNone;
     Memo := TMemo.Create(F);
     Memo.Parent := F;
     Memo.Align := alClient;
@@ -4493,12 +4522,10 @@ begin
     Memo.ScrollBars := ssBoth;
     Memo.Lines.Assign(ALines);
     Btn := TBitBtn.Create(F);
-    Btn.Parent := F;
-    Btn.Left := 520;
-    Btn.Top := 408;
+    Btn.Parent := Bottom;
+    Btn.Align := alRight;
+    Btn.BorderSpacing.Around := 7;
     Btn.Width := 104;
-    Btn.Height := 30;
-    Btn.Anchors := [akRight, akBottom];
     Btn.Caption := LangStr('Global', 'OK', 'OK');
     Btn.ModalResult := mrOk;
     Btn.Default := True;
@@ -4509,9 +4536,9 @@ begin
   end;
 end;
 
-{ Oracle CheckGameDB (GameDBToolsUnit) pandan: po profilu
-  skuplja greske (prvi naslov pa uvlake), bez progress prozora
-  (status linija se azurira). }
+{ Oracle CheckGameDB (GameDBToolsUnit) equivalent: collects errors per
+  profile (first title then indented entries), without a progress window
+  (the status line is updated). }
 procedure TMainForm.CheckProfilesClick(Sender: TObject);
 var
   i, j: Integer;
@@ -4553,9 +4580,9 @@ begin
       end
       else
       begin
-        { DOSBox i Windows profili: exe + setup (oracle DOSBox
-          grana setup provjerava samo za DOSBOX: putanje - izgleda
-          kao oracle greska, ovdje provjeravamo uvijek) }
+        { DOSBox and Windows profiles: exe + setup (oracle DOSBox
+          branch checks setup only for DOSBOX: paths - seems like an oracle
+          bug, here we always check) }
         S := Trim(P.GameExe);
         if (S <> '') and (Copy(UpperCase(S), 1, 7) <> 'DOSBOX:') then
         begin
@@ -4634,8 +4661,7 @@ begin
 
       if (i mod 25) = 0 then
       begin
-        SetStatus('Checking profiles... ' + IntToStr(i + 1) +
-          ' / ' + IntToStr(FProfiles.Count));
+        SetStatus(Format(LangStr('LazDFend', 'CheckingProfiles', 'Checking profiles... %s / %s'), [IntToStr(i + 1), IntToStr(FProfiles.Count)]));
         Application.ProcessMessages;
       end;
     end;
@@ -4649,7 +4675,7 @@ begin
   finally
     Errors.Free;
   end;
-  SetStatus('Ready');
+  SetStatus(LangStr('LazDFend', 'Ready', 'Ready'));
 end;
 
 procedure TMainForm.DeleteClick(Sender: TObject);
@@ -4662,7 +4688,7 @@ begin
   if P = nil then Exit;
   ProfName := P.Name;
   ProfFile := P.ProfileFile;
-  { ftProfile bit (pozicija 3, enum 2) iz DeleteToRecycleBin }
+  { ftProfile bit (position 3, enum 2) from DeleteToRecycleBin }
   ToTrash := True;
   if PrgSetup <> nil then
   begin
@@ -4670,15 +4696,12 @@ begin
     S := S + Copy('1011110', Length(S) + 1, MaxInt);
     ToTrash := S[3] = '1';
   end;
-  MoveText := 'deleted permanently';
-  if ToTrash then MoveText := 'moved to the recycle bin';
+  MoveText := LangStr('LazDFend', 'DeletedPermanently', 'deleted permanently');
+  if ToTrash then MoveText := LangStr('LazDFend', 'MovedToRecycleBin', 'moved to the recycle bin');
   if (PrgSetup = nil) or PrgSetup.AskBeforeDelete then
   begin
-    if MessageDlg('Delete profile?',
-        'Remove "' + ProfName + '" from the list?' + LineEnding +
-        'The profile file will be ' +
-        MoveText +
-        ':' + LineEnding + ProfFile, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    if MessageDlg(LangStr('LazDFend', 'DeleteProfile', 'Delete profile?'),
+        Format(LangStr('LazDFend', 'RemoveFromTheListTheProfileFile', 'Remove "%s" from the list?[13][10]The profile file will be %s:[13][10]%s'), [ProfName, MoveText, ProfFile]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
       Exit;
   end;
   if (ProfFile <> '') and FileExists(ProfFile) then
@@ -4686,16 +4709,14 @@ begin
     if (PrgSetup <> nil) and PrgSetup.DeleteOnlyInBaseDir and
        (P.BaseDir <> '') and (not IsPathUnderDir(ProfFile, P.BaseDir)) then
     begin
-      MessageDlg('The profile file is outside the base folder and will ' +
-        'be kept on disk:' + LineEnding + ProfFile, mtWarning, [mbOK], 0);
+      MessageDlg(Format(LangStr('LazDFend', 'TheProfileFileIsOutsideTheBase', 'The profile file is outside the base folder and will be kept on disk:[13][10]%s'), [ProfFile]), mtWarning, [mbOK], 0);
     end
     else if ToTrash then
     begin
       FileOK := TrashPath(ProfFile);
       if not FileOK then
       begin
-        MessageDlg('Could not move the profile file to the recycle bin:' +
-          LineEnding + ProfFile, mtError, [mbOK], 0);
+        MessageDlg(Format(LangStr('LazDFend', 'CouldNotMoveTheProfileFileTo', 'Could not move the profile file to the recycle bin:[13][10]%s'), [ProfFile]), mtError, [mbOK], 0);
         Exit;
       end;
     end
@@ -4703,8 +4724,7 @@ begin
     begin
       if not SysUtils.DeleteFile(ProfFile) then
       begin
-        MessageDlg('Could not delete the profile file:' + LineEnding +
-          ProfFile, mtError, [mbOK], 0);
+        MessageDlg(Format(LangStr('LazDFend', 'CouldNotDeleteTheProfileFile', 'Could not delete the profile file:[13][10]%s'), [ProfFile]), mtError, [mbOK], 0);
         Exit;
       end;
     end;
@@ -4714,7 +4734,7 @@ begin
   NotesMemo.Text := '';
   FillTree;
   RefreshList;
-  SetStatus('Profile deleted: ' + ProfName);
+  SetStatus(Format(LangStr('LazDFend', 'ProfileDeleted', 'Profile deleted: %s'), [ProfName]));
 end;
 
 procedure TMainForm.CopyClick(Sender: TObject);
@@ -4730,11 +4750,11 @@ begin
     FProfiles.Add(C);
     FillTree;
     RefreshList;
-    SetStatus('Profile copied: ' + C.ProfileFile);
+    SetStatus(Format(LangStr('LazDFend', 'ProfileCopied', 'Profile copied: %s'), [C.ProfileFile]));
   end
   else
   begin
-    ShowMessage('Could not save copied profile file in ' + FProfilesDir);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveCopiedProfileFileIn', 'Could not save copied profile file in %s'), [FProfilesDir]));
     C.Free;
   end;
 end;
@@ -4773,13 +4793,13 @@ begin
         Inc(Added);
       end;
     end;
-    Temp.Clear; // objekti su preuzeti u FProfiles
+    Temp.Clear; // objects are owned by FProfiles
     FProfiles.Sort(@CompareProfilesByName);
     if Added > 0 then
       FProfilesDir := SelectDirectoryDialog1.FileName;
     FillTree;
     RefreshList;
-    SetStatus(Format('Imported %d profile(s) from %s', [Added, SelectDirectoryDialog1.FileName]));
+    SetStatus(Format(LangStr('LazDFend', 'StatusImportedProfiles', 'Imported %d profile(s) from %s'), [Added, SelectDirectoryDialog1.FileName]));
   finally
     Temp.Free;
   end;
@@ -4793,8 +4813,8 @@ var
 begin
   D := TOpenDialog.Create(Self);
   try
-    D.Title := 'Import DOSBox conf file(s)';
-    D.Filter := 'DOSBox configuration files (*.conf)|*.conf|All files (*.*)|*.*';
+    D.Title := LangStr('LazDFend', 'ImportDOSBoxConfFileS', 'Import DOSBox conf file(s)');
+    D.Filter := LangStr('LazDFend', 'FilterDOSBoxConfAll', 'DOSBox configuration files (*.conf)|*.conf|All files (*.*)|*.*');
     D.Options := D.Options + [ofAllowMultiSelect, ofFileMustExist];
     if not D.Execute then Exit;
     Added := 0;
@@ -4816,10 +4836,9 @@ begin
     end;
     FillTree;
     RefreshList;
-    SetStatus('Imported ' + IntToStr(Added) + ' conf profile(s), ' +
-      IntToStr(Failed) + ' failed');
+    SetStatus(Format(LangStr('LazDFend', 'ImportedConfProfileSFailed', 'Imported %s conf profile(s), %s failed'), [IntToStr(Added), IntToStr(Failed)]));
     if Failed > 0 then
-      MessageDlg(IntToStr(Failed) + ' conf file(s) could not be imported.',
+      MessageDlg(Format(LangStr('LazDFend', 'ConfFileSCouldNotBeImported', '%s conf file(s) could not be imported.'), [IntToStr(Failed)]),
         mtWarning, [mbOK], 0);
   finally
     D.Free;
@@ -4834,8 +4853,8 @@ var
 begin
   D := TOpenDialog.Create(Self);
   try
-    D.Title := 'Import D-Fend prof file(s)';
-    D.Filter := 'prof files (*.prof)|*.prof|All files (*.*)|*.*';
+    D.Title := LangStr('LazDFend', 'ImportProfileFileS', 'Import profile file(s)');
+    D.Filter := LangStr('Menu', 'File.Import.Prof.Filter', 'prof files (*.prof)|*.prof|All files (*.*)|*.*');
     D.Options := D.Options + [ofAllowMultiSelect, ofFileMustExist];
     if not D.Execute then Exit;
     Added := 0;
@@ -4857,10 +4876,9 @@ begin
     end;
     FillTree;
     RefreshList;
-    SetStatus('Imported ' + IntToStr(Added) + ' profile(s), ' +
-      IntToStr(Failed) + ' failed');
+    SetStatus(Format(LangStr('LazDFend', 'ImportedProfileSFailed', 'Imported %s profile(s), %s failed'), [IntToStr(Added), IntToStr(Failed)]));
     if Failed > 0 then
-      MessageDlg(IntToStr(Failed) + ' prof file(s) could not be imported.',
+      MessageDlg(Format(LangStr('LazDFend', 'ProfFileSCouldNotBeImported', '%s prof file(s) could not be imported.'), [IntToStr(Failed)]),
         mtWarning, [mbOK], 0);
   finally
     D.Free;
@@ -4870,23 +4888,23 @@ end;
 procedure TMainForm.MenuFileExportClick(Sender: TObject);
 begin
   if ShowExportListDialog(Self, FProfiles) then
-    SetStatus('Games list exported');
+    SetStatus(LangStr('LazDFend', 'GamesListExported', 'Games list exported'));
 end;
 
 procedure TMainForm.MenuFileCreateConfClick(Sender: TObject);
 begin
   if ShowCreateConfDialog(Self, FProfiles) then
-    SetStatus('Conf files created');
+    SetStatus(LangStr('LazDFend', 'ConfFilesCreated', 'Conf files created'));
 end;
 
-{ S5: .prof izabrane igre u eksternom tekst editoru
-  (Oracle OpenFileInEditor ekvivalent u glavnoj formi) }
+{ S5: selected game's .prof in an external text editor
+  (oracle OpenFileInEditor equivalent in the main form) }
 procedure TMainForm.AddScummVMClick(Sender: TObject);
 begin
   AddProfile('', 'ScummVM', -1);
 end;
 
-{ Oracle ViewConfFile: generisi conf pa otvori u tekst editoru }
+{ Oracle ViewConfFile: generate conf then open in the text editor }
 procedure TMainForm.ViewConfClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -4897,16 +4915,14 @@ begin
   TempPath := GetTempDir + 'lazdfend-viewconf.conf';
   if not WriteProfileConfEx(P, TempPath, P.ResolvePath(P.GameExe), '', False) then
   begin
-    ShowMessage('Could not create the DOSBox conf file for viewing.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotCreateTheDOSBoxConfFile', 'Could not create the DOSBox conf file for viewing.'));
     Exit;
   end;
   if not OpenFileInTextEditor(TempPath) then
-    ShowMessage('Could not open the conf file in a text editor.' +
-      LineEnding + LineEnding +
-      'Set a text editor path in Program options > Text editor.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheConfFileIn', 'Could not open the conf file in a text editor.[13][10][13][10]Set a text editor path in Program options > Text editor.'));
 end;
 
-{ Oracle ViewIniFile: temp scummvm ini iz profila pa u editor }
+{ Oracle ViewIniFile: temporary ScummVM ini from the profile then into the editor }
 procedure TMainForm.ViewScummVMIniClick(Sender: TObject);
 var
   P: TGameProfile;
@@ -4917,7 +4933,7 @@ begin
   if P = nil then Exit;
   if not ProfileIsScummVM(P) then
   begin
-    ShowMessage('The selected profile is not a ScummVM profile.');
+    ShowMessage(LangStr('LazDFend', 'TheSelectedProfileIsNotAScummVM', 'The selected profile is not a ScummVM profile.'));
     Exit;
   end;
   TempPath := GetTempDir + 'lazdfend-viewscummvm.ini';
@@ -4928,9 +4944,7 @@ begin
     Lines.Free;
   end;
   if not OpenFileInTextEditor(TempPath) then
-    ShowMessage('Could not open the ScummVM ini file in a text editor.' +
-      LineEnding + LineEnding +
-      'Set a text editor path in Program options > Text editor.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheScummVMIniFile', 'Could not open the ScummVM ini file in a text editor.[13][10][13][10]Set a text editor path in Program options > Text editor.'));
 end;
 
 procedure TMainForm.OpenPathInShell(const APath: string);
@@ -4944,12 +4958,12 @@ begin
     Proc.Parameters.Add(APath);
     Proc.Execute;
   except
-    ShowMessage('Opening the file or folder is not supported on this system.');
+    ShowMessage(LangStr('LazDFend', 'OpeningTheFileOrFolderIsNot', 'Opening the file or folder is not supported on this system.'));
   end;
   Proc.Free;
 {$ELSE}
   if ShellExecute(Handle, 'open', PChar(APath), nil, nil, SW_SHOW) <= 32 then
-    ShowMessage('Could not open:' + LineEnding + APath);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotOpen', 'Could not open:[13][10]%s'), [APath]));
 {$ENDIF}
 end;
 
@@ -4957,47 +4971,84 @@ procedure TMainForm.OpenFolderPath(const APath: string);
 begin
   if (APath = '') or not DirectoryExists(APath) then
   begin
-    ShowMessage('Folder not found:' + LineEnding + APath);
+    ShowMessage(Format(LangStr('LazDFend', 'FolderNotFound', 'Folder not found:[13][10]%s'), [APath]));
     Exit;
   end;
   OpenPathInShell(APath);
 end;
 
+procedure TMainForm.UpdateOpenFolderMenus;
+var
+  P: TGameProfile;
+  HasProgram, HasCapture, HasData: Boolean;
+begin
+  P := SelectedProfile;
+  HasProgram := False;
+  HasCapture := False;
+  HasData := False;
+  if P <> nil then
+  begin
+    HasProgram := (Trim(P.GameExe) <> '') or
+      (SameText(Trim(P.ProfileMode), 'ScummVM') and
+       (Trim(P.ScummVMGamePath) <> ''));
+    HasData := Trim(P.DataDir) <> '';
+    if Trim(P.CaptureDir) <> '' then
+      HasCapture := DirectoryExists(P.ResolvePath(P.CaptureDir));
+  end;
+
+  if MenuProfileOpenFolder <> nil then
+    MenuProfileOpenFolder.Enabled := HasProgram;
+  if MenuProfileOpenCaptureFolder <> nil then
+    MenuProfileOpenCaptureFolder.Enabled := HasCapture;
+  if MenuProfileOpenDataFolder <> nil then
+    MenuProfileOpenDataFolder.Enabled := HasData;
+  if PopupOpenFolder <> nil then
+    PopupOpenFolder.Enabled := HasProgram;
+  if PopupOpenCaptureFolder <> nil then
+    PopupOpenCaptureFolder.Enabled := HasCapture;
+  if PopupOpenDataFolder <> nil then
+    PopupOpenDataFolder.Enabled := HasData;
+end;
+
 procedure TMainForm.OpenProgramFolderClick(Sender: TObject);
 var
   P: TGameProfile;
+  Dir: string;
 begin
   P := SelectedProfile;
   if P = nil then Exit;
-  OpenFolderPath(ExtractFilePath(P.ResolvePath(P.GameExe)));
+  if SameText(Trim(P.ProfileMode), 'ScummVM') then
+    Dir := P.ResolvePath(P.ScummVMGamePath)
+  else
+    Dir := ExtractFilePath(P.ResolvePath(P.GameExe));
+  if Trim(Dir) = '' then Exit;
+  OpenFolderPath(Dir);
 end;
 
 procedure TMainForm.OpenCaptureFolderClick(Sender: TObject);
 var
   P: TGameProfile;
+  Dir: string;
 begin
   P := SelectedProfile;
   if P = nil then Exit;
-  if Trim(P.CaptureDir) = '' then
-  begin
-    ShowMessage('The selected profile has no capture folder.');
-    Exit;
-  end;
-  OpenFolderPath(P.ResolvePath(P.CaptureDir));
+  if Trim(P.CaptureDir) = '' then Exit;
+  Dir := P.ResolvePath(P.CaptureDir);
+  if not DirectoryExists(Dir) then Exit;
+  OpenPathInShell(Dir);
 end;
 
 procedure TMainForm.OpenDataFolderClick(Sender: TObject);
 var
   P: TGameProfile;
+  Dir: string;
 begin
   P := SelectedProfile;
   if P = nil then Exit;
-  if Trim(P.DataDir) = '' then
-  begin
-    ShowMessage('The selected profile has no data folder.');
-    Exit;
-  end;
-  OpenFolderPath(P.ResolvePath(P.DataDir));
+  if Trim(P.DataDir) = '' then Exit;
+  Dir := P.ResolvePath(P.DataDir);
+  if not DirectoryExists(Dir) then Exit;
+  OpenPathInShell(Dir);
 end;
 
 procedure TMainForm.PopupOpenInEditorClick(Sender: TObject);
@@ -5008,18 +5059,15 @@ begin
   if P = nil then Exit;
   if (P.ProfileFile = '') or not FileExists(P.ProfileFile) then
   begin
-    ShowMessage('Profile file not found:' + LineEnding +
-      P.ProfileFile);
+    ShowMessage(Format(LangStr('LazDFend', 'ProfileFileNotFound', 'Profile file not found:[13][10]%s'), [P.ProfileFile]));
     Exit;
   end;
   if not OpenFileInTextEditor(P.ProfileFile) then
-    ShowMessage('Could not open the profile in a text editor.' +
-      LineEnding + LineEnding +
-      'Set a text editor path in Program options > Text editor.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheProfileInA', 'Could not open the profile in a text editor.[13][10][13][10]Set a text editor path in Program options > Text editor.'));
 end;
 
 { S2: Rename All dialog (oracle RenameAllScreenshotsFormUnit,
-  forma gradjena u kodu) + RenameMediaFiles tok }
+  form built in code) + RenameMediaFiles flow }
 procedure TMainForm.RenameMediaWithDialog(AKind: TRenameFiles);
 
   function ShowDialog(var AExpr: string; var AAllProfiles: Boolean;
@@ -5126,8 +5174,8 @@ begin
   P := SelectedProfile;
   if not ShowDialog(Expr, AllProf, P = nil) then Exit;
   PrgSetup.RenameAllExpression := Expr;
-  { placeholder provjera unaprijed da se kod AllProfiles ne bi
-    greska prikazala po profilu }
+  { placeholder check upfront so that in AllProfiles an error
+    is not shown per profile }
   if Pos('%N', Expr) = 0 then
   begin
     ShowMessage(Format(LangStr('RenameAll', 'PlaceholderError',
@@ -5156,11 +5204,7 @@ begin
   else
   begin
     if P = nil then Exit;
-    if Trim(P.CaptureDir) = '' then
-    begin
-      ShowMessage('The selected profile has no capture folder.');
-      Exit;
-    end;
+    if Trim(P.CaptureDir) = '' then Exit;
     Folder := P.ResolvePath(P.CaptureDir);
     if not RenameAllFiles(Folder, Expr, P.Name, AKind, True, Err) then
       ShowMessage(Err)
@@ -5185,7 +5229,7 @@ begin
   RenameMediaWithDialog(rfVideos);
 end;
 
-{ I5 batch 4: media popup helperi i handleri (oracle
+{ I5 batch 4: media popup helpers and handlers (oracle
   ScreenshotMenuWork/SoundMenuWork/VideoMenuWork) }
 
 function CopyFileLocal(const ASrc, ADest: string): Boolean;
@@ -5260,7 +5304,7 @@ begin
     Result := True;
     Exit;
   end;
-  { ftMediaViewer=5 -> bit 6 u DeleteToRecycleBin (oracle ExtDeleteFile) }
+  { ftMediaViewer=5 -> bit 6 in DeleteToRecycleBin (oracle ExtDeleteFile) }
   ToTrash := True;
   if PrgSetup <> nil then
   begin
@@ -5273,7 +5317,7 @@ begin
   else
     Result := SysUtils.DeleteFile(APath);
   if not Result then
-    ShowMessage('Could not delete the file:' + LineEnding + APath);
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotDeleteTheFile', 'Could not delete the file:[13][10]%s'), [APath]));
 end;
 
 procedure TMainForm.RenameMediaFile(const AOldPath: string);
@@ -5290,12 +5334,11 @@ begin
   if SameText(NewPath, AOldPath) then Exit;
   if FileExists(NewPath) then
   begin
-    ShowMessage('A file with that name already exists:' + LineEnding + NewPath);
+    ShowMessage(Format(LangStr('LazDFend', 'AFileWithThatNameAlreadyExists2', 'A file with that name already exists:[13][10]%s'), [NewPath]));
     Exit;
   end;
   if not RenameFile(AOldPath, NewPath) then
-    ShowMessage('Could not rename the file:' + LineEnding + AOldPath +
-      LineEnding + 'to:' + LineEnding + NewPath)
+    ShowMessage(Format(LangStr('LazDFend', 'CouldNotRenameTheFileTo', 'Could not rename the file:[13][10]%s[13][10]to:[13][10]%s'), [AOldPath, NewPath]))
   else
     UpdateCaptureLists;
 end;
@@ -5305,11 +5348,7 @@ var
   D: TOpenDialog;
   Dest: string;
 begin
-  if FCurrentCaptureDir = '' then
-  begin
-    ShowMessage('The selected profile has no capture folder.');
-    Exit;
-  end;
+  if FCurrentCaptureDir = '' then Exit;
   D := TOpenDialog.Create(Self);
   try
     D.Title := ATitle;
@@ -5320,12 +5359,11 @@ begin
       ExtractFileName(D.FileName);
     if FileExists(Dest) then
     begin
-      ShowMessage('A file with that name already exists in the capture folder:' +
-        LineEnding + Dest);
+      ShowMessage(Format(LangStr('LazDFend', 'AFileWithThatNameAlreadyExists', 'A file with that name already exists in the capture folder:[13][10]%s'), [Dest]));
       Exit;
     end;
     if not CopyFileLocal(D.FileName, Dest) then
-      ShowMessage('Could not copy the file:' + LineEnding + D.FileName)
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotCopyTheFile', 'Could not copy the file:[13][10]%s'), [D.FileName]))
     else
       UpdateCaptureLists;
   finally
@@ -5351,7 +5389,7 @@ begin
     else
     begin
       D.Title := LangStr('Capture', 'SaveDialog.Title', 'Save file');
-      D.Filter := 'All files (*.*)|*.*';
+      D.Filter := LangStr('LazDFend', 'FilterAllFiles', 'All files (*.*)|*.*');
     end;
     if not D.Execute then Exit;
     if AAsImage then
@@ -5363,14 +5401,14 @@ begin
           Pic.SaveToFile(D.FileName);
         except
           if not CopyFileLocal(APath, D.FileName) then
-            ShowMessage('Could not save the file:' + LineEnding + D.FileName);
+            ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveTheFile', 'Could not save the file:[13][10]%s'), [D.FileName]));
         end;
       finally
         Pic.Free;
       end;
     end
     else if not CopyFileLocal(APath, D.FileName) then
-      ShowMessage('Could not save the file:' + LineEnding + D.FileName);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotSaveTheFile', 'Could not save the file:[13][10]%s'), [D.FileName]));
   finally
     D.Free;
   end;
@@ -5409,8 +5447,7 @@ begin
   if Enc <> '' then Enc := MakeAbsPath(Enc, PrgSetup.BaseDir);
   if (Enc = '') or not FileExists(Enc) then
   begin
-    ShowMessage('Wave encoder not configured or not found. ' +
-      'Set it in Program options > Wave encoder.');
+    ShowMessage(LangStr('LazDFend', 'WaveEncoderNotConfiguredOrNotFound', 'Wave encoder not configured or not found. Set it in Program options > Wave encoder.'));
     Exit;
   end;
   Params := StringReplace(Params, '%1', AWavPath, [rfReplaceAll]);
@@ -5456,7 +5493,7 @@ begin
       Proc.Execute;
     except
       on E: Exception do
-        ShowMessage('Could not start the wave encoder:' + LineEnding + E.Message);
+        ShowMessage(Format(LangStr('LazDFend', 'CouldNotStartTheWaveEncoder', 'Could not start the wave encoder:[13][10]%s'), [E.Message]));
     end;
     Proc.Free;
   finally
@@ -5499,7 +5536,7 @@ begin
       Pic.LoadFromFile(F);
       Clipboard.Assign(Pic);
     except
-      ShowMessage('Could not copy the image to the clipboard.');
+      ShowMessage(LangStr('LazDFend', 'CouldNotCopyTheImageToThe', 'Could not copy the image to the clipboard.'));
     end;
   finally
     Pic.Free;
@@ -5557,8 +5594,10 @@ end;
 
 procedure TMainForm.SndImportClick(Sender: TObject);
 begin
-  ImportMediaFile('Sound files (*.wav;*.mp3;*.ogg;*.mid;*.midi)|*.wav;*.mp3;*.ogg;*.mid;*.midi|All files (*.*)|*.*',
-    'Import sound file');
+  ImportMediaFile(
+    LangStr('LazDFend', 'ImportSoundFileFilter',
+      'Sound files (*.wav;*.mp3;*.ogg;*.mid;*.midi)|*.wav;*.mp3;*.ogg;*.mid;*.midi|All files (*.*)|*.*'),
+    LangStr('LazDFend', 'ImportSoundFileTitle', 'Import sound file'));
 end;
 
 procedure TMainForm.SndSaveClick(Sender: TObject);
@@ -5672,8 +5711,10 @@ end;
 
 procedure TMainForm.VidImportClick(Sender: TObject);
 begin
-  ImportMediaFile('Video files (*.avi;*.mpg;*.mpeg;*.wmv)|*.avi;*.mpg;*.mpeg;*.wmv|All files (*.*)|*.*',
-    'Import video file');
+  ImportMediaFile(
+    LangStr('LazDFend', 'ImportVideoFileFilter',
+      'Video files (*.avi;*.mpg;*.mpeg;*.wmv)|*.avi;*.mpg;*.mpeg;*.wmv|All files (*.*)|*.*'),
+    LangStr('LazDFend', 'ImportVideoFileTitle', 'Import video file'));
 end;
 
 procedure TMainForm.VidSaveClick(Sender: TObject);
@@ -5780,7 +5821,7 @@ begin
   RefreshList;
 end;
 
-{ Oracle RunCheck: True = nastavi pokretanje }
+{ Oracle RunCheck: True = continue launching }
 function TMainForm.CheckChecksumBeforeRun(P: TGameProfile;
   ASetup: Boolean): Boolean;
 var
@@ -5811,8 +5852,8 @@ begin
   end;
 end;
 
-{ Oracle WindowsProfileUnit.WindowsRunCheck: prazno ime, nepostojeci fajl
-  i DOS .EXE upozorenje (upozorenje ne prekida pokretanje). }
+{ Oracle WindowsProfileUnit.WindowsRunCheck: empty name, missing file
+  and DOS .EXE warning (the warning does not abort launching). }
 function TMainForm.WindowsRunCheck(var S: string): Boolean;
 var
   AbsPath: string;
@@ -5844,9 +5885,9 @@ begin
   Result := True;
 end;
 
-{ Pokretanje Windows programa. Na Windowsu admin varijanta ide kroz
-  AdminLauncher (ShellExecute); ostalo je TProcess (radi i na Linuxu za
-  testove). Vraca False uz Err kad se ne moze pokrenuti. }
+{ Launching a Windows program. On Windows the admin variant goes through
+  AdminLauncher (ShellExecute); the rest is TProcess (also works on Linux for
+  tests). Returns False with Err when it cannot be launched. }
 function TMainForm.StartWindowsFile(const FileName, Parameters: string;
   AsAdmin: Boolean; out Err: string): Boolean;
 var
@@ -5926,7 +5967,7 @@ begin
         (PrgSetup <> nil) and PrgSetup.OfferRunAsAdmin, Err) then
   begin
     AddRecentGame(P.Name);
-    SetStatus('Started Windows program: ' + S);
+    SetStatus(Format(LangStr('LazDFend', 'StartedWindowsProgram', 'Started Windows program: %s'), [S]));
     Result := True;
   end
   else
@@ -5941,9 +5982,9 @@ begin
   end;
 end;
 
-{ Oracle RunWindowssExtraFile: ExtraExe<N> = 'Ime;Putanja'; prazno ili bez
-  ';' pada na glavni GameExe/GameParameters. Checksum se za extra fajlove
-  ne provjerava (oracle RunCheck vraca True za RunExtraFile). }
+{ Oracle RunWindowssExtraFile: ExtraExe<N> = 'Name;Path'; empty or without
+  ';' falls back to the main GameExe/GameParameters. Checksum is not checked
+  for extra files (oracle RunCheck returns True for RunExtraFile). }
 function TMainForm.RunWindowsExtraFile(P: TGameProfile; Nr: Integer): Boolean;
 var
   S, T, Err: string;
@@ -5979,7 +6020,7 @@ begin
         (PrgSetup <> nil) and PrgSetup.OfferRunAsAdmin, Err) then
   begin
     AddRecentGame(P.Name);
-    SetStatus('Started Windows program: ' + S);
+    SetStatus(Format(LangStr('LazDFend', 'StartedWindowsProgram', 'Started Windows program: %s'), [S]));
     Result := True;
   end
   else
@@ -6003,7 +6044,7 @@ begin
   if P = nil then Exit;
   if (FScummProc <> nil) and FScummProc.Active then
   begin
-    SetStatus('ScummVM is already running: ' + P.Name);
+    SetStatus(Format(LangStr('LazDFend', 'ScummVMIsAlreadyRunning', 'ScummVM is already running: %s'), [P.Name]));
     Exit;
   end;
   FScummMinimizedByUs := False;
@@ -6015,7 +6056,7 @@ begin
   if LaunchScummVMProfile(P, Err, Proc) then
   begin
     FScummProc := Proc;
-    SetStatus('Started with ScummVM: ' + P.Name);
+    SetStatus(Format(LangStr('LazDFend', 'StartedWithScummVM', 'Started with ScummVM: %s'), [P.Name]));
     Result := True;
   end
   else
@@ -6036,16 +6077,14 @@ begin
   P := SelectedProfile;
   if P = nil then
   begin
-    SetStatus('No game selected');
-    ShowMessage('No game selected.' + LineEnding +
-      'Select a ScummVM profile in the games list first.');
+    SetStatus(LangStr('LazDFend', 'NoGameSelected', 'No game selected'));
+    ShowMessage(LangStr('LazDFend', 'NoGameSelectedSelectAScummVMProfile', 'No game selected.[13][10]Select a ScummVM profile in the games list first.'));
     Exit;
   end;
   if not ProfileIsScummVM(P) then
   begin
-    SetStatus('Not a ScummVM profile: ' + P.Name);
-    ShowMessage('"' + P.Name + '" is not a ScummVM profile.' + LineEnding +
-      'Its [Extra] ProfileMode is not ScummVM.');
+    SetStatus(Format(LangStr('LazDFend', 'NotAScummVMProfile', 'Not a ScummVM profile: %s'), [P.Name]));
+    ShowMessage(Format(LangStr('LazDFend', 'IsNotAScummVMProfileItsExtra', '"%s" is not a ScummVM profile.[13][10]Its [Extra] ProfileMode is not ScummVM.'), [P.Name]));
     Exit;
   end;
   LaunchSelectedScummVM(P);
@@ -6068,16 +6107,15 @@ var
   Proc: TProcess;
 begin
   Done := True;
-  { Silent update check na prvom idle-u, po podešavanju
-    (oracle RunUpdateCheckIfSetup); default je mode 0 = nikad }
+  { Silent update check on the first idle, according to the setting
+    (oracle RunUpdateCheckIfSetup); default is mode 0 = never }
   if not FStartupUpdateDone then
   begin
     FStartupUpdateDone := True;
     if ProgramUpdateDue then
     begin
       if CheckForProgramUpdate(FoundVer, Err) = urUpdateAvailable then
-        SetStatus('New version available: ' + FoundVer +
-          ' (Help | Check for updates)');
+        SetStatus(Format(LangStr('LazDFend', 'NewVersionAvailableHelpCheckForUpdates', 'New version available: %s (Help | Check for updates)'), [FoundVer]));
     end;
   end;
   if FMinimizedForDOSBox and (not DOSBoxProcessActive) then
@@ -6110,7 +6148,7 @@ begin
       if (PrgSetup <> nil) and PrgSetup.RestoreWhenWindowsGameCloses and
          (WindowState = wsMinimized) then
       begin
-        { oracle AppIdle: prozor se vraca tek poslije 5 sekundi }
+        { oracle AppIdle: the window returns only after 5 seconds }
         if Now - FWindowsMinimizedAt >= 5 / SecsPerDay then
         begin
           FWindowsMinimizedByUs := False;
@@ -6132,7 +6170,7 @@ begin
     FScummMinimizedByUs := False;
     FScummProc.Free;
     FScummProc := nil;
-    SetStatus('ScummVM closed');
+    SetStatus(LangStr('LazDFend', 'ScummVMClosed', 'ScummVM closed'));
   end;
 end;
 
@@ -6141,8 +6179,8 @@ begin
   RunGameProfile(SelectedProfile, False);
 end;
 
-{ Zajednicki dispatch po ProfileMode (tray/mini-run/dugmad):
-  ScummVM -> ScummVM, Windows -> Windows, inace DOSBox. }
+{ Shared dispatch by ProfileMode (tray/mini-run/buttons):
+  ScummVM -> ScummVM, Windows -> Windows, otherwise DOSBox. }
 function TMainForm.RunGameProfile(P: TGameProfile; RunSetup: Boolean): Boolean;
 var
   Err: string;
@@ -6150,9 +6188,8 @@ begin
   Result := False;
   if P = nil then
   begin
-    SetStatus('No game selected');
-    ShowMessage('No game selected.' + LineEnding +
-      'Select a profile in the games list first.');
+    SetStatus(LangStr('LazDFend', 'NoGameSelected', 'No game selected'));
+    ShowMessage(LangStr('LazDFend', 'NoGameSelectedSelectAProfileIn', 'No game selected.[13][10]Select a profile in the games list first.'));
     Exit;
   end;
   if ProfileIsScummVM(P) then
@@ -6170,20 +6207,19 @@ begin
   begin
     if P.SetupExe = '' then
     begin
-      SetStatus('No setup executable set for profile: ' + P.Name);
-      ShowMessage('This profile has no setup executable.' + LineEnding +
-        'Open the profile editor (Edit...) and set the setup file.');
+      SetStatus(Format(LangStr('LazDFend', 'NoSetupExecutableSetForProfile', 'No setup executable set for profile: %s'), [P.Name]));
+      ShowMessage(LangStr('LazDFend', 'ThisProfileHasNoSetupExecutableOpen', 'This profile has no setup executable.[13][10]Open the profile editor (Edit...) and set the setup file.'));
       Exit;
     end;
     if not CheckChecksumBeforeRun(P, True) then
     begin
-      SetStatus('Setup cancelled (checksum mismatch): ' + P.Name);
+      SetStatus(Format(LangStr('LazDFend', 'SetupCancelledChecksumMismatch', 'Setup cancelled (checksum mismatch): %s'), [P.Name]));
       Exit;
     end;
     if LaunchSetupProfile(P, Err) then
     begin
       MinimizeForDOSBoxStart;
-      SetStatus('Setup started with DOSBox Staging: ' + P.Name);
+      SetStatus(Format(LangStr('LazDFend', 'SetupStartedWithDOSBoxStaging', 'Setup started with DOSBox Staging: %s'), [P.Name]));
       Result := True;
     end
     else
@@ -6195,22 +6231,21 @@ begin
   end;
   if P.GameExe = '' then
   begin
-    SetStatus('No game executable set for profile: ' + P.Name);
-    ShowMessage('This profile has no game executable.' + LineEnding +
-      'Open the profile editor (Edit...) and set the main executable file.');
+    SetStatus(Format(LangStr('LazDFend', 'NoGameExecutableSetForProfile', 'No game executable set for profile: %s'), [P.Name]));
+    ShowMessage(LangStr('LazDFend', 'ThisProfileHasNoGameExecutableOpen', 'This profile has no game executable.[13][10]Open the profile editor (Edit...) and set the main executable file.'));
     Exit;
   end;
   if not CheckChecksumBeforeRun(P, False) then
   begin
-    SetStatus('Start cancelled (checksum mismatch): ' + P.Name);
+    SetStatus(Format(LangStr('LazDFend', 'StartCancelledChecksumMismatch', 'Start cancelled (checksum mismatch): %s'), [P.Name]));
     Exit;
   end;
   if LaunchProfile(P, Err) then
   begin
     AddRecentGame(P.Name);
     MinimizeForDOSBoxStart;
-    SetStatus('Started with DOSBox Staging: ' + P.Name +
-      ' (if nothing appears, see DOSBox output / errorlevel)');
+    SetStatus(Format(LangStr('LazDFend', 'StartedWithDOSBoxStagingDetails',
+      'Started with DOSBox Staging: %s (if nothing appears, see DOSBox output / errorlevel)'), [P.Name]));
     Result := True;
   end
   else
@@ -6254,8 +6289,8 @@ begin
   RefreshList;
 end;
 
-{ --- Capture tabovi: pandan UpdateScreenshotList/AddScreenshotsToList
-      iz originala (MainUnit.pas / GameDBToolsUnit.pas) --- }
+{ --- Capture tabs: counterpart of UpdateScreenshotList/AddScreenshotsToList
+      from the original (MainUnit.pas / GameDBToolsUnit.pas) --- }
 
 function CollectCaptureFiles(const Dir: string; const Exts: TStringList): TStringList;
 var
@@ -6284,9 +6319,9 @@ begin
   Result.Sort;
 end;
 
-{ Disk keš thumbnailova (oracle ScreenshotsCache: jedan cache fajl sa
-  ThumbnailCacheSize unosa, gate BinaryCache; kod nas folder sa PNG
-  fajlovima po MD5 ključu putanja|veličina|vrijeme|WxH) }
+{ On-disk thumbnail cache (oracle ScreenshotsCache: one cache file with
+  ThumbnailCacheSize entries, gated by BinaryCache; in our implementation a folder with PNG
+  files keyed by MD5 of path|size|time|WxH) }
 function ThumbCacheDir: string;
 begin
   Result := FindProgramDir + 'Cache' + PathDelim + 'thumbs' + PathDelim;
@@ -6442,12 +6477,16 @@ begin
   lblSoundsInfo.Visible := False;
   lblVideosInfo.Visible := False;
   FCurrentCaptureDir := '';
+  UpdateOpenFolderMenus;
   if P = nil then Exit;
 
   Dir := '';
   if Trim(P.CaptureDir) <> '' then
+  begin
     Dir := P.ResolvePath(P.CaptureDir);
-  FCurrentCaptureDir := Dir;
+    if DirectoryExists(Dir) then
+      FCurrentCaptureDir := Dir;
+  end;
 
   // Screenshots (png, jpg, jpeg, gif, bmp)
   Exts := TStringList.Create;
@@ -6471,7 +6510,7 @@ begin
     Exts.Free;
   end;
   lblScreenshotsInfo.Visible := FThumbs.Count = 0;
-  // visina paintboxa po redovima galerije (celija 176x140)
+  // paintbox height by gallery rows (cell 176x140)
   if FThumbs.Count = 0 then
     ScreenshotPaint.Height := 200
   else
@@ -6480,8 +6519,8 @@ begin
     if i < 1 then i := 1;
     ScreenshotPaint.Height := ((FThumbs.Count + i - 1) div i) * 140 + 8;
   end;
-  // TPaintBox je graphic kontrola: Repaint (sinhrono) jer se Invalidate
-  // poslije punjenja u FormShow izgleda izgubi prije prvog painta
+  // TPaintBox is a graphic control: use Repaint (synchronously) because Invalidate
+  // after filling in FormShow seems to get lost before the first paint
   ScreenshotPaint.Repaint;
 
   // Sounds (wav, mp3, ogg, mid, midi)
@@ -6523,24 +6562,17 @@ begin
   lblVideosInfo.Visible := VideoListView.Items.Count = 0;
 end;
 
-{ Galerija: PaintBox crta thumbnails u kolone 176x140
-  (GTK owner-draw ListBox/ListView is not called reliably, zato rucno) }
-procedure TScreenshotPanel.Paint;
-begin
-  inherited Paint;
-  if Owner is TMainForm then
-    TMainForm(Owner).ScreenshotBoxPaint(Self);
-end;
-
+{ Gallery: PaintBox draws thumbnails in columns of 176x140
+  (GTK owner-draw ListBox/ListView is not called reliably, hence manually) }
 procedure TMainForm.ScreenshotBoxPaint(Sender: TObject);
 var
   i, Cols, Col, Row, X, Y: Integer;
   Bmp: Graphics.TBitmap;
   CapStart: Integer;
-  Pnl: TScreenshotPanel;
+  Pnl: TPanel;
   Cnv: TCanvas;
 begin
-  Pnl := Sender as TScreenshotPanel;
+  Pnl := Sender as TPanel;
   Cnv := Pnl.Canvas;
   Cnv.Brush.Color := clWindow;
   Cnv.Font.Color := clWindowText;
@@ -6575,10 +6607,10 @@ begin
   FLastMouseY := Y;
 end;
 
-{ Oracle ekvivalent: CommonTools.OpenMediaFile + PlayVideoForm.
-  Windows kod nas: interni mediaplr.dll + ZMBV codec (InstallVideoCodec.exe)
-  postoji samo na Windowsu; na Linuxu "internal" = prvi nadjeni
-  vlc/mpv/ffplay/totem, "Default" = xdg-open, inace custom putanja. }
+{ Oracle equivalent: CommonTools.OpenMediaFile + PlayVideoForm.
+  Windows in our implementation: internal mediaplr.dll + ZMBV codec (InstallVideoCodec.exe)
+  exists only on Windows; on Linux "internal" = first found
+  vlc/mpv/ffplay/totem, "Default" = xdg-open, otherwise custom path. }
 procedure TMainForm.PlayMediaFile(const AFileName, ASetting, AKind,
   AIniKey: string);
 
@@ -6619,7 +6651,7 @@ var
 begin
   if not FileExists(AFileName) then
   begin
-    ShowMessage(AKind + ' file not found:' + LineEnding + AFileName);
+    ShowMessage(Format(LangStr('LazDFend', 'FileNotFound', '%s file not found:[13][10]%s'), [AKind, AFileName]));
     Exit;
   end;
   Player := '';
@@ -6641,7 +6673,7 @@ begin
     Player := MakeAbsPath(S, Base);
     if not FileExists(Player) then
     begin
-      ShowMessage(AKind + ' player not found:' + LineEnding + Player);
+      ShowMessage(Format(LangStr('LazDFend', 'PlayerNotFound', '%s player not found:[13][10]%s'), [AKind, Player]));
       Exit;
     end;
   end
@@ -6654,15 +6686,14 @@ begin
   end;
   if Player = '' then
   begin
-    ShowMessage('No ' + LowerCase(AKind) + ' player found.' + LineEnding +
-      'Install vlc/mpv/ffmpeg, or set a player path in Program options > Viewer programs.');
+    ShowMessage(Format(LangStr('LazDFend', 'NoPlayerFoundInstallVlcMpvFfmpeg', 'No %s player found.[13][10]Install vlc/mpv/ffmpeg, or set a player path in Program options > Viewer programs.'), [LowerCase(AKind)]));
     Exit;
   end;
   Proc := TProcess.Create(nil);
   try
     {$IFDEF UNIX}
-    { FPC 3.2 nema poRunAndFree: pokreni preko shella koji playera
-      pozadinski odvoji, pa cekaj samo shell (player poslije pripada init) }
+    { FPC 3.2 has no poRunAndFree: launch via a shell that detaches
+      the player in the background, then wait only for the shell (the player is then reparented to init) }
     Proc.Executable := '/bin/sh';
     Proc.Parameters.Add('-c');
     Proc.Parameters.Add('nohup "$1" "$2" >/dev/null 2>&1 &');
@@ -6675,11 +6706,10 @@ begin
     Proc.Parameters.Add(AFileName);
     {$ENDIF}
     Proc.Execute;
-    SetStatus('Playing ' + LowerCase(AKind) + ': ' + ExtractFileName(AFileName) +
-      ' (' + Player + ')');
+    SetStatus(Format(LangStr('LazDFend', 'Playing', 'Playing %s: %s (%s)'), [LowerCase(AKind), ExtractFileName(AFileName), Player]));
   except
     on E: Exception do
-      ShowMessage('Could not start ' + LowerCase(AKind) + ' player (' + Player + '): ' + E.Message);
+      ShowMessage(Format(LangStr('LazDFend', 'CouldNotStartPlayer', 'Could not start %s player (%s): %s'), [LowerCase(AKind), Player, E.Message]));
   end;
 end;
 
@@ -6744,30 +6774,30 @@ begin
   finally
     Exts.Free;
   end;
-  SetStatus('test-playvideo: no profile with videos found');
+  SetStatus(LangStr('LazDFend', 'TestPlayvideoNoProfileWithVideosFound', 'test-playvideo: no profile with videos found'));
 end;
 
 procedure TMainForm.TestDataReaderAsync(Data: PtrInt);
 var
   NM, GN, DV, PB, YR, NT: string;
 begin
-  if ShowTGDBDataReader(Self, 'Doom', '/tmp/opencode/tgdb-test/',
+  if ShowTGDBDataReader(Self, 'Doom', GetTempDir + 'lazdfend-tgdb-test/',
       NM, GN, DV, PB, YR, NT) then
-    SetStatus('test-datareader: ' + NM + ' | ' + GN + ' | ' + DV + ' | ' + PB + ' | ' + YR)
+    SetStatus(Format(LangStr('LazDFend', 'TestDatareader', 'test-datareader: %s | %s | %s | %s | %s'), [NM, GN, DV, PB, YR]))
   else
-    SetStatus('test-datareader: cancelled');
+    SetStatus(LangStr('LazDFend', 'TestDatareaderCancelled', 'test-datareader: cancelled'));
 end;
 
 procedure TMainForm.TestCreateConfAsync(Data: PtrInt);
 begin
   ShowCreateConfDialog(Self, FProfiles);
-  SetStatus('test-createconf done');
+  SetStatus(LangStr('LazDFend', 'TestCreateconfDone', 'test-createconf done'));
 end;
 
 procedure TMainForm.TestExportListAsync(Data: PtrInt);
 begin
   ShowExportListDialog(Self, FProfiles);
-  SetStatus('test-exportlist done');
+  SetStatus(LangStr('LazDFend', 'TestExportlistDone', 'test-exportlist done'));
 end;
 
 procedure TMainForm.ScreenshotDblClick(Sender: TObject);
@@ -6808,9 +6838,9 @@ begin
   end;
 end;
 
-{ I5 batch 9: dinamički podmeniji (Additional program files,
-  fajlovi u program/data folderu) - oracle MenuWork 3010+ i
-  AddDirToMenu semantika }
+{ I5 batch 9: dynamic submenus (Additional program files,
+  files in the program/data folder) - oracle MenuWork 3010+ and
+  AddDirToMenu semantics }
 
 function MaskAmp(const S: string): string;
 var
@@ -6985,7 +7015,7 @@ begin
   Result := False;
   DirN := IncludeTrailingPathDelimiter(ADir);
 
-  { podfolderi (max 20 + '(...)', dubina < 2) }
+  { subfolders (max 20 + '(...)', depth < 2) }
   Count := 0;
   if FindFirst(DirN + '*', faAnyFile, Rec) = 0 then
   try
@@ -7013,7 +7043,7 @@ begin
     SysUtils.FindClose(Rec);
   end;
 
-  { fajlovi: data folder = svi; program folder = samo dokumenti/slike }
+  { files: data folder = all; program folder = documents/images only }
   Count := 0;
   if FindFirst(DirN + '*', faAnyFile, Rec) = 0 then
   try
@@ -7180,7 +7210,7 @@ begin
           (Ext = '.1ST') or (Ext = '.INI') then
   begin
     if not OpenFileInTextEditor(Full) then
-      ShowMessage('Could not open the file in a text editor.');
+      ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheFileInA', 'Could not open the file in a text editor.'));
   end
   else if (Ext = '.WAV') or (Ext = '.MP3') or (Ext = '.OGG') or
           (Ext = '.MID') or (Ext = '.MIDI') then
@@ -7206,10 +7236,11 @@ begin
   try
     if P <> nil then
       for i := 1 to 9 do
-      begin
-        Names.Add(P.WWWNames[i]);
-        Links.Add(P.WWWLinks[i]);
-      end;
+        if Trim(P.WWWLinks[i]) <> '' then
+        begin
+          Names.Add(P.WWWNames[i]);
+          Links.Add(P.WWWLinks[i]);
+        end;
     EditCap := LangStr('Menu', 'Profile.SearchGame.EditLinks', 'Edit links');
     RebuildLinkMenu(MenuProfileWWW, Names, Links, @WWWLinkClick, True,
       EditCap, 'pencil.gif');
@@ -7281,7 +7312,7 @@ begin
      (Copy(UpperCase(S), 1, 8) <> 'HTTPS://') then
     S := 'http://' + S;
   if not OpenURL(S) then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.SearchLinkClick(Sender: TObject);
@@ -7300,7 +7331,7 @@ begin
     Exit;
   end;
   if not OpenLinkURL(TMenuItem(Sender).Hint, P.Name) then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.RebuildOldGamesMenu;
@@ -7332,13 +7363,13 @@ begin
   begin
     FOldGamesInfoShown := True;
     ShowMessage(LangStr('Messages', 'AbandonwareInfo',
-      'The website you want to open does not belong to the D-Fend Reloaded project.'));
+      'The website you want to open does not belong to the Laz-D-Fend project.'));
   end;
   if (Copy(UpperCase(S), 1, 7) <> 'HTTP://') and
      (Copy(UpperCase(S), 1, 8) <> 'HTTPS://') then
     S := 'http://' + S;
   if not OpenURL(S) then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.ScummVMGamesListClick(Sender: TObject);
@@ -7346,6 +7377,7 @@ var
   Descs: TStringList;
   Err: string;
   F: TForm;
+  Bottom: TPanel;
   Lst: TListBox;
   Btn: TBitBtn;
 begin
@@ -7365,16 +7397,20 @@ begin
       F.Position := poScreenCenter;
       F.Width := 560;
       F.Height := 420;
+      Bottom := TPanel.Create(F);
+      Bottom.Parent := F;
+      Bottom.Align := alBottom;
+      Bottom.Height := 44;
+      Bottom.BevelOuter := bvNone;
       Lst := TListBox.Create(F);
       Lst.Parent := F;
       Lst.Align := alClient;
       Lst.Items.Assign(Descs);
       Btn := TBitBtn.Create(F);
-      Btn.Parent := F;
-      Btn.Left := 448;
-      Btn.Top := 378;
+      Btn.Parent := Bottom;
+      Btn.Align := alRight;
+      Btn.BorderSpacing.Around := 7;
       Btn.Width := 104;
-      Btn.Height := 30;
       Btn.Caption := LangStr('Global', 'Close', 'Close');
       Btn.ModalResult := mrOk;
       SetBtnGlyph(Btn, 'door_in.gif');
@@ -7437,8 +7473,8 @@ begin
     end
     else
     begin
-      { DOSBox pravi OUTPUT.TXT (velika slova) - na Linuxu je to
-        razlicit fajl od Output.txt, pa trazimo case-insensitive }
+      { DOSBox creates OUTPUT.TXT (uppercase) - on Linux that is
+        a different file from Output.txt, so we search case-insensitively }
       FoundFile := '';
       if FindFirst(IncludeTrailingPathDelimiter(FTempDir) + '*',
           faAnyFile, Rec) = 0 then
@@ -7603,9 +7639,17 @@ procedure TMainForm.GamesSelectItem(Sender: TObject; Item: TListItem; Selected: 
 var
   P: TGameProfile;
 begin
-  if not Selected then Exit;
+  if not Selected then
+  begin
+    UpdateOpenFolderMenus;
+    Exit;
+  end;
   P := SelectedProfile;
-  if P = nil then Exit;
+  if P = nil then
+  begin
+    UpdateOpenFolderMenus;
+    Exit;
+  end;
   StatusBar.Panels[1].Text := P.Name + ' (' + IntToStr(P.Year) + ') - ' + P.GameExe;
   FUpdatingNotes := True;
   try
@@ -7726,8 +7770,8 @@ begin
   GamesListView.ShowHint := PrgSetup.TooltipsInGamesList;
 end;
 
-{ Tooltip nad listom (oracle ListViewInfoTip): ime, poznata polja,
-  WWW/License, prvih NoteLinesInTooltips linija beleške, DataDirInfo }
+{ Tooltip over the list (oracle ListViewInfoTip): name, known fields,
+  WWW/License, first NoteLinesInTooltips lines of the note, DataDirInfo }
 procedure TMainForm.AppShowHint(var HintStr: string; var CanShow: Boolean;
   var HintInfo: THintInfo);
 var
@@ -7831,8 +7875,8 @@ begin
   ApplyGamesListAppearance;
 end;
 
-{ Quick starter (oracle QuickStartFormUnit): nemodalni prozor; ponovni
-  klik na stavku menija ga zatvara. }
+{ Quick starter (oracle QuickStartFormUnit): non-modal window; clicking
+  the menu item again closes it. }
 procedure TMainForm.ViewQuickStarterClick(Sender: TObject);
 var
   Q: TQuickStartForm;
@@ -7916,7 +7960,7 @@ var
   Err: string;
 begin
   if LaunchDOSBoxPlain([], Err) then
-    SetStatus('DOSBox started')
+    SetStatus(LangStr('LazDFend', 'DOSBoxStarted', 'DOSBox started'))
   else
     ShowMessage(Err);
 end;
@@ -7926,7 +7970,7 @@ var
   Err: string;
 begin
   if LaunchDOSBoxPlain(['-startmapper'], Err) then
-    SetStatus('DOSBox keymapper started')
+    SetStatus(LangStr('LazDFend', 'DOSBoxKeymapperStarted', 'DOSBox keymapper started'))
   else
     ShowMessage(Err);
 end;
@@ -7948,14 +7992,14 @@ begin
       if FileExists(F) then
       begin
         if not OpenFileInTextEditor(F) then
-          ShowMessage('Could not open the DOSBox configuration file in a text editor.');
+          ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheDOSBoxConfigurationFile', 'Could not open the DOSBox configuration file in a text editor.'));
         Exit;
       end;
     end;
   finally
     Cands.Free;
   end;
-  ShowMessage('DOSBox configuration file not found in:' + LineEnding + Dir);
+  ShowMessage(Format(LangStr('LazDFend', 'DOSBoxConfigurationFileNotFoundIn', 'DOSBox configuration file not found in:[13][10]%s'), [Dir]));
 end;
 
 procedure TMainForm.OpenScummVMConfClick(Sender: TObject);
@@ -7965,11 +8009,11 @@ begin
   IniFile := ScummVMDefaultIniPath;
   if (IniFile = '') or not FileExists(IniFile) then
   begin
-    ShowMessage('ScummVM configuration file not found.');
+    ShowMessage(LangStr('LazDFend', 'ScummVMConfigurationFileNotFound', 'ScummVM configuration file not found.'));
     Exit;
   end;
   if not OpenFileInTextEditor(IniFile) then
-    ShowMessage('Could not open the ScummVM configuration file in a text editor.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheScummVMConfigurationFile', 'Could not open the ScummVM configuration file in a text editor.'));
 end;
 
 procedure TMainForm.ViewHistoryClick(Sender: TObject);
@@ -8001,12 +8045,12 @@ end;
 procedure TMainForm.MenuHelpHomepageClick(Sender: TObject);
 begin
   if not OpenURL('http://dfendreloaded.sourceforge.net/') then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
-{ Oracle Help > Forum (MenuWork 6009): otvara lokalnu help
-  stranicu HelpForum.html (sadrzi link na Vogons temu), kao i
-  ostale Help stavke preko OpenHelpPage. }
+{ Oracle Help > Forum (MenuWork 6009): opens the local help
+  page HelpForum.html (contains a link to the Vogons topic), like the
+  other Help items via OpenHelpPage. }
 procedure TMainForm.MenuHelpForumClick(Sender: TObject);
 begin
   OpenHelpPage('HelpForum.html');
@@ -8026,7 +8070,7 @@ begin
     6: URL := 'http://pain.scene.org/service_dosbox.php';
   end;
   if (URL = '') or not OpenURL(URL) then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.HelpDosBoxManualClick(Sender: TObject);
@@ -8037,10 +8081,10 @@ begin
   if FileExists(F) then
   begin
     if not OpenFileInTextEditor(F) then
-      ShowMessage('Could not open the DOSBox manual in a text editor.');
+      ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheDOSBoxManualIn', 'Could not open the DOSBox manual in a text editor.'));
     Exit;
   end;
-  ShowMessage('DOSBox manual not found:' + LineEnding + F);
+  ShowMessage(Format(LangStr('LazDFend', 'DOSBoxManualNotFound', 'DOSBox manual not found:[13][10]%s'), [F]));
 end;
 
 procedure TMainForm.HelpDosBoxIntroClick(Sender: TObject);
@@ -8068,29 +8112,29 @@ begin
   if (F <> '') and FileExists(F) then
   begin
     if not OpenFileInTextEditor(F) then
-      ShowMessage('Could not open the ScummVM readme in a text editor.');
+      ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheScummVMReadmeIn', 'Could not open the ScummVM readme in a text editor.'));
     Exit;
   end;
   if not OpenURL('http://www.scummvm.org/documentation.php') then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.HelpScummVMFAQClick(Sender: TObject);
 begin
   if not OpenURL('http://www.scummvm.org/faq.php') then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.HelpScummVMHomepageClick(Sender: TObject);
 begin
   if not OpenURL('http://www.scummvm.org/') then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.HelpScummVMCompatClick(Sender: TObject);
 begin
   if not OpenURL('http://www.scummvm.org/compatibility.php') then
-    ShowMessage('Could not open the browser.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotOpenTheBrowser', 'Could not open the browser.'));
 end;
 
 procedure TMainForm.StatisticsClick(Sender: TObject);
@@ -8182,7 +8226,7 @@ begin
       else
         Names.Objects[Idx] := TObject(PtrInt(PtrInt(Names.Objects[Idx]) + 1));
     end;
-    { sort imena po abecedi (brojaci prate) }
+    { sort names alphabetically (counters follow) }
     Idx := 0;
     while Idx < Names.Count - 1 do
     begin
@@ -8219,9 +8263,10 @@ var
   begin
     Result := TLabel.Create(F);
     Result.Parent := F;
+    Result.AutoSize := False;
     Result.Left := 12;
     Result.Top := ATop;
-    Result.Width := 456;
+    Result.Width := 596;
     Result.Height := AH;
     Result.WordWrap := True;
     Result.Caption := AText;
@@ -8230,28 +8275,28 @@ var
 begin
   F := TForm.Create(Self);
   try
-    F.Caption := LangStr('OperationMode', 'Caption', 'D-Fend Reloaded operation mode');
+    F.Caption := LangStr('OperationMode', 'Caption', 'Laz-D-Fend operation mode');
     F.BorderStyle := bsDialog;
     F.Position := poScreenCenter;
-    F.Width := 480;
-    F.Height := 252;
+    F.Width := 620;
+    F.Height := 260;
     MkLbl(LangStr('OperationMode', 'TopLabel',
       'Operation mode chosen during installation:') + ' ' +
       LangStr('OperationMode', 'OpMode.Portable', 'Portable mode'), 12, 20);
     MkLbl(LangStr('OperationMode', 'InfoDOSBoxRelative',
-      'DOSBox and games directories are stored relative to the D-Fend Reloaded folder (for portable use)'),
-      40, 52);
-    Lbl := MkLbl('', 100, 20);
-    Lbl.Caption := LangStr('OperationMode', 'PrgDir', 'Directory for D-Fend Reloaded program files') +
+      'DOSBox and games directories are stored relative to the Laz-D-Fend folder (for portable use)'),
+      40, 48);
+    Lbl := MkLbl('', 100, 36);
+    Lbl.Caption := LangStr('OperationMode', 'PrgDir', 'Directory for Laz-D-Fend program files') +
       ': ' + FindProgramDir;
-    Lbl := MkLbl('', 128, 20);
+    Lbl := MkLbl('', 142, 36);
     if PrgSetup <> nil then
       Lbl.Caption := LangStr('OperationMode', 'DataDir',
         'Directory for data files (games, profiles, settings, etc.)') +
         ': ' + PrgSetup.BaseDir;
     Btn := TBitBtn.Create(F);
     Btn.Parent := F;
-    Btn.Left := 364;
+    Btn.Left := 504;
     Btn.Top := 196;
     Btn.Width := 104;
     Btn.Height := 30;

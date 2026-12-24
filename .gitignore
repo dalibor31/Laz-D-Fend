@@ -1,11 +1,13 @@
-# Napomena: DOSBoxStaging/ se namjerno NE ignorise - bundlovani
-# emulator se drzi u folderu programa, kao u originalnom D-Fend-u.
-# Skidani arhivski paketi:
+# DOSBox Staging is a third-party runtime: keep it local (fetched with
+# tools/fetch-dosbox-staging.sh) and bundle it in release packages, not in Git.
+DOSBoxStaging/
+
+# Downloaded archive packages:
 *.tar.xz
 *.tar.gz
 *.zip
 
-# Lazarus/FPC build artefakti (bin/ je samo za finalne programe)
+# Lazarus/FPC build artifacts (bin/ is only for final programs)
 lib/
 build/
 bin/
@@ -20,18 +22,18 @@ LazDFend.exe
 *.lps
 *.bak
 
-# Lokalna podesavanja programa (prave se pri prvom Save-u)
+# Local program settings (created on the first Save)
 LazDFend.ini
 
-# Runtime pakovanje za Windows (DOSBox Staging + portable zip)
+# Windows runtime package (DOSBox Staging + portable zip)
 dist/
 
-# Win64 cross paketi (Debian fp-units-win-*, ~400MB; rekonstrukcija:
-# tools/setup-win64-cross.sh) - NE u /tmp, nestaje pri ciscenju
+# Win64 cross packages (Debian fp-units-win-*, ~400MB; reconstruction:
+# tools/setup-win64-cross.sh) - NOT in /tmp, it disappears when tmp is cleaned
 cross-win64/
 
-# Disk kes thumbnailova (runtime, pravi MakeThumbnail)
+# Disk thumbnail cache (runtime, created by MakeThumbnail)
 Cache/
 
-# ConfOpt liste (runtime, generated with oracle defaults if missing)
+# ConfOpt lists (runtime; generated with the defaults of the original D-Fend)
 Settings/

@@ -1,21 +1,21 @@
 unit GameProfileUnit;
 
-{ Model profila igre + .prof perzistencija kompatibilna sa originalnim
-  D-Fend Reloaded-om.
-  Originalni .prof je INI fajl (vidjeti GameDBUnit.pas, NR_* indeksi i
-  AddStringRec/AddBooleanRec/AddIntegerRec mapiranja):
+{ Game profile model + .prof persistence compatible with the original
+  D-Fend Reloaded.
+  The original .prof is an INI file (see GameDBUnit.pas, NR_* indices and
+  AddStringRec/AddBooleanRec/AddIntegerRec mappings):
     [ExtraInfo] Name, Genre, Developer, Publisher, Year, Favorite,
                 Notes, Language
     [Extra]     Exe, Setup, GameParameters, SetupParameters, DataDir,
-                autoexec, NrOfMounts, 0..9 (mount linije)
+                autoexec, NrOfMounts, 0..9 (mount lines)
     [sdl]       fullscreen, windowresolution, fullresolution, output
     [dosbox]    memsize, captures
     [cpu]       core, cycles
     [sblaster]  sbtype
-  Viselinijski stringovi (Notes, autoexec) kodiraju se kao u originalu:
-  karakteri < #32 postaju [ord] (npr. [13][10] za novi red).
-  Nepoznate sekcije/kljucevi iz ucitanog fajla se cuvaju (TMemIniFile)
-  i zapisuju nazad, pa round-trip ne gubi npr. [ScummVM] ili [glide]. }
+  Multiline strings (Notes, autoexec) are encoded as in the original:
+  characters < #32 become [ord] (e.g. [13][10] for a newline).
+  Unknown sections/keys from a loaded file are preserved (TMemIniFile)
+  and written back, so round-trip does not lose e.g. [ScummVM] or [glide]. }
 
 {$mode objfpc}{$H+}
 
@@ -24,8 +24,8 @@ interface
 uses
   Classes, SysUtils, IniFiles;
 
-{ Liste iz oracle GameDBUnit (DefaultValuesKeyboardLayout/Codepage),
-  punjene u combo boxove kao u oracle SetupFrameDOSBoxFormUnit. }
+{ Lists from oracle GameDBUnit (DefaultValuesKeyboardLayout/Codepage),
+  populated into combo boxes as in oracle SetupFrameDOSBoxFormUnit. }
 const
   DefaultValuesKeyboardLayout =
     'default,none,Albania (SQ),Albania (SQ448),Argentina (LA),Armenia (HY),Australia (US),Austria (DE),Austria (DE453),Azerbaijan (AZ),' +
@@ -50,7 +50,7 @@ const
     '1116 (Estonian),1117 (Latvian),1125 (Cyrillic Ukrainian),1131 (Cyrillic Belarusian),57781 (Hungarian),58152 (Cyrillic Kazakh with Euro),' +
     '58210 (Cyrillic Azeri Cyrillic),59234 (Cyrillic Tatar),59829 (Georgian),60258 (Cyrillic Azeri Latin),60853 (Georgian with capital letters),' +
     '61282 (Latvian and Russian "RusLat"),62306 (Cyrillic Uzbek)';
-  { ScummVM combo liste (oracle GameDBUnit DefaultValuesScummVM*) }
+  { ScummVM combo lists (oracle GameDBUnit DefaultValuesScummVM*) }
   DefaultValuesScummVMFilter =
     'No filtering. no scaling. Fastest (1x),No filtering. factor 2x. default for non 640x480 games (2x),No filtering. factor 3x (3x),2xSAI filter. factor 2x (2xsai),Enhanced 2xSAI filtering. factor 2x (super2xsai),' +
     'Less blurry than 2xSAI but slower. Factor 2x (supereagle),Doesn''t rely on blurring like 2xSAI. fast. Factor 2x (advmame2x),Doesn''t rely on blurring like 2xSAI. fast. Factor 3x (advmame3x),Very nice high quality filter but slow. Factor 2x (hq2x),' +
@@ -67,7 +67,7 @@ type
     FIni: TMemIniFile;
   public
     Name: string;
-    Icon: string; // [ExtraInfo] Icon (putanja ili ime fajla u IconLibrary)
+    Icon: string; // [ExtraInfo] Icon (path or file name in IconLibrary)
     Genre: string;
     Developer: string;
     Publisher: string;
@@ -87,20 +87,20 @@ type
     Machine: string;
     GlideEnabled: Boolean;
     Language: string;
-    CustomDOSBoxDir: string; // [dosbox] DOSBoxDirectory ('default' = globalni)
-    // DOSBox-0 vezivanje (oracle Game polja, GameDBUnit NR_*):
-    KeyboardLayout: string;       // [dos] keyboardlayout ('default' = globalna)
-    Codepage: string;             // [dos] codepage ('default' = globalni)
-    CustomKeyMappingFile: string; // [sdl] mapperfile ('default' = globalni)
-    CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = globalni)
-    CustomSettings: string;       // [Extra] CustomSettings (viselinijski, dekodiran)
+    CustomDOSBoxDir: string; // [dosbox] DOSBoxDirectory ('default' = global)
+    // DOSBox-0 binding (oracle Game fields, GameDBUnit NR_*):
+    KeyboardLayout: string;       // [dos] keyboardlayout ('default' = global)
+    Codepage: string;             // [dos] codepage ('default' = global)
+    CustomKeyMappingFile: string; // [sdl] mapperfile ('default' = global)
+    CustomDOSBoxLanguage: string; // [sdl] DOSBoxlanguage ('default' = global)
+    CustomSettings: string;       // [Extra] CustomSettings (multiline, decoded)
     LastOpenTab: Integer;         // [Extra] Tab (oracle NR_LastOpenTab, classic editor)
     ProfileMode: string;          // [Extra] ProfileMode (DOSBox/ScummVM/Windows)
-    // [Extra] ExtraExe<N> = 'Ime;Putanja', ExtraParameter<N> (oracle 0..49)
+    // [Extra] ExtraExe<N> = 'Name;Path', ExtraParameter<N> (oracle 0..49)
     ExtraPrgFile: array[0..49] of string;
     ExtraPrgFileParameter: array[0..49] of string;
-    // ScummVM (oracle GameDBUnit [ScummVM] sekcija; ScummVMUnit ih cita
-    // iz FIni passthrougha, ova polja su ogledalo za editor)
+    // ScummVM (oracle GameDBUnit [ScummVM] section; ScummVMUnit reads them
+    // from FIni passthrough, these fields are a mirror for the editor)
     ScummVMGameName: string;
     ScummVMGamePath: string;
     ScummVMGameZipFile: string;
@@ -134,7 +134,7 @@ type
     ScummVMExtraPath: string;
     ScummVMPlatform: string;
     ScummVMParameters: string;
-    // DOSBox extended sekcije (oracle GameDBUnit [vga]/[printer]/
+    // DOSBox extended sections (oracle GameDBUnit [vga]/[printer]/
     // [ne2000]/[Innova]/[render] TextModeLines)
     VGAChipset: string;
     VideoRam: Integer;
@@ -155,7 +155,7 @@ type
     InnovaRate: Integer;
     InnovaBase: string;
     InnovaQuality: Integer;
-    // DosBox / zvuk
+    // DosBox / sound
     Fullscreen: Boolean;
     WindowResolution: string;
     FullscreenResolution: string;
@@ -165,7 +165,7 @@ type
     Memory: string;
     SBType: string;
     Autoexec: string;
-    // [Extra] BootImage / Finalization / Override* / ExtraDirs i [dos] mis
+    // [Extra] BootImage / Finalization / Override* / ExtraDirs and [dos] mouse
     AutoexecBootImage: string;
     AutoexecFinalization: string;
     AutoexecOverridegamestart: Boolean;
@@ -173,17 +173,17 @@ type
     ExtraDirs: string;
     SwapMouseButtons: Boolean;
     Force2ButtonMouseMode: Boolean;
-    // Perzistencija
-    ProfileFile: string;   // puni put do .prof na disku ('' ako novi)
-    BaseDir: string;       // folder u odnosu na koji se relativne putanje rjesavaju
-    Mounts: TStringList;   // sirove mount linije iz [Extra] 0..9
+    // Persistence
+    ProfileFile: string;   // full path to .prof on disk ('' if new)
+    BaseDir: string;       // folder relative to which relative paths are resolved
+    Mounts: TStringList;   // raw mount lines from [Extra] 0..9
     constructor Create;
     destructor Destroy; override;
     function Clone: TGameProfile;
     function LoadFromFile(const AFileName: string): Boolean;
     function SaveToFile(const AFileName: string): Boolean;
     function ResolvePath(const APath: string): string;
-    // Pristup sacuvanim .prof vrijednostima (za DosBoxUnit, kao TGame polja u originalu)
+    // Access to stored .prof values (for DosBoxUnit, like TGame fields in the original)
     function IniReadString(const Section, Key, ADefault: string): string;
     function IniReadInteger(const Section, Key: string; ADefault: Integer): Integer;
     function IniReadBool(const Section, Key: string; ADefault: Boolean): Boolean;
@@ -191,17 +191,17 @@ type
 
   function CreateDemoProfiles: TList;
   procedure FreeProfiles(AList: TList);
-  { Ucituje sve *.prof iz foldera (sortirano po imenu fajla), vraca broj }
+  { Loads all *.prof from the folder (sorted by file name), returns the count }
   function LoadProfilesFromFolder(const ADir: string; AList: TList): Integer;
-  { ENCODE/DECODE po originalu (CommonTools StringListToString) }
+  { ENCODE/DECODE as in the original (CommonTools StringListToString) }
   function EncodeMultiline(const S: string): string;
   function DecodeMultiline(const S: string): string;
-  { Liste iz oracle GameDBUnit (DefaultValues* konstante gore):
-    split po zarezu; izbor po oracle FormShow logici }
+  { Lists from oracle GameDBUnit (DefaultValues* constants above):
+    split by comma; selection per oracle FormShow logic }
   procedure SplitCommaList(const S: string; Items: TStrings);
-  { Mode 0 = keyboard layout (tacno poklapanje ili kod u zagradama,
-    npr. 'US' -> 'US (US)'); Mode 1 = codepage (tacno ili prefiks
-    prije zgrade, npr. '852' -> '852 (Latin-2 ...)'). -1 ako nema. }
+  { Mode 0 = keyboard layout (exact match or code in parentheses,
+    e.g. 'US' -> 'US (US)'); Mode 1 = codepage (exact or prefix
+    before the parenthesis, e.g. '852' -> '852 (Latin-2 ...)'). -1 if none. }
   function ComboIndexForValue(Items: TStrings; const Value: string;
     AMode: Integer): Integer;
 
@@ -217,9 +217,9 @@ begin
   Result := ExtractFilePath(S);
 end;
 
-{ Originalni .prof fajlovi su ANSI (CP1252); LCL/GTK ocekuje UTF-8
-  (inace Pango upozorenja i pokvareni znaci). Ako string nije validan
-  UTF-8, konvertujemo ga CP1252 -> UTF-8. }
+{ Original .prof files are ANSI (CP1252); LCL/GTK expects UTF-8
+  (otherwise Pango warnings and corrupted characters). If the string is not valid
+  UTF-8, we convert it CP1252 -> UTF-8. }
 function FixUTF8(const S: string): string;
 var
   i, b, cp: Integer;
@@ -570,7 +570,7 @@ begin
   Result.Force2ButtonMouseMode := Force2ButtonMouseMode;
   Result.BaseDir := BaseDir;
   Result.Mounts.Assign(Mounts);
-  // ProfileFile namjerno ostaje '' - kopija mora dobiti novi fajl
+  // ProfileFile intentionally stays '' - a copy must get a new file
 end;
 
 function TGameProfile.IniReadString(const Section, Key, ADefault: string): string;
@@ -597,10 +597,10 @@ begin
     Result := FIni.ReadBool(Section, Key, ADefault);
 end;
 
-{ Na case-sensitive fajl sistemima (Linux) originalni Windows profili mogu
-  pogresno pisati velika/mala slova. Ako tacno ime ne postoji, pokusaj da
-  pronadjes stvarni zapis u roditeljskom folderu bez obzira na slova.
-  Ako nista ne pronadjes, vrati putanju nepromijenjenu. }
+{ On case-sensitive file systems (Linux) original Windows profiles may
+  have incorrect upper/lower case. If the exact name does not exist, try to
+  find the actual entry in the parent folder regardless of case.
+  If nothing is found, return the path unchanged. }
 function CaseInsensitivePath(const FullPath: string): string;
 var
   Work, Root, Part, Found, Cur, Trail, ScanDir: string;
@@ -611,7 +611,7 @@ begin
   Result := FullPath;
   if FullPath = '' then Exit;
   if FileExists(FullPath) or DirectoryExists(FullPath) then Exit;
-  // Windows drajv C:/... ne moze da se mapira na host fajl sistem na Linuxu
+  // Windows drive C:/... cannot be mapped to the host file system on Linux
   if (Length(FullPath) > 2) and (FullPath[2] = ':') then Exit;
   Trail := '';
   Work := FullPath;
@@ -650,7 +650,7 @@ begin
       Cur := ExtractFilePath(ExcludeTrailingPathDelimiter(Cur));
       Continue;
     end;
-    // roditeljski folder mora postojati da bi smo skenirali zapise
+    // parent folder must exist so we can scan entries
     if Cur = '' then ScanDir := '.' else ScanDir := Cur;
     if not DirectoryExists(ScanDir) then Exit;
     Matched := False;
@@ -668,7 +668,7 @@ begin
     finally
       FindClose(SR);
     end;
-    if not Matched then Exit; // komponenta ne postoji -> vrati original
+    if not Matched then Exit; // component does not exist -> return original
     if Cur = '' then
       Cur := Found
     else if Cur = '/' then
@@ -689,8 +689,8 @@ begin
   S := StringReplace(APath, '\', '/', [rfReplaceAll]);
   if (Length(S) > 1) and (S[2] = ':') then
   begin
-    // Windows apsolutna putanja (npr. C:\ULTRASND) - na Linuxu nema smisla,
-    // ostavi je takvu kakva jeste (ali ipak probaj case-insensitive pogodak)
+    // Windows absolute path (e.g. C:\ULTRASND) - makes no sense on Linux,
+    // leave it as it is (but still try a case-insensitive match)
     Result := CaseInsensitivePath(S);
     Exit;
   end;
@@ -716,7 +716,7 @@ begin
   Ini := TMemIniFile.Create(AFileName);
   FIni := Ini;
   ProfileFile := AFileName;
-  // BaseDir: roditelj Confs foldera (kao kod originala: program folder)
+  // BaseDir: parent of the Confs folder (as in the original: program folder)
   BaseDir := ParentDirOf(ExtractFilePath(AFileName));
 
   Name := Ini.ReadString('ExtraInfo', 'Name', '');
@@ -771,7 +771,7 @@ begin
       Mounts.Add(Ini.ReadString('Extra', IntToStr(i), ''))
     else
     begin
-      // i nepoznate mountove iznad NrOfMounts cuvamo ako postoje
+      // we also keep unknown mounts above NrOfMounts if they exist
       if Ini.ReadString('Extra', IntToStr(i), '') <> '' then
         Mounts.Add(Ini.ReadString('Extra', IntToStr(i), ''));
     end;
@@ -888,7 +888,7 @@ begin
   if FIni = nil then
     FIni := TMemIniFile.Create(AFileName);
   Ini := FIni;
-  // FIni je vec vezan za fajl (kod ucitavanja, odnosno kreiranja novog);
+  // FIni is already bound to the file (during loading, or creating a new one);
 
   Ini.WriteString('ExtraInfo', 'Name', Name);
   Ini.WriteString('ExtraInfo', 'Icon', Icon);
@@ -1129,7 +1129,7 @@ end;
 function CreateDemoProfiles: TList;
 begin
   Result := TList.Create;
-  // Demo podaci za UI fazu - zamijenice ih ucitavanje .prof fajlova
+  // Demo data for the UI phase - will be replaced by loading .prof files
   Result.Add(MakeProfile('Prince of Persia', 'Action', 'Broderbund', 'Broderbund', 1989, 'PRINCE.EXE', True));
   Result.Add(MakeProfile('Monkey Island 2', 'Adventure', 'LucasArts', 'LucasArts', 1991, 'MONKEY2.EXE', True));
   Result.Add(MakeProfile('Dune II', 'Strategy', 'Westwood', 'Virgin Games', 1992, 'DUNE2.EXE', False));

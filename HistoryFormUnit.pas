@@ -1,9 +1,9 @@
 unit HistoryFormUnit;
 
-{ View history dijalog - pandan oracle HistoryFormUnit.pas:
-  PageControl sa History (spisak pokretanja) i Statistics
-  (agregati po igri) listama, Clear dugme. Podaci dolaze iz
-  HistoryUnit (bez GUI-ja). }
+{ View history dialog - counterpart of oracle HistoryFormUnit.pas:
+  PageControl with History (list of runs) and Statistics
+  (per-game aggregates) lists, Clear button. Data comes from
+  HistoryUnit (without GUI). }
 
 {$mode objfpc}{$H+}
 
@@ -80,7 +80,7 @@ begin
     else
       Dir := FSortDir1;
     IsStartsCol := (not AStats and (Col = 2)) or (AStats and (Col = 1));
-    { bubble sort po koloni: Starts numericki, ostalo tekstualno }
+    { bubble sort by column: Starts numeric, the rest textual }
     i := 0;
     while i < Entries.Count - 1 do
     begin

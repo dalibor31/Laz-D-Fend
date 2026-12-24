@@ -1,10 +1,10 @@
 unit PackageManagerFormUnit;
 
-{ Package manager - pandan oracle PackageManagerFormUnit
-  (pojednostavljeno na lokalne pakete: online repositories i
-  PackageDB liste iz oraclea nisu prenesene). Upravlja .zip
-  paketima u folderu: Install / Create from selected profile /
-  Delete. Forma se gradi u kodu, kao DataReaderForm. }
+{ Package manager - counterpart of oracle PackageManagerFormUnit
+  (simplified to local packages: online repositories and
+  PackageDB lists from oracle were not carried over). Manages .zip
+  packages in a folder: Install / Create from selected profile /
+  Delete. The form is built in code, like DataReaderForm. }
 
 {$mode objfpc}{$H+}
 
@@ -52,7 +52,7 @@ uses
 constructor TPackageManagerForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner);
-  Caption := 'Package manager';
+  Caption := LangStr('PackageManager', 'Caption', 'Packages manager');
   Width := 620;
   Height := 460;
   Position := poScreenCenter;
@@ -88,7 +88,7 @@ procedure TPackageManagerForm.BuildUI;
 var
   B: TBitBtn;
 begin
-  MkLabel('Packages folder:', 8);
+  MkLabel(LangStr('LazDFend', 'PackagesFolder', 'Packages folder') + ':', 8);
   FFolderEdit := TEdit.Create(Self);
   FFolderEdit.Parent := Self;
   FFolderEdit.Left := 8;
@@ -102,7 +102,7 @@ begin
   B.Top := 24;
   B.Width := 76;
   B.Height := 28;
-  B.Caption := 'Browse...';
+  B.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
   SetBtnGlyph(B, 'folder_page.gif');
   B.OnClick := @BrowseClick;
 
@@ -112,11 +112,11 @@ begin
   B.Top := 24;
   B.Width := 72;
   B.Height := 28;
-  B.Caption := 'Refresh';
+  B.Caption := LangStr('LazDFend', 'Refresh', 'Refresh');
   SetBtnGlyph(B, 'arrow_refresh.gif');
   B.OnClick := @RefreshClick;
 
-  MkLabel('Packages:', 60);
+  MkLabel(LangStr('LazDFend', 'PackageManagerPackagesLabel', 'Packages:'), 60);
   FList := TListBox.Create(Self);
   FList.Parent := Self;
   FList.Left := 8;
@@ -128,8 +128,8 @@ begin
   FStatus := MkLabel('', 372);
   FStatus.Width := 600;
 
-  MkBtn('Install', 'accept.gif', 8, @InstallClick);
-  MkBtn('Create from profile', 'add.gif', 144, @CreateClick).Width := 150;
+  MkBtn(LangStr('LazDFend', 'PackageManagerInstallButton', 'Install'), 'accept.gif', 8, @InstallClick);
+  MkBtn(LangStr('LazDFend', 'PackageManagerCreateFromProfile', 'Create from profile'), 'add.gif', 144, @CreateClick).Width := 150;
   MkBtn(LangStr('Global', 'Delete', 'Delete'), 'delete.gif', 300, @DeleteClick);
   MkBtn(LangStr('Global', 'Close', 'Close'), 'door_in.gif', 482, @CloseClick);
 end;
@@ -173,7 +173,7 @@ begin
     end;
     if FList.Items.Count > 0 then
       FList.ItemIndex := 0;
-    SetStatus(IntToStr(Names.Count) + ' package(s) in ' + Base);
+    SetStatus(Format(LangStr('LazDFend', 'PackageSIn', '%s package(s) in %s'), [IntToStr(Names.Count), Base]));
   finally
     Names.Free;
   end;
@@ -185,7 +185,7 @@ var
 begin
   Dlg := TSelectDirectoryDialog.Create(Self);
   try
-    Dlg.Title := 'Packages folder';
+    Dlg.Title := LangStr('LazDFend', 'PackagesFolder', 'Packages folder');
     Dlg.InitialDir := FFolderEdit.Text;
     if Dlg.Execute then
     begin
@@ -209,24 +209,24 @@ var
 begin
   if FList.ItemIndex < 0 then
   begin
-    ShowMessage('Select a package first.');
+    ShowMessage(LangStr('LazDFend', 'SelectAPackageFirst', 'Select a package first.'));
     Exit;
   end;
   ZipPath := IncludeTrailingPathDelimiter(Trim(FFolderEdit.Text)) +
     FList.Items[FList.ItemIndex];
-  SetStatus('Installing ' + FList.Items[FList.ItemIndex] + '...');
+  SetStatus(Format(LangStr('LazDFend', 'Installing', 'Installing %s...'), [FList.Items[FList.ItemIndex]]));
   P := InstallGamePackage(ZipPath, FProfilesDir, FBaseDir, Err);
   if P = nil then
   begin
-    ShowMessage('Install failed: ' + Err);
-    SetStatus('Install failed: ' + Err);
+    ShowMessage(Format(LangStr('LazDFend', 'InstallFailed', 'Install failed: %s'), [Err]));
+    SetStatus(Format(LangStr('LazDFend', 'InstallFailed', 'Install failed: %s'), [Err]));
     Exit;
   end;
   if FInstalled <> nil then
     FInstalled.Add(P)
   else
     P.Free;
-  SetStatus('Installed: ' + P.Name);
+  SetStatus(Format(LangStr('LazDFend', 'Installed', 'Installed: %s'), [P.Name]));
 end;
 
 procedure TPackageManagerForm.ListDblClick(Sender: TObject);
@@ -241,25 +241,25 @@ var
 begin
   if FSourceProfile = nil then
   begin
-    ShowMessage('Select a game in the games list first, then create a package from it.');
+    ShowMessage(LangStr('LazDFend', 'SelectAGameInTheGamesList2', 'Select a game in the games list first, then create a package from it.'));
     Exit;
   end;
   Dlg := TSaveDialog.Create(Self);
   try
-    Dlg.Title := 'Create package';
-    Dlg.Filter := 'ZIP packages (*.zip)|*.zip';
+    Dlg.Title := LangStr('LazDFend', 'CreatePackage', 'Create package');
+    Dlg.Filter := LangStr('LazDFend', 'FilterZIPPackages', 'ZIP packages (*.zip)|*.zip');
     Dlg.DefaultExt := 'zip';
     Dlg.InitialDir := Trim(FFolderEdit.Text);
     Dlg.FileName := MakeFileSysOKName(FSourceProfile.Name) + '.zip';
     if not Dlg.Execute then Exit;
-    SetStatus('Creating package...');
+    SetStatus(LangStr('LazDFend', 'CreatingPackage', 'Creating package...'));
     if CreateGamePackage(FSourceProfile, Dlg.FileName, Err) then
     begin
-      SetStatus('Package created: ' + Dlg.FileName);
+      SetStatus(Format(LangStr('LazDFend', 'PackageCreated', 'Package created: %s'), [Dlg.FileName]));
       RefreshList;
     end
     else
-      ShowMessage('Creating package failed: ' + Err);
+      ShowMessage(Format(LangStr('LazDFend', 'CreatingPackageFailed', 'Creating package failed: %s'), [Err]));
   finally
     Dlg.Free;
   end;
@@ -271,17 +271,17 @@ var
 begin
   if FList.ItemIndex < 0 then
   begin
-    ShowMessage('Select a package first.');
+    ShowMessage(LangStr('LazDFend', 'SelectAPackageFirst', 'Select a package first.'));
     Exit;
   end;
   ZipPath := IncludeTrailingPathDelimiter(Trim(FFolderEdit.Text)) +
     FList.Items[FList.ItemIndex];
-  if MessageDlg('Delete package?',
-      'Delete package file "' + FList.Items[FList.ItemIndex] + '"?',
+  if MessageDlg(LangStr('LazDFend', 'DeletePackage', 'Delete package?'),
+      Format(LangStr('LazDFend', 'DeletePackageFile', 'Delete package file "%s"?'), [FList.Items[FList.ItemIndex]]),
       mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
   if not SysUtils.DeleteFile(ZipPath) then
   begin
-    ShowMessage('Could not delete package file.');
+    ShowMessage(LangStr('LazDFend', 'CouldNotDeletePackageFile', 'Could not delete package file.'));
     Exit;
   end;
   RefreshList;

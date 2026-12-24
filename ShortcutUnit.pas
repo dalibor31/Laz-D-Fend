@@ -1,9 +1,9 @@
 unit ShortcutUnit;
 
-{ Linux .desktop prečice za DOSBox profile - pandan oracle
-  CreateLinuxShortCut (tamo shell skripta; ovdje .desktop entry
-  koji direktno pokrece emulator sa -conf, conf se generise pored
-  .desktop fajla). Windows .lnk se namjerno ne radi (TODO G9). }
+{ Linux .desktop shortcuts for DOSBox profiles - counterpart of oracle
+  CreateLinuxShortCut (there a shell script; here a .desktop entry
+  that directly launches the emulator with -conf, the conf is generated next to
+  the .desktop file). Windows .lnk is intentionally not done (TODO G9). }
 
 {$mode objfpc}{$H+}
 
@@ -12,29 +12,29 @@ interface
 uses
   Classes, SysUtils, GameProfileUnit;
 
-{ oracle MakeFileSysOKFolderName pandan: zamjenjuje znakove
-  koji nisu dozvoljeni u imenu fajla, trima tacke/razmake na kraju }
+{ counterpart of oracle MakeFileSysOKFolderName: replaces characters
+  not allowed in a file name, trims trailing dots/spaces }
 function MakeFileSysOKName(const S: string): string;
-{ Navodnici za Exec= vrijednost (.desktop spec: ", $, ` i \ se
-  escapuju unutar dvostrukih navodnika) }
+{ Quoting for the Exec= value (.desktop spec: ", $, ` and \ are
+  escaped inside double quotes) }
 function DesktopQuote(const S: string): string;
-{ .desktop sadrzaj za DOSBox profil }
+{ .desktop content for a DOSBox profile }
 function BuildDesktopEntry(const AName, AComment, AExecLine,
   AIconFile: string): string;
-{ Generise conf pored odredista (bez .desktop ekstenzije + .conf)
-  i pise .desktop fajl. AIsScummVM=True -> greska bez upisa
-  (oracle CreateLinuxShortCut odbija ScummVM/Windows profile). }
+{ Generates a conf next to the destination (without the .desktop extension + .conf)
+  and writes the .desktop file. AIsScummVM=True -> error without writing
+  (oracle CreateLinuxShortCut rejects ScummVM/Windows profiles). }
 function WriteDOSBoxShortcut(AProfile: TGameProfile;
   const ADestFile, ALinkName, AComment, AIconFile: string;
   AIsScummVM: Boolean; out AError: string): Boolean;
-{ Apsolutna putanja ikonice profila ili '' (relativna putanja iz
-  profila, pa IconLibrary folder) }
+{ Absolute path of the profile icon or '' (relative path from
+  the profile, then the IconLibrary folder) }
 function ProfileIconAbsPath(AProfile: TGameProfile): string;
 
 implementation
 
 uses
-  DosBoxUnit, IconLibraryUnit;
+  DosBoxUnit, IconLibraryUnit, LanguageSetupUnit;
 
 function MakeFileSysOKName(const S: string): string;
 var
@@ -105,18 +105,20 @@ begin
   AError := '';
   if AProfile = nil then
   begin
-    AError := 'No profile selected.';
+    AError := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     Exit;
   end;
   if AIsScummVM then
   begin
-    AError := 'Linux shortcuts are not available for ScummVM profiles.';
+    AError := LangStr('LazDFend', 'LinuxShortcutsAreNotAvailableForScummVM',
+      'Linux shortcuts are not available for ScummVM profiles.');
     Exit;
   end;
   Emulator := FindDOSBox;
   if Emulator = '' then
   begin
-    AError := 'DOSBox emulator not found.';
+    AError := LangStr('LazDFend', 'ShortcutDOSBoxNotFound',
+      'DOSBox emulator not found.');
     Exit;
   end;
   ForceDirectories(ExtractFilePath(ADestFile));
@@ -124,7 +126,8 @@ begin
   if not WriteProfileConfEx(AProfile, ConfFile, AProfile.GameExe,
       AProfile.GameParameters, False) then
   begin
-    AError := 'Could not create DOSBox configuration file.';
+    AError := LangStr('LazDFend', 'ShortcutCouldNotCreateConf',
+      'Could not create DOSBox configuration file.');
     Exit;
   end;
   ExecLine := DesktopQuote(Emulator) + ' -conf ' + DesktopQuote(ConfFile);
@@ -136,7 +139,8 @@ begin
     except
       on E: Exception do
       begin
-        AError := 'Could not save shortcut: ' + E.Message;
+        AError := Format(LangStr('LazDFend', 'ShortcutCouldNotSave',
+          'Could not save shortcut: %s'), [E.Message]);
         Exit;
       end;
     end;

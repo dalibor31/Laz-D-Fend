@@ -1,8 +1,8 @@
 unit DOSBoxLangEditFormUnit;
 
-{ DOSBox language editor - pandan oracle DOSBoxLangStartFormUnit +
-  DOSBoxLangEditFormUnit: izbor novog (od sablona) ili postojeceg
-  .lng fajla i editor :KEY stavki u memo polju. }
+{ DOSBox language editor - counterpart of oracle DOSBoxLangStartFormUnit +
+  DOSBoxLangEditFormUnit: selection of a new (from template) or existing
+  .lng file and editor of :KEY entries in a memo field. }
 
 {$mode objfpc}{$H+}
 
@@ -180,7 +180,7 @@ begin
       FEditCombo.ItemIndex := 0;
     end;
 
-    // preselektuj jezik podesen za DOSBox-0
+    // preselect language configured for DOSBox-0
     CurLang := '';
     if (PrgSetup <> nil) and (PrgSetup.DOSBoxSettingsCount > 0) then
       CurLang := ExtractFileName(Trim(PrgSetup.DOSBoxSettings[0].LanguageFile));
@@ -253,7 +253,7 @@ end;
 procedure TDOSBoxLangStartForm.HelpClick(Sender: TObject);
 begin
   if not OpenHelpLocal('ExtrasLanguageEditorDOSBox.html') then
-    ShowMessage('Help files could not be opened.');
+    ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure TDOSBoxLangStartForm.OkClick(Sender: TObject);
@@ -354,7 +354,7 @@ begin
   Caption := LangStr('DOSBoxLanguageEditor', 'Caption',
     'DOSBox language editor');
   Position := poOwnerFormCenter;
-  Width := 624;
+  Width := 650;
   Height := 430;
   Constraints.MinWidth := 400;
   Constraints.MinHeight := 260;
@@ -391,7 +391,7 @@ begin
   Btn.Parent := Pnl;
   Btn.Left := 440;
   Btn.Top := 4;
-  Btn.Width := 176;
+  Btn.Width := 190;
   Btn.Height := 27;
   Btn.Anchors := [akTop, akRight];
   Btn.Caption := NoAmp(LangStr('DOSBoxLanguageEditor', 'Button.Save',
@@ -403,7 +403,7 @@ begin
   Btn.Parent := Pnl;
   Btn.Left := 440;
   Btn.Top := 34;
-  Btn.Width := 176;
+  Btn.Width := 190;
   Btn.Height := 27;
   Btn.Anchors := [akTop, akRight];
   Btn.Caption := NoAmp(LangStr('DOSBoxLanguageEditor', 'Button.Cancel',
@@ -500,7 +500,7 @@ procedure TDOSBoxLangEditForm.FormKeyDown(Sender: TObject; var Key: Word;
 begin
   if (Key = VK_F1) and (Shift = []) then
     if not OpenHelpLocal('ExtrasLanguageEditorDOSBox.html') then
-      ShowMessage('Help files could not be opened.');
+      ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 function ShowDOSBoxLangEditDialog(AOwner: TComponent;
@@ -512,7 +512,7 @@ begin
   Result := False;
   if ALoadDOSBoxLangFile = '' then
   begin
-    MessageDlg('No DOSBox language template file is available.',
+    MessageDlg(LangStr('LazDFend', 'NoDOSBoxLanguageTemplateFileIsAvailable', 'No DOSBox language template file is available.'),
       mtError, [mbOK], 0);
     Exit;
   end;

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Rekonstruise cross-win64/ folder za Win64 build (lazbuild --build-mode=Win64):
-# skida Debian fp-units-win-*-3.2.2 pakete u cross-win64/debs/ i ekstrahuje
-# ih u cross-win64/winx/. Folder je gitignore-dovan (~400MB), drzi se lokalno
-# u repu (NE u /tmp - nestajao je pri ciscenju tmpa).
+# Reconstructs the cross-win64/ folder for the Win64 build (lazbuild --build-mode=Win64):
+# downloads Debian fp-units-win-*-3.2.2 packages into cross-win64/debs/ and extracts
+# them into cross-win64/winx/. The folder is gitignored (~400MB) and kept locally
+# in the repo (NOT in /tmp - it disappeared when tmp was cleaned).
 #
-# Putanje do jedinica se daju na dva mjesta:
-#  - LazDFend.lpi (Win64 build mode, OtherUnitFiles, bez 'fv' - sudara se
-#    sa LCL menus/dialogs jedinicama)
-#  - ~/.fpc.cfg (#ifdef WIN64 -Fu blok, potreban za lazbbuild package
-#    rebuild LCL paketa); pravi se od sistemskog /etc/fpc.cfg + blokom:
+# Unit paths are supplied in two places:
+#  - LazDFend.lpi (Win64 build mode, OtherUnitFiles, without 'fv' - it conflicts
+#    with the LCL menus/dialogs units)
+#  - ~/.fpc.cfg (#ifdef WIN64 -Fu block, needed for lazbbuild package
+#    rebuilds of LCL packages); it is made from system /etc/fpc.cfg plus the block:
 #
 #    cat /etc/fpc.cfg > ~/.fpc.cfg
 #    { echo; echo '#ifdef WIN64';

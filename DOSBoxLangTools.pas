@@ -1,11 +1,11 @@
 unit DOSBoxLangTools;
 
-{ Ucitavanje/snimanje DOSBox .lng jezickih fajlova (oracle
-  DOSBoxLangTools.pas) prilagodjeno Lazarusu/Linuxu:
-  - CP437 <-> UTF8 preko LConvEncoding (umjesto Windows CharToOEM)
-  - specijalni simboli <ESC>, <UL>, <->, <|>, <UR>, <LL>, <LR>
-    se prevode u CP437 box/escape bajtove i nazad
-  - cuva se format (:KEY pa linije teksta, CRLF na upisu). }
+{ Loading/saving DOSBox .lng language files (oracle
+  DOSBoxLangTools.pas) adapted to Lazarus/Linux:
+  - CP437 <-> UTF8 via LConvEncoding (instead of Windows CharToOEM)
+  - special symbols <ESC>, <UL>, <->, <|>, <UR>, <LL>, <LR>
+    are converted to CP437 box/escape bytes and back
+  - format is preserved (:KEY then text lines, CRLF on write). }
 
 {$mode objfpc}{$H+}
 
@@ -22,8 +22,8 @@ procedure GetDOSBoxLangNamesAndFiles(const DOSBoxPath: string;
   Names, Files: TStrings; WithDefaultEnglish: Boolean);
 function GetDOSBoxLangNames(const DOSBoxPath: string;
   WithDefaultEnglish: Boolean): TStringList;
-{ Za klasicni DOSBox je generisao English.lng preko CONFIG -writelang;
-  DOSBox Staging to nema, pa nema ni sintetickog engleskog sablona. }
+{ For classic DOSBox it generated English.lng via CONFIG -writelang;
+  DOSBox Staging does not have that, so there is no synthetic English template either. }
 function GetTempDOSBoxEnglishLangFile: string;
 
 implementation
@@ -51,7 +51,7 @@ function DOSBoxValueToDisplay(const RawValue: string): string;
 var
   i: Integer;
 begin
-  // CP437 -> UTF8; #13 separatori linija se cuvaju kao kontrolni bajt
+  // CP437 -> UTF8; #13 line separators are kept as a control byte
   Result := CP437ToUTF8(RawValue);
   for i := Low(SpecialUnicode) to High(SpecialUnicode) do
     Result := ReplaceAll(Result, SpecialUnicode[i], SpecialSymbols[i]);

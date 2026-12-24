@@ -1,10 +1,10 @@
 unit LanguageEditorFormUnit;
 
-{ Jezik editor - pandan oracle LanguageEditorStartFormUnit +
-  LanguageEditorFormUnit: izbor "uredi trenutni jezik" / "dodaj novi
-  jezik" i grid editor Lang/*.ini (kljuc / engleski / prevod) sa
-  filterom svih ili samo neprevedenih stavki. Snimanje cuva CP1252,
-  redoslijed i komentare ciljnog fajla (LangIniFileUnit). }
+{ Language editor - counterpart of oracle LanguageEditorStartFormUnit +
+  LanguageEditorFormUnit: choice of "edit current language" / "add new
+  language" and a grid editor for Lang/*.ini (key / English / translation) with
+  a filter for all or only untranslated entries. Saving preserves the file's
+  UTF-8 or legacy code-page encoding, order and comments (LangIniFileUnit). }
 
 {$mode objfpc}{$H+}
 
@@ -166,7 +166,7 @@ end;
 procedure TLanguageEditorStartForm.HelpClick(Sender: TObject);
 begin
   if not OpenHelpLocal('ExtrasLanguageEditor.html') then
-    ShowMessage('Help files could not be opened.');
+    ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure TLanguageEditorStartForm.OkClick(Sender: TObject);
@@ -377,7 +377,7 @@ procedure TLanguageEditorForm.FormKeyDown(Sender: TObject; var Key: Word;
 begin
   if (Key = VK_F1) and (Shift = []) then
     if not OpenHelpLocal('ExtrasLanguageEditor.html') then
-      ShowMessage('Help files could not be opened.');
+      ShowMessage(LangStr('LazDFend', 'HelpFilesCouldNotBeOpened', 'Help files could not be opened.'));
 end;
 
 procedure TLanguageEditorForm.FillSections;
@@ -531,13 +531,30 @@ end;
 
 procedure TLanguageEditorForm.GridDrawCell(Sender: TObject; ACol, ARow: Integer;
   Rect: TRect; State: TGridDrawState);
+var
+  OldFontColor: TColor;
+  OldBrushColor: TColor;
+  OldBrushStyle: TBrushStyle;
 begin
   if (ARow > 0) and (ACol < 2) then
   begin
-    FGrid.Canvas.Brush.Color := $F7F7F7;
-    FGrid.Canvas.FillRect(Rect);
-    FGrid.Canvas.TextRect(Rect, Rect.Left + 2, Rect.Top + 2,
-      FGrid.Cells[ACol, ARow]);
+    { Hardcoded light background must always use dark text: under a dark
+      desktop theme the grid font would otherwise be white on light grey. }
+    OldFontColor := FGrid.Canvas.Font.Color;
+    OldBrushColor := FGrid.Canvas.Brush.Color;
+    OldBrushStyle := FGrid.Canvas.Brush.Style;
+    try
+      FGrid.Canvas.Brush.Style := bsSolid;
+      FGrid.Canvas.Brush.Color := $F7F7F7;
+      FGrid.Canvas.FillRect(Rect);
+      FGrid.Canvas.Font.Color := clBlack;
+      FGrid.Canvas.TextRect(Rect, Rect.Left + 2, Rect.Top + 2,
+        FGrid.Cells[ACol, ARow]);
+    finally
+      FGrid.Canvas.Font.Color := OldFontColor;
+      FGrid.Canvas.Brush.Color := OldBrushColor;
+      FGrid.Canvas.Brush.Style := OldBrushStyle;
+    end;
   end;
 end;
 

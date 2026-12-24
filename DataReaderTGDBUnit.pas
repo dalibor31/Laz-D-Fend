@@ -1,18 +1,18 @@
 unit DataReaderTGDBUnit;
 
-{ TheGamesDB (novi API v1) citač podataka o igrama - pandan oracle
-  DataReaderTheGamesDBUnit.pas, ali protiv aktuelnog API-ja
-  (api.thegamesdb.net, JSON, obavezan API kljuc).
-  Oracleov v1 XML API (GetGamesList.php/GetGame.php) danas vraca
-  samo stub 'update your programs'.
+{ TheGamesDB (new API v1) game data reader - oracle
+  DataReaderTheGamesDBUnit.pas counterpart, but against the current API
+  (api.thegamesdb.net, JSON, mandatory API key).
+  Oracle's v1 XML API (GetGamesList.php/GetGame.php) today returns
+  only a stub 'update your programs'.
 
-  Endpointi:
+  Endpoints:
     GET /v1/Games/ByGameName?apikey&name&filter[platform]=1
     GET /v1/Games/ByGameID?apikey&id&fields=publishers,genres,overview&include=boxart,platform
     GET /v1/Games/Images?apikey&games_id
     GET /v1/Genres/ByGenreID, /v1/Developers/ByDeveloperID,
-        /v1/Publishers/ByPublisherID   (razrjesavanje ID -> ime)
-  Platforma 1 = DOS (kao oracle FBrowserURLDOS browse/1). }
+        /v1/Publishers/ByPublisherID   (resolving ID -> name)
+  Platform 1 = DOS (like oracle FBrowserURLDOS browse/1). }
 
 {$mode objfpc}{$H+}
 
@@ -36,7 +36,7 @@ type
     Publisher: string;
     Year: string;
     Overview: string;
-    ImageURLs: TStringList; // prioritet: boxart front/back, fanart, screenshot, banner, clearlogo, titlescreen
+    ImageURLs: TStringList; // priority: boxart front/back, fanart, screenshot, banner, clearlogo, titlescreen
   end;
 
 function TGDBSearchGames(const AName, AApiKey: string; ADOSOnly: Boolean;
@@ -49,7 +49,7 @@ function TGDBDownloadFile(const AURL, ADestFile: string;
 implementation
 
 uses
-  fphttpclient, fpjson, jsonparser
+  fphttpclient, fpjson, jsonparser, LanguageSetupUnit
 {$IFDEF UNIX}
   , openssl, opensslsockets
 {$ELSE}
@@ -68,8 +68,8 @@ begin
   if GSSLInitDone then Exit;
   GSSLInitDone := True;
 {$IFDEF UNIX}
-  { FPC 3.2 openssl unit ne zna za libssl.so.3 (sistemi sa OpenSSL 3);
-    slot 19 je inace '.0.9.1' - beskoristan na modernim sistemima }
+  { FPC 3.2 openssl unit does not know about libssl.so.3 (systems with OpenSSL 3);
+    slot 19 is otherwise '.0.9.1' - useless on modern systems }
   openssl.DLLVersions[19] := '.3';
 {$ENDIF}
 end;
@@ -123,13 +123,15 @@ begin
   except
     on E: Exception do
     begin
-      AError := 'Invalid JSON response: ' + E.Message;
+      AError := Format(LangStr('LazDFend', 'DataReaderInvalidJsonResponse',
+        'Invalid JSON response: %s'), [E.Message]);
       Exit;
     end;
   end;
   if not (Data is TJSONObject) then
   begin
-    AError := 'Invalid JSON response (not an object).';
+    AError := LangStr('LazDFend', 'DataReaderInvalidJsonNotObject',
+      'Invalid JSON response (not an object).');
     Data.Free;
     Exit;
   end;
@@ -139,8 +141,8 @@ begin
     if AObj.FindPath('message') <> nil then
       AError := AObj.FindPath('message').AsString
     else
-      AError := 'API error (code ' +
-        AObj.FindPath('code').AsString + ')';
+      AError := Format(LangStr('LazDFend', 'DataReaderAPIErrorCode',
+        'API error (code %s)'), [AObj.FindPath('code').AsString]);
     AObj.Free;
     AObj := nil;
     Exit;
@@ -212,7 +214,8 @@ begin
   AResults.Clear;
   if Trim(AApiKey) = '' then
   begin
-    AError := 'TheGamesDB API key is not set.';
+    AError := LangStr('LazDFend', 'DataReaderTGDBAPIKeyNotSet',
+      'TheGamesDB API key is not set.');
     Exit;
   end;
   URL := TGDBApiBase + '/v1/Games/ByGameName?apikey=' + URLEncode(AApiKey) +
@@ -225,7 +228,8 @@ begin
     if Node is TJSONArray then Games := TJSONArray(Node) else Games := nil;
     if Games = nil then
     begin
-      AError := 'No games found.';
+      AError := LangStr('LazDFend', 'DataReaderNoGamesFound',
+        'No games found.');
       Exit;
     end;
     for i := 0 to Games.Count - 1 do
@@ -271,7 +275,8 @@ begin
   ADetails.ImageURLs := TStringList.Create;
   if Trim(AApiKey) = '' then
   begin
-    AError := 'TheGamesDB API key is not set.';
+    AError := LangStr('LazDFend', 'DataReaderTGDBAPIKeyNotSet',
+      'TheGamesDB API key is not set.');
     Exit;
   end;
 
@@ -283,7 +288,8 @@ begin
     Game := Obj.FindPath('data.games[0]');
     if Game = nil then
     begin
-      AError := 'Game not found (id ' + IntToStr(AId) + ').';
+      AError := Format(LangStr('LazDFend', 'DataReaderGameNotFoundId',
+        'Game not found (id %s).'), [IntToStr(AId)]);
       Exit;
     end;
     if Game.FindPath('game_title') <> nil then
@@ -303,7 +309,7 @@ begin
     Obj.Free;
   end;
 
-  { slike }
+  { images }
   URL := TGDBApiBase + '/v1/Games/Images?apikey=' + URLEncode(AApiKey) +
     '&games_id=' + IntToStr(AId);
   if HttpGetJSON(URL, ImgObj, Err) then
@@ -333,7 +339,7 @@ begin
         PrioList.Sort;
         for j := 0 to PrioList.Count - 1 do
         begin
-          { skini prefiks "NN|" }
+          { strip prefix "NN|" }
           ADetails.ImageURLs.Add(Copy(PrioList[j], 4, MaxInt));
         end;
       finally

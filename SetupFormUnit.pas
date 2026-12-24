@@ -1,10 +1,10 @@
 unit SetupFormUnit;
 
-{ Program options - po ugledu na originalni SetupForm (709x434):
-  TreeView kategorija lijevo (kao original), stranica desno.
-  Stranice su u SetupPagesUnit; funkcionalne su General, Directories,
-  Security, DOSBox i ScummVM, ostale su placeholderi dok se ne prenesu
-  odgovarajuci SetupFrame*Unit iz originala. }
+{ Program options - modeled after the original SetupForm (709x434):
+  category TreeView on the left (like the original), page on the right.
+  Pages are in SetupPagesUnit; General, Directories,
+  Security, DOSBox and ScummVM are functional, the rest are placeholders until the
+  corresponding SetupFrame*Unit from the original are ported. }
 
 {$mode objfpc}{$H+}
 
@@ -87,37 +87,51 @@ begin
 end;
 
 function TSetupForm.SetupTreeImageIndex(const ATitle: string): Integer;
+
+  function IsT(const ASection, AKey, ADefault: string): Boolean;
+  begin
+    Result := SameText(ATitle, LangStr(ASection, AKey, ADefault));
+  end;
+
 begin
-  { oracle SetupFormUnit.AddTreeNode ImageIndex po kategorijama,
-    [SetupForm] sekcija Icons.ini (slot = index) }
-  if SameText(ATitle, 'General') then Result := 0
-  else if SameText(ATitle, 'Directories') then Result := 1
-  else if SameText(ATitle, 'Language') then Result := 2
-  else if SameText(ATitle, 'Games list') or SameText(ATitle, 'Columns') then Result := 3
-  else if SameText(ATitle, 'DOSBox') or SameText(ATitle, 'Global DOSBox settings') or
-          SameText(ATitle, 'DOSBox extended') then Result := 4
-  else if SameText(ATitle, 'Security') or SameText(ATitle, 'Data privacy') then Result := 5
-  else if SameText(ATitle, 'Default values') then Result := 6
-  else if SameText(ATitle, 'Update / Service') or SameText(ATitle, 'Service') then Result := 7
-  else if SameText(ATitle, 'Profile editor') then Result := 8
-  else if SameText(ATitle, 'Wave encoder') then Result := 9
-  else if SameText(ATitle, 'ScummVM') then Result := 10
-  else if SameText(ATitle, 'QBasic') then Result := 11
-  else if SameText(ATitle, 'User interface') then Result := 12
-  else if SameText(ATitle, 'Menu bar') or SameText(ATitle, 'Toolbar') then Result := 13
-  else if SameText(ATitle, 'Update') then Result := 14
-  else if SameText(ATitle, 'FreeDOS') then Result := 15
-  else if SameText(ATitle, 'Compression') or SameText(ATitle, 'ZIP programs') then Result := 16
-  else if SameText(ATitle, 'Text editor') then Result := 17
-  else if SameText(ATitle, 'Screenshots') or SameText(ATitle, 'Image scaling') or
-          SameText(ATitle, 'Viewer programs') then Result := 18
-  else if SameText(ATitle, 'Wine support') then Result := 19
-  else if SameText(ATitle, 'Screenshot mode') then Result := 20
-  else if SameText(ATitle, 'Icon mode') then Result := 21
-  else if SameText(ATitle, 'Games list tree') then Result := 22
-  else if SameText(ATitle, 'User interpreters') or SameText(ATitle, 'More emulators') then Result := 23
-  else if SameText(ATitle, 'Automatic configuration') then Result := 24
-  else if SameText(ATitle, 'Programs') then Result := 0
+  { oracle SetupFormUnit.AddTreeNode ImageIndex per category,
+    [SetupForm] section of Icons.ini (slot = index) }
+  if IsT('SetupForm', 'GeneralSheet', 'General') then Result := 0
+  else if IsT('SetupForm', 'DirectoriesSheet', 'Directories') then Result := 1
+  else if IsT('SetupForm', 'LanguageSheet', 'Language') then Result := 2
+  else if IsT('LazDFend', 'SetupSheetGamesList', 'Games list') or
+          IsT('LazDFend', 'SetupSheetColumns', 'Columns') then Result := 3
+  else if IsT('SetupForm', 'DOSBoxSheet', 'DOSBox') or
+          IsT('SetupForm', 'DOSBoxGlobalSheet', 'Global DOSBox settings') or
+          IsT('SetupForm', 'DOSBoxCVSSheet', 'DOSBox extended') then Result := 4
+  else if IsT('SetupForm', 'SecuritySheet', 'Security') or
+          IsT('SetupForm', 'DataPrivacy', 'Data privacy') then Result := 5
+  else if IsT('SetupForm', 'DefaultValueSheet', 'Default values') then Result := 6
+  else if IsT('LazDFend', 'SetupSheetUpdateService', 'Update / Service') or
+          IsT('SetupForm', 'ServiceSheet', 'Service') then Result := 7
+  else if IsT('SetupForm', 'ProfileEditorSheet', 'Profile editor') then Result := 8
+  else if IsT('LazDFend', 'SetupSheetWaveEncoder', 'Wave encoder') then Result := 9
+  else if IsT('SetupForm', 'ScummVMSheet', 'ScummVM') then Result := 10
+  else if IsT('SetupForm', 'QBasicSheet', 'QBasic') then Result := 11
+  else if IsT('SetupForm', 'UserInterfaceSheet', 'User interface') then Result := 12
+  else if IsT('LazDFend', 'SetupSheetMenuBar', 'Menu bar') or
+          IsT('LazDFend', 'SetupSheetToolbar', 'Toolbar') then Result := 13
+  else if IsT('LazDFend', 'SetupSheetUpdate', 'Update') then Result := 14
+  else if IsT('LazDFend', 'SetupSheetFreeDOS', 'FreeDOS') then Result := 15
+  else if IsT('SetupForm', 'Compression', 'Compression') or
+          IsT('LazDFend', 'SetupSheetZipPrograms', 'ZIP programs') then Result := 16
+  else if IsT('SetupForm', 'TextEditor', 'Text editor') then Result := 17
+  else if IsT('LazDFend', 'SetupSheetScreenshots', 'Screenshots') or
+          IsT('LazDFend', 'SetupSheetImageScaling', 'Image scaling') or
+          IsT('LazDFend', 'SetupSheetViewerPrograms', 'Viewer programs') then Result := 18
+  else if IsT('LazDFend', 'SetupSheetWineSupport', 'Wine support') then Result := 19
+  else if IsT('LazDFend', 'SetupSheetScreenshotMode', 'Screenshot mode') then Result := 20
+  else if IsT('LazDFend', 'SetupSheetIconMode', 'Icon mode') then Result := 21
+  else if IsT('LazDFend', 'SetupSheetGamesListTree', 'Games list tree') then Result := 22
+  else if IsT('LazDFend', 'SetupSheetUserInterpreters', 'User interpreters') or
+          IsT('LazDFend', 'SetupSheetMoreEmulators', 'More emulators') then Result := 23
+  else if IsT('LazDFend', 'SetupSheetAutomaticConfiguration', 'Automatic configuration') then Result := 24
+  else if IsT('SetupForm', 'ProgramsSheet', 'Programs') then Result := 0
   else Result := -1;
 end;
 
@@ -145,9 +159,9 @@ begin
       Bmp := LoadDialogIconBitmap(SlotGif[i]);
     if (Bmp = nil) and (i = 4) then
     begin
-      { slot 4 = DOSBox ikona (oracle builtin): centralni loader bira
-        pravi 16x16 sloj iz dosbox.ico (direktan Draw 256px slike na
-        16px bitmapu je davao pruge) }
+      { slot 4 = DOSBox icon (oracle builtin): the central loader picks
+        the proper 16x16 layer from dosbox.ico (directly drawing a 256px image onto
+        a 16px bitmap produced stripes) }
       Bmp := LoadDialogIconBitmap('dosbox.gif');
     end;
     if Bmp = nil then
@@ -213,8 +227,10 @@ begin
   AddPage(Root, TSecurityPage.Create(Self));
   AddPage(Root, TDataPrivacyPage.Create(Self));
   AddPage(Root, TCompressionPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self, 'Wine support',
-    'Wine integration options (Linux shell scripts, mount remapping).'));
+  AddPage(Root, TPlaceholderPage.Create(Self,
+    LangStr('LazDFend', 'SetupSheetWineSupport', 'Wine support'),
+    LangStr('LazDFend', 'SetupDescWineSupport',
+      'Wine integration options (Linux shell scripts, mount remapping).')));
   Root.Expanded := True;
 
   Root := AddPage(nil, TUserInterfacePage.Create(Self));
@@ -233,13 +249,15 @@ begin
   Root.Expanded := True;
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProfileEditorSheet', 'Profile editor'),
-    'Which profile editor is used and its default tabs.'));
+    LangStr('LazDFend', 'SetupDescProfileEditor',
+      'Which profile editor is used and its default tabs.')));
   AddPage(Root, TDefaultValuesPage.Create(Self));
   AddPage(Root, TAutomaticConfigurationPage.Create(Self));
   Root.Expanded := True;
 
   Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProgramsSheet', 'Programs'),
-    'External programs used by the program.'));
+    LangStr('LazDFend', 'SetupDescPrograms',
+      'External programs used by the program.')));
   AddPage(Root, TDOSBoxPage.Create(Self));
   N := AddPage(Root, TGlobalDOSBoxPage.Create(Self));
   AddPage(N, TDOSBoxExtPage.Create(Self));
@@ -254,8 +272,10 @@ begin
   AddPage(Root, TViewerPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, 'Update / Service',
-    'Update checks, statistics, logs and service functions.'));
+  Root := AddPage(nil, TPlaceholderPage.Create(Self,
+    LangStr('LazDFend', 'SetupSheetUpdateService', 'Update / Service'),
+    LangStr('LazDFend', 'SetupDescUpdateService',
+      'Update checks, statistics, logs and service functions.')));
   AddPage(Root, TServicePage.Create(Self));
   AddPage(Root, TUpdatePage.Create(Self));
   Root.Expanded := True;
@@ -331,6 +351,7 @@ end;
 procedure TSetupForm.FormCreate(Sender: TObject);
 begin
   EnsurePrgSetup;
+  Caption := LangStr('SetupForm', 'Caption', 'Program settings');
   btnOk.Caption := LangStr('Global', 'OK', 'OK');
   btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
   btnRestoreDefaults.Caption := LangStr('SetupForm', 'DefaultValueReset', 'Restore default values');
@@ -360,7 +381,7 @@ begin
   if (PrgSetup <> nil) and (not PrgSetup.ShowMainMenu) and
      (not PrgSetup.ShowToolbar) then
   begin
-    MessageDlg('You cannot hide both the menubar and the toolbar.',
+    MessageDlg(LangStr('LazDFend', 'YouCannotHideBothTheMenubarAnd', 'You cannot hide both the menubar and the toolbar.'),
       mtWarning, [mbOK], 0);
     Exit;
   end;

@@ -1,8 +1,8 @@
 unit ProfileEditorFormUnit;
 
-{ Editor profila - po ugledu na originalni ModernProfileEditorForm
-  (778x574, tabovi: GameInfo / Directory / DOSBox / Hardware...).
-  UI faza: tabovi i polja po originalu; Load/Save mapira na TGameProfile. }
+{ Profile editor - modeled after the original ModernProfileEditorForm
+  (778x574, tabs: GameInfo / Directory / DOSBox / Hardware...).
+  UI phase: tabs and fields per the original; Load/Save maps to TGameProfile. }
 
 {$mode objfpc}{$H+}
 
@@ -173,7 +173,7 @@ type
     FCodepageCombo: TComboBox;
     FMapperEdit: TEdit;
     FLangCombo: TComboBox;
-    FLangFiles: TStringList; // paralelno sa FLangCombo.Items: pune putanje ('' = slobodan tekst)
+    FLangFiles: TStringList; // parallel to FLangCombo.Items: full paths ('' = free text)
     FCustomMemo: TMemo;
     procedure InternetClick(Sender: TObject);
     procedure MapperBrowseClick(Sender: TObject);
@@ -218,15 +218,15 @@ begin
     CaptureDir := FProfile.ResolvePath(FProfile.CaptureDir);
   if CaptureDir = '' then
   begin
-    { novi profil / prazan captures: skidaj u Capture\<Ime>\ ispod
-      BaseDir profila (kao oracle profili) i upisi tu relativnu putanju
-      u edtCaptureDir, da se slike poslije vide u Screenshots tabu }
+    { new profile / empty captures: download to Capture\<Name>\ under the
+      profile's BaseDir (like oracle profiles) and write that relative path
+      into edtCaptureDir, so images later show up in the Screenshots tab }
     AbsBase := '';
     if FProfile <> nil then AbsBase := FProfile.BaseDir;
     if AbsBase = '' then AbsBase := FindProgramDir;
     StoredCapture := '.\Capture\' + Trim(edtName.Text) + '\';
     { IgnoreDirectoryCollisions (oracle GenerateScreenshotFolderName):
-      dok folder postoji, dodaj broj na kraju imena }
+      while the folder exists, append a number to the end of the name }
     if PrgSetup <> nil then
     begin
       NC := 0;
@@ -257,7 +257,7 @@ begin
   end;
 end;
 
-{ Oracle FormShow selekcija (logika u GameProfileUnit.ComboIndexForValue) }
+{ Oracle FormShow selection (logic in GameProfileUnit.ComboIndexForValue) }
 procedure SelectComboValue(Combo: TComboBox; const Value: string; AMode: Integer);
 var
   Idx: Integer;
@@ -270,9 +270,9 @@ begin
     Combo.Text := Trim(Value);
 end;
 
-{ Visoki tabovi (DOSBox, ScummVM) dobijaju verticalni scrollbox
-  umjesto da se odsecaju na visini taba; zove se jednom na kraju
-  FormShow (poslije kreiranja svih kontrola), guard po imenu }
+{ Tall tabs (DOSBox, ScummVM) get a vertical scrollbox
+  instead of being clipped to the tab height; called once at the end of
+  FormShow (after all controls are created), guard by name }
 procedure TProfileEditorForm.WrapTabInScrollBox(ATab: TTabSheet;
   const AName: string);
 var
@@ -375,7 +375,7 @@ begin
     B.Top := btnOk.Top;
     B.Width := 120;
     B.Height := btnOk.Height;
-    B.Caption := 'Internet...';
+    B.Caption := LangStr('LazDFend', 'Internet', 'Internet...');
     B.OnClick := @InternetClick;
   end
   else
@@ -426,13 +426,13 @@ begin
     FVoodooCheck.Left := 16;
     FVoodooCheck.Top := 306;
     FVoodooCheck.Width := 360;
-    FVoodooCheck.Caption := 'Enable 3dfx Voodoo (GLQuake/MiniGL games)';
+    FVoodooCheck.Caption := LangStr('LazDFend', 'Enable3dfxVoodooGLQuakeMiniGLGames', 'Enable 3dfx Voodoo (GLQuake/MiniGL games)');
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblKeyboardEdit';
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 336;
-    Lbl.Caption := 'Keyboard layout:';
+    Lbl.Caption := LangStr('LazDFend', 'KeyboardLayout', 'Keyboard layout:');
     FKeyboardCombo := TComboBox.Create(Self);
     FKeyboardCombo.Name := 'cbKeyboardEdit';
     FKeyboardCombo.Parent := TabDOSBox;
@@ -447,7 +447,7 @@ begin
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 368;
-    Lbl.Caption := 'Codepage:';
+    Lbl.Caption := LangStr('LazDFend', 'Codepage', 'Codepage:');
     FCodepageCombo := TComboBox.Create(Self);
     FCodepageCombo.Name := 'cbCodepageEdit';
     FCodepageCombo.Parent := TabDOSBox;
@@ -476,7 +476,7 @@ begin
     B.Top := 395;
     B.Width := 80;
     B.Height := 26;
-    B.Caption := 'Browse...';
+    B.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
     B.OnClick := @MapperBrowseClick;
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblLangEdit';
@@ -496,7 +496,7 @@ begin
     Lbl.Parent := TabDOSBox;
     Lbl.Left := 16;
     Lbl.Top := 464;
-    Lbl.Caption := 'Custom settings (appended to the generated conf):';
+    Lbl.Caption := LangStr('LazDFend', 'CustomSettingsAppendedToTheGeneratedConf', 'Custom settings (appended to the generated conf):');
     B := TBitBtn.Create(Self);
     B.Name := 'btnCustomClear';
     B.Parent := TabDOSBox;
@@ -504,7 +504,7 @@ begin
     B.Top := 460;
     B.Width := 84;
     B.Height := 26;
-    B.Caption := 'Delete';
+    B.Caption := LangStr('Global', 'Delete', 'Delete');
     B.OnClick := @CustomClearClick;
     SetBtnGlyph(B, 'delete.gif');
     B := TBitBtn.Create(Self);
@@ -514,7 +514,7 @@ begin
     B.Top := 460;
     B.Width := 84;
     B.Height := 26;
-    B.Caption := 'Load';
+    B.Caption := LangStr('LazDFend', 'Load', 'Load');
     B.OnClick := @CustomLoadClick;
     SetBtnGlyph(B, 'folder_page.gif');
     B := TBitBtn.Create(Self);
@@ -524,7 +524,7 @@ begin
     B.Top := 460;
     B.Width := 84;
     B.Height := 26;
-    B.Caption := 'Save';
+    B.Caption := LangStr('LazDFend', 'Save', 'Save');
     B.OnClick := @CustomSaveClick;
     SetBtnGlyph(B, 'page_save.gif');
     FCustomMemo := TMemo.Create(Self);
@@ -564,14 +564,21 @@ begin
     SplitCommaList(ConfOpt.GetList('ScummVMPlatform'), cbSvmPlatform.Items);
     SplitCommaList('en,de,fr,it,es,pt,ru,pl,nl,cz,hb,se,jp,zh,kr', cbSvmLanguage.Items);
   end;
-  { DOSBox extended tab kontrole (D3c) }
-  { Faza H: jezik natpisa (tabovi i dugmad; ključevi iz oracle
-    [ProfileEditorForm] sekcije, defaulti = trenutni engleski) }
+  { DOSBox extended tab controls (D3c) }
+  { Phase H: caption language (tabs and buttons; keys from oracle
+    [ProfileEditorForm] section, defaults = current English) }
   TabGameInfo.Caption := LangStr('ProfileEditorForm', 'GameInfoSheet', 'Game info');
   TabProgram.Caption := LangStr('ProfileEditorForm', 'Game', 'Program');
   TabDOSBox.Caption := LangStr('ProfileEditorForm', 'GeneralSheet', 'DOSBox');
   TabScummVM.Caption := LangStr('ProfileEditorForm', 'ScummVMSheet', 'ScummVM');
   TabDOSBoxExt.Caption := LangStr('ProfileEditorForm', 'DOSBoxExtSheet', 'DOSBox extended');
+  lblIcon.Caption := LangStr('LazDFend', 'ProfileEditorIconLabel', 'Icon:');
+  btnBrowseIcon.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnBrowseGameExe.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnBrowseSetupExe.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  btnBrowseDataDir.Caption := LangStr('LazDFend', 'Browse', 'Browse...');
+  TabAutoexec.Caption := LangStr('LazDFend', 'ProfileEditorMountingAutoexecSheet',
+    'Mounting / Autoexec');
   btnOk.Caption := LangStr('Global', 'OK', 'OK');
   btnCancel.Caption := LangStr('Global', 'Cancel', 'Cancel');
   btnMountAdd.Caption := LangStr('ProfileEditorForm', 'Mounting.Add', 'Add...');
@@ -579,8 +586,8 @@ begin
   btnMountDelete.Caption := LangStr('ProfileEditorForm', 'Mounting.Del', 'Delete');
   btnMountDeleteAll.Caption := LangStr('ProfileEditorForm', 'Mounting.DelAll', 'Delete all');
 
-  { H1b: labeli polja iz jezika (oracle [ProfileEditorForm] +
-    [GameSetup] kljucevi; defaulti = trenutni engleski) }
+  { H1b: field labels from language (oracle [ProfileEditorForm] +
+    [GameSetup] keys; defaults = current English) }
   Caption := LangStr('ProfileEditorForm', 'Caption', 'Profile editor');
   TabSound.Caption := LangStr('ProfileEditorForm', 'SoundSheet', 'Sound');
   lblName.Caption := LangStr('ProfileEditorForm', 'ProfileName', 'Name:');
@@ -611,15 +618,31 @@ begin
   lblMounts.Caption := LangStr('ProfileEditorForm', 'MountingSheet', 'Mounts:');
   lblAutoexec.Caption := LangStr('ProfileEditorForm', 'Autoexec.AutoexecBat', 'Autoexec commands:');
   SetCaptionByName('lblSvmGameHdr', LangStr('ProfileEditorForm', 'ScummVM.Game', 'Game'));
+  SetCaptionByName('lblSvmGameName', LangStr('ProfileEditorForm', 'ScummVM.GameName', 'Game name (id):'));
+  if OpenDialogIcon <> nil then
+  begin
+    OpenDialogIcon.Title := LangStr('LazDFend', 'ChooseIconFile', 'Choose icon file');
+    OpenDialogIcon.Filter := LangStr('LazDFend', 'FilterIconImageFilesAll',
+      'Icon/image files (*.ico;*.png;*.jpg;*.bmp;*.gif)|*.ico;*.png;*.jpg;*.bmp;*.gif|All files (*.*)|*.*');
+  end;
+  if OpenDialogExe <> nil then
+  begin
+    OpenDialogExe.Title := LangStr('Global', 'ChooseFile', 'Choose file');
+    OpenDialogExe.Filter := LangStr('LazDFend', 'FilterExecutablesUpperAll',
+      'Executable files (*.EXE;*.COM;*.BAT)|*.EXE;*.COM;*.BAT|All files (*.*)|*.*');
+  end;
+  if SelectDirectoryDialog1 <> nil then
+    SelectDirectoryDialog1.Title := LangStr('Global', 'ChooseFolder', 'Choose folder');
+
   SetCaptionByName('lblSvmGamePath', LangStr('ProfileEditorForm', 'ScummVM.GameFolder', 'Game path:'));
-  SetCaptionByName('lblSvmGameZip', LangStr('ProfileEditorForm', 'ScummVM.GameZipFile', 'Zip file:'));
+  SetCaptionByName('lblSvmGameZip', LangStr('LazDFend', 'ScummVMGameZipLabel', 'Zip file:'));
   SetCaptionByName('lblSvmPlatform', LangStr('ProfileEditorForm', 'ScummVM.Platform', 'Platform:'));
   SetCaptionByName('lblSvmLanguage', LangStr('ProfileEditorForm', 'ScummVM.Language', 'Language:'));
   SetCaptionByName('lblSvmSavePath', LangStr('ProfileEditorForm', 'ScummVM.SavePath', 'Save path:'));
   SetCaptionByName('lblSvmExtraPath', LangStr('ProfileEditorForm', 'ScummVM.ExtraPath', 'Extra path:'));
   SetCaptionByName('lblSvmAutosave', LangStr('ProfileEditorForm', 'ScummVM.Autosave', 'Autosave (sec):'));
   SetCaptionByName('lblSvmTalkSpeed', LangStr('ProfileEditorForm', 'ScummVM.TextSpeed', 'Talk speed:'));
-  SetCaptionByName('lblSvmParams', LangStr('ProfileEditorForm', 'ScummVMGame.AdditionalParameters', 'Parameters:'));
+  SetCaptionByName('lblSvmParams', LangStr('LazDFend', 'ScummVMGameParametersLabel', 'Parameters:'));
   SetCaptionByName('chkSvmSubtitles', LangStr('ProfileEditorForm', 'ScummVM.Subtitles', 'Subtitles'));
   SetCaptionByName('chkSvmConfirmExit', LangStr('ProfileEditorForm', 'ScummVM.ConfirmExit', 'Confirm exit'));
   SetCaptionByName('chkSvmAltIntro', LangStr('ProfileEditorForm', 'ScummVMGame.AltIntro', 'Alternate intro'));
@@ -656,64 +679,64 @@ begin
     Lbl.Caption := LangStr('ProfileEditorForm', 'GraphicsSheet', 'Graphics:');
     Lbl.Font.Style := [fsBold];
     AddExtLabel('lblExtChipset', LangStr('GameSetup', 'Video', 'VGA chipset:'), 16, 40);
-    cbExtChipset := AddExtCombo('cbExtChipset', 170, 36, 180);
+    cbExtChipset := AddExtCombo('cbExtChipset', 280, 36, 180);
     SplitCommaList(ConfOpt.GetList('VGAChipsets'), cbExtChipset.Items);
     AddExtLabel('lblExtVideoRam', 'Video RAM:', 16, 72);
-    cbExtVideoRam := AddExtCombo('cbExtVideoRam', 170, 68, 120);
+    cbExtVideoRam := AddExtCombo('cbExtVideoRam', 280, 68, 120);
     SplitCommaList(ConfOpt.GetList('VGAVideoRAM'), cbExtVideoRam.Items);
     AddExtLabel('lblExtPixelShader', LangStr('GameSetup', 'PixelShader', 'Pixel shader:'), 16, 104);
-    edtExtPixelShader := AddExtEdit('edtExtPixelShader', 170, 100, 180);
+    edtExtPixelShader := AddExtEdit('edtExtPixelShader', 280, 100, 180);
     AddExtLabel('lblExtTextMode', LangStr('GameSetup', 'TextModeLines', 'Text mode lines:'), 16, 136);
-    cbExtTextMode := AddExtCombo('cbExtTextMode', 170, 132, 100);
+    cbExtTextMode := AddExtCombo('cbExtTextMode', 280, 132, 100);
     SplitCommaList('25,28,50', cbExtTextMode.Items);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblExtInnovaHdr';
     Lbl.Parent := TabDOSBoxExt;
     Lbl.Left := 16;
     Lbl.Top := 172;
-    Lbl.Caption := 'Innova SSI-2001:';
+    Lbl.Caption := LangStr('LazDFend', 'InnovaSSI2001', 'Innova SSI-2001:');
     Lbl.Font.Style := [fsBold];
     chkExtInnova := AddExtCheck('chkExtInnova', 'Enable Innova', 16, 194);
     AddExtLabel('lblExtInnovaRate', LangStr('ProfileEditorForm', 'Sound.Innova.SampleRate', 'Sample rate:'), 16, 226);
-    spinExtInnovaRate := AddExtSpin('spinExtInnovaRate', 170, 222, 0, 96000);
+    spinExtInnovaRate := AddExtSpin('spinExtInnovaRate', 280, 222, 0, 96000);
     AddExtLabel('lblExtInnovaBase', LangStr('ProfileEditorForm', 'Sound.Innova.BaseAddress', 'SID base:'), 16, 258);
-    edtExtInnovaBase := AddExtEdit('edtExtInnovaBase', 170, 254, 120);
+    edtExtInnovaBase := AddExtEdit('edtExtInnovaBase', 280, 254, 120);
     AddExtLabel('lblExtInnovaQuality', LangStr('ProfileEditorForm', 'Sound.Innova.Quality', 'Quality:'), 16, 290);
-    spinExtInnovaQuality := AddExtSpin('spinExtInnovaQuality', 170, 286, 0, 10);
+    spinExtInnovaQuality := AddExtSpin('spinExtInnovaQuality', 280, 286, 0, 10);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblExtPrinterHdr';
     Lbl.Parent := TabDOSBoxExt;
-    Lbl.Left := 400;
+    Lbl.Left := 500;
     Lbl.Top := 12;
     Lbl.Caption := LangStr('ProfileEditorForm', 'PrinterSheet', 'Printer:');
     Lbl.Font.Style := [fsBold];
-    chkExtPrinter := AddExtCheck('chkExtPrinter', 'Enable printer emulation', 400, 36);
-    AddExtLabel('lblExtPrinterDPI', 'Resolution (dpi):', 400, 68);
-    spinExtPrinterDPI := AddExtSpin('spinExtPrinterDPI', 524, 64, 36, 1440);
-    AddExtLabel('lblExtPrinterW', 'Paper width (mm):', 400, 100);
-    spinExtPrinterW := AddExtSpin('spinExtPrinterW', 524, 96, 10, 500);
-    AddExtLabel('lblExtPrinterH', 'Paper height (mm):', 400, 132);
-    spinExtPrinterH := AddExtSpin('spinExtPrinterH', 524, 128, 10, 500);
-    AddExtLabel('lblExtPrinterOut', 'Output format:', 400, 164);
-    cbExtPrinterOut := AddExtCombo('cbExtPrinterOut', 524, 160, 140);
+    chkExtPrinter := AddExtCheck('chkExtPrinter', 'Enable printer emulation', 500, 36);
+    AddExtLabel('lblExtPrinterDPI', 'Resolution (dpi):', 500, 68);
+    spinExtPrinterDPI := AddExtSpin('spinExtPrinterDPI', 630, 64, 36, 1440);
+    AddExtLabel('lblExtPrinterW', 'Paper width (mm):', 500, 100);
+    spinExtPrinterW := AddExtSpin('spinExtPrinterW', 630, 96, 10, 500);
+    AddExtLabel('lblExtPrinterH', 'Paper height (mm):', 500, 132);
+    spinExtPrinterH := AddExtSpin('spinExtPrinterH', 630, 128, 10, 500);
+    AddExtLabel('lblExtPrinterOut', 'Output format:', 500, 164);
+    cbExtPrinterOut := AddExtCombo('cbExtPrinterOut', 630, 160, 140);
     SplitCommaList('ps,pdf,png,bmp,txt', cbExtPrinterOut.Items);
-    chkExtPrinterMulti := AddExtCheck('chkExtPrinterMulti', 'Multi-page', 400, 196);
+    chkExtPrinterMulti := AddExtCheck('chkExtPrinterMulti', 'Multi-page', 500, 196);
     Lbl := TLabel.Create(Self);
     Lbl.Name := 'lblExtNetworkHdr';
     Lbl.Parent := TabDOSBoxExt;
-    Lbl.Left := 400;
+    Lbl.Left := 500;
     Lbl.Top := 232;
     Lbl.Caption := LangStr('ProfileEditorForm', 'NetworkSheet', 'Network:');
     Lbl.Font.Style := [fsBold];
-    chkExtNE2000 := AddExtCheck('chkExtNE2000', 'Enable NE2000 adapter', 400, 254);
-    AddExtLabel('lblExtNE2000Base', 'Base address:', 400, 286);
-    edtExtNE2000Base := AddExtEdit('edtExtNE2000Base', 524, 282, 140);
-    AddExtLabel('lblExtNE2000IRQ', 'IRQ:', 400, 318);
-    spinExtNE2000IRQ := AddExtSpin('spinExtNE2000IRQ', 524, 314, 0, 15);
-    AddExtLabel('lblExtNE2000MAC', 'MAC address:', 400, 350);
-    edtExtNE2000MAC := AddExtEdit('edtExtNE2000MAC', 524, 346, 180);
-    AddExtLabel('lblExtNE2000Real', 'Real interface:', 400, 382);
-    edtExtNE2000Real := AddExtEdit('edtExtNE2000Real', 524, 378, 180);
+    chkExtNE2000 := AddExtCheck('chkExtNE2000', 'Enable NE2000 adapter', 500, 254);
+    AddExtLabel('lblExtNE2000Base', 'Base address:', 500, 286);
+    edtExtNE2000Base := AddExtEdit('edtExtNE2000Base', 630, 282, 140);
+    AddExtLabel('lblExtNE2000IRQ', 'IRQ:', 500, 318);
+    spinExtNE2000IRQ := AddExtSpin('spinExtNE2000IRQ', 630, 314, 0, 15);
+    AddExtLabel('lblExtNE2000MAC', 'MAC address:', 500, 350);
+    edtExtNE2000MAC := AddExtEdit('edtExtNE2000MAC', 630, 346, 180);
+    AddExtLabel('lblExtNE2000Real', 'Real interface:', 500, 382);
+    edtExtNE2000Real := AddExtEdit('edtExtNE2000Real', 630, 378, 180);
   end
   else
   begin
@@ -747,8 +770,8 @@ begin
     PageControl1.ActivePageIndex := FProfile.LastOpenTab;
   if FPresetScummVM then
     PageControl1.ActivePage := TabScummVM;
-  { Oracle ModernProfileEditorForm: Windows profili nemaju DOSBox/Sound/
-    ScummVM/DOSBoxExt/Autoexec tabove; ostaju GameInfo i Program. }
+  { Oracle ModernProfileEditorForm: Windows profiles have no DOSBox/Sound/
+    ScummVM/DOSBoxExt/Autoexec tabs; GameInfo and Program remain. }
   if FPresetWindows or ((FProfile <> nil) and
      SameText(Trim(FProfile.ProfileMode), 'Windows')) then
   begin
@@ -802,8 +825,8 @@ begin
   if FMapperEdit = nil then Exit;
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Choose keymapper config file';
-    Dlg.Filter := 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.Title := LangStr('SetupForm', 'DOSBoxKeymapper.Title', 'Choose keymapper config file');
+    Dlg.Filter := LangStr('LazDFend', 'FilterMapperTextAll', 'Mapper files (*.map)|*.map|Text files (*.txt)|*.txt|All files (*.*)|*.*');
     Dlg.FileName := FMapperEdit.Text;
     if Dlg.Execute then
       FMapperEdit.Text := Dlg.FileName;
@@ -812,9 +835,9 @@ begin
   end;
 end;
 
-{ Lista *.lng fajlova iz foldera emulatora (profilni pa globalni pa
-  bundlovani) i DOSBoxLang podfoldera programa - kao u setup DOSBox
-  stranici (SetupPagesUnit.FillLanguageList). }
+{ List of *.lng files from the emulator folder (profile, then global, then
+  bundled) and the program's DOSBoxLang subfolder - as on the setup DOSBox
+  page (SetupPagesUnit.FillLanguageList). }
 procedure TProfileEditorForm.FillLanguageList;
 var
   Dirs: TStringList;
@@ -908,7 +931,7 @@ begin
     end;
   if Stored <> '' then
   begin
-    // sacuvana vrijednost nije u listi: zadrzi je kao slobodan tekst
+    // saved value is not in the list: keep it as free text
     FLangCombo.Items.Add(Base);
     FLangFiles.Add(Stored);
     FLangCombo.ItemIndex := FLangCombo.Items.Count - 1;
@@ -929,14 +952,14 @@ begin
   if FCustomMemo = nil then Exit;
   Dlg := TOpenDialog.Create(Self);
   try
-    Dlg.Title := 'Load custom settings';
-    Dlg.Filter := 'Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.Title := LangStr('ProfileEditorForm', 'CustomSets.LoadTitle', 'Load custom settings');
+    Dlg.Filter := LangStr('LazDFend', 'FilterTextAll', 'Text files (*.txt)|*.txt|All files (*.*)|*.*');
     Dlg.DefaultExt := 'txt';
     if not Dlg.Execute then Exit;
     try
       FCustomMemo.Lines.LoadFromFile(Dlg.FileName);
     except
-      MessageDlg('Could not open file: ' + Dlg.FileName, mtError, [mbOK], 0);
+      MessageDlg(Format(LangStr('LazDFend', 'CouldNotOpenFile', 'Could not open file: %s'), [Dlg.FileName]), mtError, [mbOK], 0);
     end;
   finally
     Dlg.Free;
@@ -950,21 +973,21 @@ begin
   if FCustomMemo = nil then Exit;
   Dlg := TSaveDialog.Create(Self);
   try
-    Dlg.Title := 'Save custom settings';
-    Dlg.Filter := 'Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    Dlg.Title := LangStr('ProfileEditorForm', 'CustomSets.SaveTitle', 'Save custom settings');
+    Dlg.Filter := LangStr('LazDFend', 'FilterTextAll', 'Text files (*.txt)|*.txt|All files (*.*)|*.*');
     Dlg.DefaultExt := 'txt';
     if not Dlg.Execute then Exit;
     try
       FCustomMemo.Lines.SaveToFile(Dlg.FileName);
     except
-      MessageDlg('Could not save file: ' + Dlg.FileName, mtError, [mbOK], 0);
+      MessageDlg(Format(LangStr('LazDFend', 'CouldNotSaveFile', 'Could not save file: %s'), [Dlg.FileName]), mtError, [mbOK], 0);
     end;
   finally
     Dlg.Free;
   end;
 end;
 
-{ Kod iz zagrade ('... (2x)' -> '2x'); bez zagrade vrati tekst kakav jeste }
+{ Code from parentheses ('... (2x)' -> '2x'); without parentheses return the text as is }
 function ExtractParenCode(const S: string): string;
 var
   P1, P2: Integer;
@@ -1000,8 +1023,8 @@ begin
   OldFilter := OpenDialogExe.Filter;
   OldTitle := OpenDialogExe.Title;
   try
-    OpenDialogExe.Title := 'Choose game archive file';
-    OpenDialogExe.Filter := 'Archive files (*.zip)|*.zip|All files (*.*)|*.*';
+    OpenDialogExe.Title := LangStr('LazDFend', 'ChooseGameArchiveFile', 'Choose game archive file');
+    OpenDialogExe.Filter := LangStr('LazDFend', 'FilterArchiveZipAll', 'Archive files (*.zip)|*.zip|All files (*.*)|*.*');
     OpenDialogExe.FileName := edtSvmGameZip.Text;
     if OpenDialogExe.Execute then
       edtSvmGameZip.Text := OpenDialogExe.FileName;
@@ -1028,7 +1051,7 @@ begin
   edtDataDir.Text := FProfile.DataDir;
   if (edtDataDir.Text = '') and (FProfile.Mounts.Count > 0) then
   begin
-    // importovani profili nose mount liniju (kao original), prikazi njen path
+    // imported profiles carry a mount line (like original), show its path
     edtDataDir.Text := Copy(FProfile.Mounts[0], 1, Pos(';', FProfile.Mounts[0]) - 1);
     if Pos(';', FProfile.Mounts[0]) = 0 then
       edtDataDir.Text := FProfile.Mounts[0];
@@ -1074,7 +1097,7 @@ begin
     11025: cbSvmSampleRate.ItemIndex := 0;
     44100: cbSvmSampleRate.ItemIndex := 2;
   else
-    cbSvmSampleRate.ItemIndex := 1; // 22050 i sve ostalo (oracle Sound frame)
+    cbSvmSampleRate.ItemIndex := 1; // 22050 and everything else (oracle Sound frame)
   end;
   SelectComboValue(cbSvmMusicDriver, FProfile.ScummVMMusicDriver, 0);
   spinSvmWalkspeed.Value := FProfile.ScummVMWalkspeed;
@@ -1133,9 +1156,9 @@ begin
   FProfile.DataDir := edtDataDir.Text;
   if (edtDataDir.Text <> FDataDirAtLoad) and (FProfile.Mounts.Count > 0) then
   begin
-    // DataDir polje je mijenjano: azuriraj path prve mount linije,
-    // ostatak tokena ostaje kako je bio (mount editovanje ima prednost
-    // kad DataDir nije diran)
+    // DataDir field was changed: update the path of the first mount line,
+    // the rest of the tokens stays as it was (mount editing takes precedence
+    // when DataDir was not touched)
     if Pos(';', FProfile.Mounts[0]) > 0 then
       FProfile.Mounts[0] := edtDataDir.Text + Copy(FProfile.Mounts[0], Pos(';', FProfile.Mounts[0]), MaxInt)
     else
@@ -1240,7 +1263,7 @@ begin
   FProfile.Autoexec := memoAutoexec.Text;
   if FPendingGameMD5 <> '' then FProfile.GameExeMD5 := FPendingGameMD5;
   if FPendingSetupMD5 <> '' then FProfile.SetupExeMD5 := FPendingSetupMD5;
-  { baseline checksum za nove profile (oracle CreateGameCheckSum) }
+  { baseline checksum for new profiles (oracle CreateGameCheckSum) }
   if FProfile.GameExeMD5 = '' then
     FProfile.GameExeMD5 := FileMD5Hex(FProfile.ResolvePath(FProfile.GameExe));
   if FProfile.SetupExeMD5 = '' then
@@ -1293,7 +1316,7 @@ end;
 procedure TProfileEditorForm.MountDeleteAllClick(Sender: TObject);
 begin
   if lbMounts.Items.Count = 0 then Exit;
-  if MessageDlg('Delete all mounts?', 'Do you really want to delete all drive records ?',
+  if MessageDlg(LangStr('LazDFend', 'DeleteAllMounts', 'Delete all mounts?'), LangStr('ProfileEditorForm', 'Mounting.DeleteAllMessage', 'Do you really want to delete all drive records ?'),
     mtConfirmation, [mbYes, mbNo], 0) = mrYes then
     lbMounts.Items.Clear;
 end;
@@ -1308,8 +1331,8 @@ procedure TProfileEditorForm.BrowseIconClick(Sender: TObject);
 var
   S: string;
 begin
-  { G4: Icon Manager (oracle editor browse put) umjesto sirovog
-    file dijaloga }
+  { G4: Icon Manager (oracle editor browse path) instead of a raw
+    file dialog }
   S := edtIcon.Text;
   if ShowIconManager(Self, S,
       ExtractFilePath(FProfile.ResolvePath(FProfile.DataDir))) then

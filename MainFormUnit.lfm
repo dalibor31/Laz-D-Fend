@@ -3,7 +3,7 @@ object MainForm: TMainForm
   Top = 0
   ClientHeight = 700
   ClientWidth = 1100
-  Caption = 'D-Fend Reloaded'
+  Caption = 'Laz-D-Fend'
   Menu = MainMenu1
   Position = poScreenCenter
   OnClose = FormClose
@@ -175,7 +175,7 @@ object MainForm: TMainForm
           Height = 190
           Align = alClient
           TabOrder = 0
-          object ScreenshotPaint: TScreenshotPanel
+          object ScreenshotPaint: TPanel
             Left = 0
             Top = 0
             Width = 901
@@ -1090,7 +1090,7 @@ object MainForm: TMainForm
       object MenuExtrasTranslation: TMenuItem
         Caption = '&Translation editor'
         object MenuExtrasTranslationDFendReloaded: TMenuItem
-          Caption = 'D-Fend Reloaded translation editor...'
+          Caption = 'Laz-D-Fend translation editor...'
           OnClick = LanguageEditorDFendClick
         end
         object MenuExtrasTranslationDOSBox: TMenuItem
@@ -1230,7 +1230,7 @@ object MainForm: TMainForm
         OnClick = MenuHelpUpdatesClick
       end
       object MenuHelpAbout: TMenuItem
-        Caption = '&About D-Fend Reloaded'
+        Caption = '&About Laz-D-Fend'
         OnClick = AboutClick
       end
     end

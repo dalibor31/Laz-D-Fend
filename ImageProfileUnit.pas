@@ -1,10 +1,10 @@
 unit ImageProfileUnit;
 
-{ Image from profile jezgro (bez LCL/UI) - pandan oracle
-  MakeBootImageFromProfileFormUnit.pas: iz DOSBox profila pravi
-  bootabilnu FreeDOS harddisk sliku sa kopijom foldera igre i
-  ExtraDirs, autoexec-om koji pokrece igru + finalizacijom, i
-  vraca novi profil-kopiju koji startuje tu sliku. }
+{ Image from profile core (without LCL/UI) - counterpart of oracle
+  MakeBootImageFromProfileFormUnit.pas: from a DOSBox profile it creates
+  a bootable FreeDOS harddisk image with a copy of the game folder and
+  ExtraDirs, an autoexec that starts the game + finalization, and
+  returns a new profile copy that starts that image. }
 
 {$mode objfpc}{$H+}
 
@@ -14,8 +14,8 @@ uses
   Classes, SysUtils, GameProfileUnit;
 
 type
-  { Potvrda korisnika (Yes/No); nil = preskoci dijalog i nastavi
-    (za headless testove). }
+  { User confirmation (Yes/No); nil = skip the dialog and continue
+    (for headless tests). }
   TConfirmTextFunc = function(const AMsg: string): Boolean;
 
 function MakeBootImageFromProfileForGame(Game: TGameProfile;
@@ -229,12 +229,13 @@ begin
   Error := '';
   if Game = nil then
   begin
-    Error := 'No profile selected.';
+    Error := LangStr('LazDFend', 'ErrNoProfileSelected', 'No profile selected.');
     Exit;
   end;
   if Trim(Game.GameExe) = '' then
   begin
-    Error := 'The selected profile has no program file.';
+    Error := LangStr('LazDFend', 'ImageProfileNoProgramFile',
+      'The selected profile has no program file.');
     Exit;
   end;
 
@@ -259,7 +260,8 @@ begin
     NewGameDir := IncludeTrailingPathDelimiter(NewGameDir);
     if not ForceDirectories(NewGameDir) then
     begin
-      Error := 'Could not create folder ' + NewGameDir;
+      Error := Format(LangStr('LazDFend', 'CouldNotCreateFolder',
+        'Could not create folder: %s'), [NewGameDir]);
       Exit;
     end;
 
@@ -269,7 +271,8 @@ begin
     if not MakeImageFile(SourceDirs, DestDirs, ImageFileName, Game,
       DestDirs[0], AFreeSizeMB, AMemoryManager) then
     begin
-      Error := 'Could not create the image file:' + LineEnding + ImageFileName;
+      Error := Format(LangStr('LazDFend', 'CouldNotCreateTheImageFile',
+        'Could not create the image file:[13][10]%s'), [ImageFileName]);
       Exit;
     end;
 

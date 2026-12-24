@@ -1,233 +1,300 @@
 # Laz-D-Fend
 
-Lazarus/FPC reimplementacija interfejsa programa **D-Fend Reloaded**
-(original: Delphi/VCL projekat u `../D-Fend`).
+![Laz-D-Fend logo](Resources/icons/hicolor/128x128/apps/lazdfend.png)
 
-Cilj ove faze: **funkcionalno isti izgled formi** kao original.
-Ažuriranje (update) i funkcionalnost dolaze kasnije, na naš način —
-zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
-čist Lazarus projekat koji radi i na Linuxu i na Windowsu.
+**English** | [Srpski](README.sr.md)
 
-## Build i pokretanje
+Lazarus/FPC reimplementation of the UI of **D-Fend Reloaded**
+(original Delphi/VCL project by Alexander Herzog, GPLv3).
 
-Build mode-ovi: `Default` = Linux (`bin/Linux/LazDFend`), `Win64`
-(`bin/Win64/LazDFend.exe`) — oba su release (optimizacija 2, bez
-debug info, strip; ~3 MB umjesto ~28 MB debug builda). Međufajlovi
-(`.o`, `.ppu`, `.lfm`) idu u `build/Linux` i `build/Win64`, pa `bin/`
-sadrži samo finalne programe.
+The goal of this phase is **a functionally identical form layout** to the
+original. Updating and further functionality come later, in our own way —
+therefore the original Windows/Delphi code is not ported 1:1; instead a clean
+Lazarus project is built that runs on both Linux and Windows.
+
+> **Project origin note:** this project was developed with the use of AI
+> technologies (AI-assisted development). Architecture, decisions, testing and
+> maintenance are led by the project author.
+>
+> In code and comments the term “oracle” means the original D-Fend Reloaded
+> source code as the reference implementation (not affiliated with Oracle
+> Corporation).
+
+**Author:** Dalibor Marković
+
+## Naming
+
+- **Laz-D-Fend** is the name of this application and project. It is used in the
+  program UI and in the project documentation.
+- **D-Fend Reloaded** is the original project by Alexander Herzog, used as the
+  reference implementation ("oracle"). Its name is kept in attribution,
+  compatibility statements and in the inherited original help files under
+  `Help/`.
+
+## License and attribution
+
+- **Laz-D-Fend project code** is licensed under **GNU GPL v3** — see
+  [`LICENSE`](LICENSE). The complete source code is in this repository; every
+  binary package release is accompanied by the corresponding source tag/archive.
+- **D-Fend Reloaded** (author Alexander Herzog, GPLv3,
+  https://sourceforge.net/projects/dfendreloaded/) is the original project this
+  work is based on. Files taken from its distribution (`Help/`, `Lang/`,
+  `AutoSetup/`, `Templates/`, `IconLibrary/`, `DOSBoxLang/`,
+  `IconSets/Classic/`) retain the GPLv3 license and copyright notices.
+- **`IconSets/Modern/`** contains icons from the famfamfam Mini and Silk sets
+  (author Mark James) under the **Creative Commons Attribution 2.5** license —
+  the original pages are down; archive/mirror addresses and the full license
+  text are in `IconSets/Modern/License.txt`.
+- **Logo and icons in `Resources/`** were created for the Laz-D-Fend project and
+  are released under GPLv3.
+- Bundled emulator **DOSBox Staging 0.83.1** is licensed under
+  **GPL-2.0-or-later** (some components have other licenses) — see
+  `DOSBoxStaging/LICENSE` and `DOSBoxStaging/doc/licenses/`; source:
+  https://github.com/dosbox-staging/dosbox-staging/releases/tag/v0.83.1.
+- A detailed list of all third parties and licenses is in
+  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- This project is not the official D-Fend Reloaded, nor is it affiliated with
+  Oracle Corporation or an official Oracle product.
+
+## Build and run
+
+Build modes: `Default` = Linux (`bin/Linux/LazDFend`), `Win64`
+(`bin/Win64/LazDFend.exe`) — both are release builds (optimization level 2,
+no debug info, stripped; ~5 MB instead of a ~28 MB debug build). Intermediate
+files (`.o`, `.ppu`, `.lfm`) go to `build/Linux` and `build/Win64`, so `bin/`
+contains only the final executables.
 
 ```
 lazbuild LazDFend.lpi                       # Linux -> bin/Linux/LazDFend
+./tools/fetch-dosbox-staging.sh             # Linux x86_64 DOSBox Staging (once)
 ./bin/Linux/LazDFend
 ```
 
-Ili otvoriti `LazDFend.lpi` u Lazarus IDE-u (testirano: Lazarus 4.8, FPC 3.2.2).
+Or open `LazDFend.lpi` in the Lazarus IDE (tested: Lazarus 4.8, FPC 3.2.2).
 
-### Windows build (cross iz Linuxa)
+### Windows build (cross-compile from Linux)
 
-Potrebni: `gcc-mingw-w64-x86-64` i FPC win64 units
-(`fp-units-win-rtl`, `fp-units-win-base/fcl/db/math/misc/gfx/net` —
-pažnja: na Debianu se `fp-units-win-rtl` sukobljava sa meta
-paketom `fpc` koji vuče upstream `fpc-laz`; taj sukob se ovdje
-riješio uklanjanjem Debian `fp-*` paketa i vraćanjem službenih
-4.8 `.deb` paketa sa SourceForge-a).
+Required: `gcc-mingw-w64-x86-64` and FPC win64 units
+(`fp-units-win-rtl`, `fp-units-win-base/fcl/db/math/misc/gfx/net` — note: on
+Debian `fp-units-win-rtl` conflicts with the `fpc` meta package that pulls
+upstream `fpc-laz`; that conflict was resolved here by removing the Debian
+`fp-*` packages and restoring the official 4.8 `.deb` packages from
+SourceForge).
 
-LCL win64 units ne mogu da se pišu u sistemski `/usr/share/lazarus`
-(root), pa se ovdje koristi lokalna kopija Lazarus stabla:
+LCL win64 units cannot be written to the system `/usr/share/lazarus`
+directory (root), so a local copy of the Lazarus tree is used:
 
 ```
-cp -a /usr/share/lazarus/4.8.0/. /tmp/opencode/lazwin/lazarus/
-lazbuild --lazarusdir=/tmp/opencode/lazwin/lazarus \
-  --pcp=/tmp/opencode/lazwin/config --scp=/tmp/opencode/lazwin/empty-scp \
+cp -a /usr/share/lazarus/4.8.0/. ~/lazwin/lazarus/
+lazbuild --lazarusdir=$HOME/lazwin/lazarus \
+  --pcp=$HOME/lazwin/config --scp=$HOME/lazwin/empty-scp \
   --bm=Win64 LazDFend.lpi    # -> bin/Win64/LazDFend.exe
 ```
 
-Na Windows računaru je dovoljno otvoriti projekat u Lazarusu,
-izabrati Win64 build mode i Build.
+On a Windows machine it is enough to open the project in Lazarus, select the
+Win64 build mode and Build.
 
-Portable pakovanje: `dist/Win64/Laz-D-Fend-Win64-Portable.zip`
-sadrži `LazDFend.exe` + Windows DOSBox Staging u `DOSBoxStaging/`
-(isti folder uz exe, traži se automatski). Windows runtime je u
-`dist/Win64/DOSBoxStaging/` (gitignore). Provjereno pod Wine-om
-(aplikacija se otvara i pokreće bundlovani Staging sa generisanim
-conf-om; snimak `screenshots/windows-wine.png`).
+Portable package: `dist/Win64/Laz-D-Fend-Win64-Portable.zip` contains
+`LazDFend.exe` + Windows DOSBox Staging in `DOSBoxStaging/` (same folder as the
+exe, located automatically). The Windows runtime is in
+`dist/Win64/DOSBoxStaging/` (gitignored). Verified under Wine (the application
+opens and starts the bundled Staging with a generated conf).
 
-Za pregled/globalno testiranje pojedinačnih formi korisno je:
+For inspecting/globally testing individual forms, these options are useful:
 
 ```
-./bin/Linux/LazDFend --test-form=editor    # otvara editor profila na startu
-./bin/Linux/LazDFend --test-form=setup     # otvara Program options
-./bin/Linux/LazDFend --test-form=wizard    # otvara wizard za dodavanje igre
-./bin/Linux/LazDFend --test-form=setup-page:Security   # otvara datu stranicu podesavanja
+./bin/Linux/LazDFend --test-form=editor    # opens the profile editor on start
+./bin/Linux/LazDFend --test-form=setup     # opens Program options
+./bin/Linux/LazDFend --test-form=wizard    # opens the add-game wizard
+./bin/Linux/LazDFend --test-form=setup-page:Security   # opens the given settings page
 ```
 
-Snimci ekrana su u folderu `screenshots/`.
+Screenshots are in the `screenshots/` folder.
 
-## Šta je urađeno (UI faza)
+## What has been done (UI phase)
 
-| Forma | Original | Napomena |
+| Form | Original | Notes |
 |---|---|---|
-| `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, stablo grupa lijevo, lista igara desno, dole tabovi Screenshots/Sounds/Videos/Notes/Data files, status bar |
-| `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabovi Game info / Program / DOSBox / Sound / Mounting-Autoexec, polja se čuvaju u profil |
-| `SetupFormUnit` | `SetupForm` | Stablo kategorija lijevo kao u originalu, stranica podešavanja desno (`SetupPagesUnit`); General/Directories/Security/DOSBox/ScummVM + Menu bar/Toolbar/Games list funkcionalne, ostalo placeholderi |
-| `WizardFormUnit` | `WizardForm` | 3 koraka: program/setup fajl (auto-detekcija setupa) → podaci o igri → pregled; profil se snima kao `.prof` sa mountom C: foldera igre, relativne putanje kao u originalu |
-| `GameProfileUnit` | `GameDBUnit` (model) | Minimalan model profila + demo podaci za UI |
+| `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, group tree on the left, game list on the right, bottom tabs Screenshots/Sounds/Videos/Notes/Data files, status bar |
+| `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabs Game info / Program / DOSBox / Sound / Mounting-Autoexec, fields are saved to the profile |
+| `SetupFormUnit` | `SetupForm` | Category tree on the left as in the original, settings page on the right (`SetupPagesUnit`); General/Directories/Security/DOSBox/ScummVM + Menu bar/Toolbar/Games list are functional, the rest are placeholders |
+| `WizardFormUnit` | `WizardForm` | 3 steps: program/setup file (auto-detection of setup) → game info → summary; the profile is saved as `.prof` with a C: mount of the game folder, relative paths as in the original |
+| `GameProfileUnit` | `GameDBUnit` (model) | Minimal profile model + demo data for the UI |
 
-Radi: pretraga po imenu, filter po stablu (All/Favorites/žanr), Add/Edit/Delete/Copy
-profil, favorite, Notes memo, View meni (pokazivanje/skrivanje
-toolbar-a, stabla, search-a, donjeg panela; Report/Icons prikaz liste).
+Working: search by name, filter by tree (All/Favorites/genre), Add/Edit/Delete/Copy
+profile, favorite, Notes memo, View menu (showing/hiding toolbar, tree, search,
+bottom panel; Report/Icons list view).
 
-### Profili (`.prof`) i uvoz biblioteke
+### Profiles (`.prof`) and library import
 
-- Format je **kompatibilan sa originalnim D-Fend Reloaded-om** (INI, sekcije
-  `[Extra]`/`[ExtraInfo]`/`[sdl]`…; višelinijski Notes/autoexec kodirani kao
-  `[13][10]`; mount linije `path;TYPE;Letter;…`). Nepoznati ključevi iz
-  originalnih profila se čuvaju i zapisuju nazad (round-trip provjeren:
-  svih 254 ključa Prince of Persia profila identično poslije save-a).
-- Na startu se profili traže redom: `<folder programa>/Confs/*.prof`, pa
-  `~/DOS/Confs/*.prof` (postojeća D-Fend biblioteka), pa demo profili.
-- **File → Import profiles from folder...** uvozi `.prof` iz proizvoljnog
-  foldera (preskače već učitane). Igre se pokreću iz foldera na koji profili
-  relativno pokazuju (npr. `~/DOS/VirtualHD/...`).
-- Add/Edit/Copy/Favorite/Notes se snimaju u `.prof` (novi profili u
-  `Confs/` pored programa, odnosno u folder odakle je biblioteka učitana).
-  Delete za sada samo uklanja iz liste — fajl na disku se čuva.
-- **Mount editor** (tab Mounting/Autoexec u editoru profila): Add/Edit/Delete/
-  Delete all nad mount linijama; dialog po tipu (Harddisk, Floppy drive,
-  CDROM drive, Floppy/CD/HD image) sa slovom pogona (upozorenje za zauzeto
-  slovo), I/O control i labelom za CD-ROM, freesize za harddisk i geometrijom
-  za HD image — isti format koji generiše DOSBox conf.
-- ANSI (CP1252) znakovi iz starih profila se konvertuju u UTF-8 za prikaz.
+- The format is **compatible with the original D-Fend Reloaded** (INI, sections
+  `[Extra]`/`[ExtraInfo]`/`[sdl]`…; multiline Notes/autoexec encoded as
+  `[13][10]`; mount lines `path;TYPE;Letter;…`). Unknown keys from original
+  profiles are preserved and written back (round-trip verified: all keys of a
+  test profile remain identical after saving).
+- On startup, profiles are searched in order: `<program folder>/Confs/*.prof`,
+  then `<home>/DOS/Confs/*.prof` (existing D-Fend library), then demo profiles.
+- **File → Import profiles from folder...** imports `.prof` files from any
+  folder (skips already loaded ones). Games are run from the folder the profiles
+  point to relatively (e.g. a game folder outside the program folder).
+- Add/Edit/Copy/Favorite/Notes are saved to `.prof` (new profiles in `Confs/`
+  next to the program, or in the folder the library was loaded from).
+  Delete currently only removes the entry from the list — the file on disk is
+  kept.
+- **Mount editor** (Mounting/Autoexec tab in the profile editor): Add/Edit/Delete/
+  Delete all mount lines; type-specific dialog (Harddisk, Floppy drive,
+  CDROM drive, Floppy/CD/HD image) with drive letter (with a warning for an
+  occupied letter), I/O control and label for CD-ROM, freesize for harddisk and
+  geometry for HD image — the same format DOSBox conf uses.
+- ANSI (CP1252) characters from old profiles are converted to UTF-8 for display.
 
-Pokretanje igre iz biblioteke je provjereno end-to-end (Prince of Persia,
-`~/DOS/VirtualHD/prince/PRINCE.EXE`, bundlovani DOSBox Staging):
-`screenshots/prince-of-persia.jpg`.
+Running a game from the library has been verified end-to-end on a local test
+environment (profile imported, DOSBox `.conf` generated and the bundled DOSBox
+Staging started).
 
-## Bundlovani DOSBox Staging (default emulator)
+## DOSBox Staging (default emulator)
 
-Kao i originalni D-Fend, emulator se drži u folderu programa:
+As in the original D-Fend, the emulator is kept in the program folder
+(`DOSBoxStaging/`), but the third-party binary is **not stored in the Git
+repository**. For a source checkout on Linux x86_64, fetch the pinned release
+once:
+
+```
+./tools/fetch-dosbox-staging.sh
+```
+
+The script downloads the official tarball, verifies its SHA-256 and extracts it
+into the gitignored `DOSBoxStaging/` folder. Release packages already contain
+this folder.
 
 - `DOSBoxStaging/dosbox` — **DOSBox Staging 0.83.1** (Linux x86_64, GPL-2.0+)
-- Izvor: https://github.com/dosbox-staging/dosbox-staging/releases/tag/v0.83.1
-- SHA-256 tarballa: `3c7c925e28a5c88ae9f9f1a315ad07d91176b135fbe5f6f240eeee148ed176b0`
-- Licenca i resursi su uz emulator (`DOSBoxStaging/LICENSE`, `resources/`…)
-- Za Windows se u isti folder ubacuje portable build (`dosbox-staging.exe`);
-  kod ga pronalazi automatski, pa fallbackom na `dosbox-staging`/`dosbox-x`/`dosbox` iz PATH-a
+- Source: https://github.com/dosbox-staging/dosbox-staging/releases/tag/v0.83.1
+- Tarball SHA-256: `3c7c925e28a5c88ae9f9f1a315ad07d91176b135fbe5f6f240eeee148ed176b0`
+- License and resources are in the fetched/bundled emulator folder
+  (`DOSBoxStaging/LICENSE`, `doc/licenses/`, `resources/`…)
+- For Windows, put the portable build (`dosbox-staging.exe`) into the same
+  folder; the code finds it automatically, then falls back to
+  `dosbox-staging`/`dosbox-x`/`dosbox` from PATH
 
-Ažuriranje emulatora: skinuti novi tarball/zip sa gore navedene stranice,
-provjeriti SHA-256 i raspakovati preko foldera `DOSBoxStaging/`.
+Updating the emulator: update the version/URL/SHA-256 in
+`tools/fetch-dosbox-staging.sh`, remove the old `DOSBoxStaging/` folder and run
+the script again.
 
-Pokretanje igre (Run / dvoklik): `DosBoxUnit` generiše `.conf` iz profila
-i startuje bundlovani Staging sa `--noprimaryconf --conf <generisani>`.
+Running a game (Run / double-click): `DosBoxUnit` generates `.conf` from the
+profile and starts the bundled Staging with `--noprimaryconf --conf <generated>`.
 
-## Podešavanja programa (`PrgSetupUnit`)
+ScummVM (Run / double-click on a ScummVM profile): `ScummVMUnit` finds
+`scummvm` (program settings path, relative to the program folder or `PATH`),
+generates a temporary `scummvm.ini` with a `[DFR<target>]` section and starts
+`scummvm --config=<temp> ... DFR<target>`. The `-z` games list is used to pick
+the target. Verified on Linux with ScummVM 2.9.0 and Beneath a Steel Sky; the
+ScummVM executable itself is not bundled.
 
-Kao i original (`DFend.ini`), podešavanja se čuvaju u INI fajlu —
-kod nas `LazDFend.ini` u korijenu programa, sa istim imenima ključeva
-u `[ProgramSets]` (`DefLoc` = base folder, `Location` = DOSBox emulator,
-`DefGameLoc`, `DefDataLoc`, `CaptureDefaultPath`, `ScummVMPath`,
-`MinimizeToTray`, `StartWithWindows`, `SingleInstanceOnly`,
-`DeleteOnlyInBaseDir`, `DeleteToRecycleBin`, `UseCheckSumsForProfiles`,
-`OfferRunAsAdmin`, `CommandLineParameters`, `Hideconsole`,
-`CenterDOSBoxWindow`, `DisableScreensaver`, `WaitOnError`,
-`ScummVMAdditionalCommandLine`, `MinimizeOnScummVMStart`,
-`CenterScummVMWindow`, `HideScummVMConsole`, `RestoreWhenScummVMCloses`,
-`LanguageFile`, `ShowFilterTree`, `ShowSearchBox`, `ShowMainMenu`,
-`ShowToolbar`, `ShowToolbarButton*`, `Favorites.Bold/Italic/Underline`,
-`NonFavorites.Bold/Italic/Underline`, `RestoreLastSelectedProfile`,
-`LastSelectedProfile`, `VideoPlayer` (prazno/`Internal` = auto
-vlc/mpv/ffplay, `Default` = xdg-open, inače putanja do plejera;
-dvoklik na Videos tab pušta snimak — DOSBox ZMBV AVI na Linuxu
-dekodiraju ffmpeg/VLC biblioteke, VfW codec instaler kao kod
-originala je Windows-only), `AskBeforeDelete`…).
-Nepoznati ključevi se čuvaju.
+## Program settings (`PrgSetupUnit`)
 
-Dijalog **Program options** ima stablo kategorija kao original
-(grupe General, User interface, Profile editor, Programs, Update/Service).
-Funkcionalne stranice su:
+As in the original (`DFend.ini`), settings are stored in an INI file — here
+`LazDFend.ini` in the program root, using the same key names in `[ProgramSets]`
+(`DefLoc` = base folder, `Location` = DOSBox emulator, `DefGameLoc`,
+`DefDataLoc`, `CaptureDefaultPath`, `ScummVMPath`, `MinimizeToTray`,
+`StartWithWindows`, `SingleInstanceOnly`, `DeleteOnlyInBaseDir`,
+`DeleteToRecycleBin`, `UseCheckSumsForProfiles`, `OfferRunAsAdmin`,
+`CommandLineParameters`, `Hideconsole`, `CenterDOSBoxWindow`,
+`DisableScreensaver`, `WaitOnError`, `ScummVMAdditionalCommandLine`,
+`MinimizeOnScummVMStart`, `CenterScummVMWindow`, `HideScummVMConsole`,
+`RestoreWhenScummVMCloses`, `LanguageFile`, `ShowFilterTree`, `ShowSearchBox`,
+`ShowMainMenu`, `ShowToolbar`, `ShowToolbarButton*`,
+`Favorites.Bold/Italic/Underline`, `NonFavorites.Bold/Italic/Underline`,
+`RestoreLastSelectedProfile`, `LastSelectedProfile`, `VideoPlayer`
+(empty/`Internal` = auto vlc/mpv/ffplay, `Default` = xdg-open, otherwise a path
+to the player; double-click on the Videos tab plays the recording — on Linux
+DOSBox ZMBV AVI is decoded by ffmpeg/VLC libraries, the VfW codec installer is
+Windows-only as in the original), `AskBeforeDelete`…). Unknown keys are
+preserved.
+
+The **Program options** dialog has a category tree like the original (groups
+General, User interface, Profile editor, Programs, Update/Service). The
+functional pages are:
 
 - **General** – minimize to tray, start with Windows, single instance
 - **Menu bar** – show menubar
-- **Toolbar** – show toolbar i pojedinačna dugmad (Run, Run setup, Add,
-  Edit, Delete, Setup, Help, Search box)
-- **Games list** – bold/italic/underline za favorite i ostale igre
-  (primjenjuje se na listu igara) i vraćanje zadnje izabrane igre na startu
-- **Directories** – base/game/data/capture folder (capture se čuva
-  relativno prema base folderu, kao `.\Capture\` u originalu)
-- **Security** – ask before delete, zaštita brisanja van base foldera,
-  checksum provjera, recycle bin lista i „run as admin”
-- **DOSBox** – bundlovani Staging vs. sopstveni exe/folder (prednost nad
-  PATH-om; profilni `DOSBoxDirectory` u `.prof` ima prednost nad
-  globalnim), dodatni command line parametri (prosljeđuju se emulatoru),
-  hide console/center/screensaver/wait on error
-- **ScummVM** – putanja, dodatni parametri, minimize/restore/center/hide
-  console
+- **Toolbar** – show toolbar and individual buttons (Run, Run setup, Add, Edit,
+  Delete, Setup, Help, Search box)
+- **Games list** – bold/italic/underline for favorites and other games (applied
+  to the games list) and restoring the last selected game on startup
+- **Directories** – base/game/data/capture folder (capture is stored relative
+  to the base folder, like `.\Capture\` in the original)
+- **Security** – ask before delete, protection against deleting outside the
+  base folder, checksum verification, recycle bin list and “run as admin”
+- **DOSBox** – bundled Staging vs. custom exe/folder (preferred over PATH;
+  profile-level `DOSBoxDirectory` in `.prof` takes precedence over the global
+  one), extra command line parameters (passed to the emulator), hide
+  console/center/screensaver/wait on error
+- **ScummVM** – path, extra parameters, minimize/restore/center/hide console
 
-**Internet podaci o igri (TheGamesDB):** dugme *Internet...* u profile
-editoru i wizardu otvara dijalog koji pretražuje TheGamesDB po imenu
-(`DataReaderTGDBUnit`, novi API v1) i preuzima žanr, developer, publisher,
-godinu, opis i slike (boxart/screenshot/fanart…) u capture folder profila.
-API ključ se upisuje u dijalog i čuva u `LazDFend.ini`
-(`[ProgramSets] TheGamesDBApiKey`). Oracleov stari XML API je mrtav,
-pa koristimo aktuelni (traži besplatan ključ sa api.thegamesdb.net).
+**Internet game data (TheGamesDB):** the *Internet...* button in the profile
+editor and wizard opens a dialog that searches TheGamesDB by name
+(`DataReaderTGDBUnit`, new API v1) and downloads genre, developer, publisher,
+year, description and images (boxart/screenshot/fanart…) into the profile's
+capture folder. The API key is entered in the dialog and stored in
+`LazDFend.ini` (`[ProgramSets] TheGamesDBApiKey`). The old TheGamesDB XML API
+is dead, so the current one is used (a free key from api.thegamesdb.net is
+required).
 
-Ostale stranice (Language, Profile editor, FreeDOS, QBasic,
-More emulators, Update/Service…) su placeholderi i dodaju se postepeno.
-Menubar i toolbar se ne mogu oba sakriti odjednom (OK u dijalogu prijavljuje
-grešku), da se ne izgubi pristup podešavanjima.
+Other pages (Language, Profile editor, FreeDOS, QBasic, More emulators,
+Update/Service…) are placeholders and are added gradually. The menubar and
+toolbar cannot both be hidden at once (OK reports an error in the dialog) so
+access to settings is never lost.
 
-Snimci: `screenshots/setup-general.png`, `screenshots/setup-menu-bar.png`,
+Screenshots: `screenshots/setup-general.png`, `screenshots/setup-menu-bar.png`,
 `screenshots/setup-toolbar.png`, `screenshots/setup-games-list.png`,
-`screenshots/setup-directories.png`, `screenshots/setup-security.png`,
-`screenshots/setup-dosbox.png`, `screenshots/setup-scummvm.png`.
+`screenshots/setup-security.png`, `screenshots/setup-dosbox.png`,
+`screenshots/setup-scummvm.png`.
 
-## Ikone igara
+## Game icons
 
-Kao i original (`MakeAbsIconName`): `Icon=` iz profila — putanja se
-rješava u odnosu na BaseDir profila, samo ime fajla se traži u
-`IconLibrary/` (i podfolderima); bez ikone koristi se
-`IconLibrary/dosbox.ico` (bundlovan iz originalnog D-Fend-a).
-Ikone (32×32, cache po fajlu) se prikazuju u listi igara i u
-Icons prikazu. Polje Icon se uređuje u editoru profila (Game info).
-Snimak: `screenshots/game-icons.png`.
+As in the original (`MakeAbsIconName`): `Icon=` from the profile — the path is
+resolved relative to the profile's BaseDir, only the filename is searched for
+in `IconLibrary/` (and subfolders); without an icon `IconLibrary/dosbox.ico` is
+used (bundled from the original D-Fend). Icons (32×32, cached per file) are
+shown in the games list and in the Icons view. The Icon field is edited in the
+profile editor (Game info).
 
 ## Scan games folder (Extras)
 
-Skenira podfoldere izabranog foldera (default: `DefGameLoc`),
-preskače foldere koji već imaju profil i za ostale bira glavni
-program po heuristici originala (`RUNME.BAT`/`RUN.BAT`=20,
-`GAME.*`=10, ostali `.BAT`=1, `SETUP.*`=-10, DOS4GW/README se
-preskaču). Rezultati se mogu pregledati (ime profila i program
-fajl se biraju iz liste kandidata), a označeni se dodaju kao
-`.prof` profili sa mountom C:, capture folderom i ikonom iz foldera.
-AutoSetup template match (MD5) još nije uključen.
-Snimak: `screenshots/scan-folder.png`.
+Scans subfolders of the selected folder (default: `DefGameLoc`), skips folders
+that already have a profile, and for the rest selects the main program using
+the original heuristics (`RUNME.BAT`/`RUN.BAT`=20, `GAME.*`=10, other `.BAT`=1,
+`SETUP.*`=-10, DOS4GW/README are skipped). Results can be reviewed (profile name
+and program file are chosen from a candidate list), and selected ones are added
+as `.prof` profiles with a C: mount, capture folder and icon from the folder.
+AutoSetup template match (MD5) is not enabled yet.
 
-## Capture tabovi (Screenshots / Sounds / Videos)
+## Capture tabs (Screenshots / Sounds / Videos)
 
-Kao i original (`UpdateScreenshotList` + `AddScreenshotsToList`):
-za izabrani profil se iz njegovog `captures` foldera listaju
-screenshotovi (png/jpg/jpeg/gif/bmp, sortirano, thumbnaili 160×100
-u galeriji; dvoklik otvara viewer `ViewImageFormUnit` sa
-Previous/Next), zvukovi (wav/mp3/ogg/mid/midi) i videi
-(avi/mpg/mpeg/wmv), uz info poruke kad je lista prazna.
-Napomena: GTK/LCL owner-draw i icon-view imagelist ovdje ne crtaju
-pouzdano, pa je galerija rađena kao PaintBox u ScrollBoxu
-(isti vizuelni rezultat, radi na svim widgetsetovima).
+As in the original (`UpdateScreenshotList` + `AddScreenshotsToList`): for the
+selected profile, screenshots from its `captures` folder are listed
+(png/jpg/jpeg/gif/bmp, sorted, 160×100 thumbnails in the gallery; double-click
+opens the `ViewImageFormUnit` viewer with Previous/Next), sounds
+(wav/mp3/ogg/mid/midi) and videos (avi/mpg/mpeg/wmv), with info messages when
+the list is empty. Note: GTK/LCL owner-draw and icon-view imagelist do not draw
+reliably here, so the gallery is implemented as a PaintBox inside a ScrollBox
+(same visual result, works on all widgetsets).
 
-## Šta namjerno još NIJE urađeno
+## What is deliberately NOT done yet
 
-- Pokretanje ScummVM-a (DOSBox radi, ScummVM je još stub)
-- Brisanje `.prof` fajla sa diska (Delete uklanja samo iz liste)
-- Prevodi (`Lang/*.ini`) — captioni su za sada engleski hardkodirani
-- Ikone/screenshotovi igara, tray icon, drag & drop
-- Ostale forme originala (Package Manager, Cheats, DataReader,
-  kreiranje slika diskova, builder instalera...) — dodaju se po potrebi
-- Update sistem — radiće se kasnije, na naš način
+- Deleting a `.prof` file from disk (Delete only removes it from the list)
+- Full UI translation — the `LangStr` / `Lang/*.ini` mechanism, UTF-8/CP1252
+  language file support, automatic system-locale selection and
+  `Lang/Serbian.ini` exist; most UI strings are translated, but some hardcoded
+  English messages still remain
+- Game icons/screenshots, tray icon, drag & drop
+- Other original forms (Package Manager, Cheats, DataReader, disk image
+  creation, installer builder…) — added as needed
+- Update system — will be done later, in our own way
 
-## Roadmap prijedlog
+## Roadmap proposal
 
-1. `.prof` save/load + podešavanja u INI (kompatibilno sa originalom)
-2. DOSBox conf generisanje + pokretanje (Linux `dosbox` / Windows `DOSBOX.EXE`)
-3. Slike/screenshotovi po profilu, ikone
-4. Ostale forme po prioritetu
+1. `.prof` save/load + settings in INI (compatible with the original)
+2. DOSBox conf generation + startup (Linux `dosbox` / Windows `DOSBOX.EXE`)
+3. Per-profile images/screenshots, icons
+4. Other forms by priority

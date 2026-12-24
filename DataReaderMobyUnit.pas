@@ -1,24 +1,24 @@
 unit DataReaderMobyUnit;
 
-{ MobyGames API citač podataka o igrama - pandan oracle
-  DataReaderMobyUnit.pas, ali protiv aktuelnog API-ja
-  (api.mobygames.com/v1, JSON, obavezan api_key).
-  Oracleov config-driven HTML scraper (DataReader*.xml configi,
-  stari mobygames.com markup) danas ne radi na novom sajtu.
+{ MobyGames API game data reader - oracle
+  DataReaderMobyUnit.pas counterpart, but against the current API
+  (api.mobygames.com/v1, JSON, mandatory api_key).
+  Oracle's config-driven HTML scraper (DataReader*.xml configs,
+  old mobygames.com markup) no longer works on the new site.
 
-  Endpointi:
+  Endpoints:
     GET /v1/games?api_key&title&format=normal&limit=25[&platform=2]
-      (platforma 2 = DOS; normal format nosi title/description/
-       genres/platforms/sample_cover/sample_screenshots - bez kompanija)
+      (platform 2 = DOS; normal format carries title/description/
+       genres/platforms/sample_cover/sample_screenshots - without companies)
     GET /v1/games/{id}/platforms/{platformId}
       (releases[].companies[]: Developed by / Published by)
     GET /v1/games/{id}/platforms/{platformId}/covers
-      (complete media library, samo uz ACompleteLibrary)
+      (complete media library, only with ACompleteLibrary)
 
-  Free tier je ~1 zahtjev/s, pa se pozivi trotluju (MobyThrottle).
-  Vlasnistvo: TMobyHit posjeduje Details.ImageURLs; MobyGetDetails
-  vraca record koji dijeli istu listu (pozivalac je NE oslobadja),
-  isto kao TGDB putanja u formi. }
+  Free tier is ~1 request/s, so calls are throttled (MobyThrottle).
+  Ownership: TMobyHit owns Details.ImageURLs; MobyGetDetails
+  returns a record that shares the same list (caller does NOT free it),
+  same as the TGDB path in the form. }
 
 {$mode objfpc}{$H+}
 
@@ -35,8 +35,8 @@ type
     Publisher: string;
     Year: string;
     Overview: string;
-    ImageURLs: TStringList; // sample_cover, pa sample_screenshots, pa covers
-    PreviewURL: string;     // thumbnail sample_cover ili prvog screenshota
+    ImageURLs: TStringList; // sample_cover, then sample_screenshots, then covers
+    PreviewURL: string;     // thumbnail of sample_cover or first screenshot
   end;
 
   TMobyHit = class(TObject)
@@ -44,8 +44,8 @@ type
     Id: Integer;
     Title: string;
     ReleaseDate: string;
-    Details: TMobyDetails; // iz format=normal pretrage (bez kompanija)
-    PlatformId: Integer;   // DOS (2) ako postoji, inace prva platforma
+    Details: TMobyDetails; // from format=normal search (without companies)
+    PlatformId: Integer;   // DOS (2) if present, otherwise first platform
     constructor Create;
     destructor Destroy; override;
   end;
@@ -55,7 +55,7 @@ function MobySearchGames(const AName, AApiKey: string; ADOSOnly: Boolean;
 function MobyGetDetails(AHit: TMobyHit; const AApiKey: string;
   ACompleteLibrary: Boolean; out ADetails: TMobyDetails;
   out AError: string): Boolean;
-{ Čisti parseri (bez mreze) - testabilni harnessom }
+{ Pure parsers (no network) - testable via harness }
 function MobyParseSearchJSON(const AJson: string; AResults: TObjectList;
   out AError: string): Boolean;
 function MobyParsePlatformJSON(const AJson: string;
@@ -64,7 +64,7 @@ function MobyParsePlatformJSON(const AJson: string;
 implementation
 
 uses
-  fphttpclient, fpjson, jsonparser
+  fphttpclient, fpjson, jsonparser, LanguageSetupUnit
 {$IFDEF UNIX}
   , openssl, opensslsockets
 {$ELSE}
@@ -163,13 +163,15 @@ begin
   except
     on E: Exception do
     begin
-      AError := 'Invalid JSON response: ' + E.Message;
+      AError := Format(LangStr('LazDFend', 'DataReaderInvalidJsonResponse',
+        'Invalid JSON response: %s'), [E.Message]);
       Exit;
     end;
   end;
   if not (Data is TJSONObject) then
   begin
-    AError := 'Invalid JSON response (not an object).';
+    AError := LangStr('LazDFend', 'DataReaderInvalidJsonNotObject',
+      'Invalid JSON response (not an object).');
     Data.Free;
     Exit;
   end;
@@ -226,13 +228,15 @@ begin
   except
     on E: Exception do
     begin
-      AError := 'Invalid JSON response: ' + E.Message;
+      AError := Format(LangStr('LazDFend', 'DataReaderInvalidJsonResponse',
+        'Invalid JSON response: %s'), [E.Message]);
       Exit;
     end;
   end;
   if not (Data is TJSONObject) then
   begin
-    AError := 'Invalid JSON response (not an object).';
+    AError := LangStr('LazDFend', 'DataReaderInvalidJsonNotObject',
+      'Invalid JSON response (not an object).');
     Data.Free;
     Exit;
   end;
@@ -241,7 +245,8 @@ begin
     Games := AsJSONArray(Obj.FindPath('games'));
     if Games = nil then
     begin
-      AError := 'No games found.';
+      AError := LangStr('LazDFend', 'DataReaderNoGamesFound',
+        'No games found.');
       Exit;
     end;
     for i := 0 to Games.Count - 1 do
@@ -255,8 +260,8 @@ begin
         Hit.Details.Title := Hit.Title;
         Hit.Details.Overview := JsonStr(Item, 'description');
 
-        { Zanrovi: samo 'Basic Genres' kategorija (ostale su
-          perspective/setting/... kao kod TGDB-a ne zelimo sve) }
+        { Genres: only 'Basic Genres' category (others are
+          perspective/setting/... like in TGDB we don't want all) }
         BasicGenres := '';
         AllGenres := '';
         Genres := AsJSONArray(Item.FindPath('genres'));
@@ -279,7 +284,7 @@ begin
         else
           Hit.Details.Genre := AllGenres;
 
-        { Platforma: DOS (2) ako postoji, inace prva; godina iz nje }
+        { Platform: DOS (2) if present, otherwise first; year from it }
         Hit.PlatformId := 0;
         Platforms := AsJSONArray(Item.FindPath('platforms'));
         if Platforms <> nil then
@@ -298,7 +303,7 @@ begin
           end;
         Hit.Details.Year := Copy(Hit.ReleaseDate, 1, 4);
 
-        { Slike: sample cover pa screenshotovi; preview = cover thumb }
+        { Images: sample cover then screenshots; preview = cover thumb }
         Node := Item.FindPath('sample_cover');
         if Node <> nil then
         begin
@@ -408,7 +413,8 @@ begin
   AResults.Clear;
   if Trim(AApiKey) = '' then
   begin
-    AError := 'MobyGames API key is not set.';
+    AError := LangStr('LazDFend', 'DataReaderMobyApiKeyNotSet',
+      'MobyGames API key is not set.');
     Exit;
   end;
   URL := MobyApiBase + '/games?api_key=' + URLEncode(AApiKey) +
@@ -441,11 +447,11 @@ begin
   ADetails.ImageURLs := nil;
   if AHit = nil then
   begin
-    AError := 'No game selected.';
+    AError := LangStr('LazDFend', 'NoGameSelected', 'No game selected');
     Exit;
   end;
 
-  { Kompanije (Developed/Published by) - enrich, neuspjeh nije fatalan }
+  { Companies (Developed/Published by) - enrich, failure is not fatal }
   if AHit.PlatformId > 0 then
   begin
     if HttpGetJSON(MobyApiBase + '/games/' + IntToStr(AHit.Id) +
@@ -464,7 +470,7 @@ begin
     end;
   end;
 
-  { Complete media library: cover grupe izabrane platforme }
+  { Complete media library: cover groups of the selected platform }
   if ACompleteLibrary and (AHit.PlatformId > 0) then
   begin
     if HttpGetJSON(MobyApiBase + '/games/' + IntToStr(AHit.Id) +

@@ -1,12 +1,12 @@
 unit HistoryUnit;
 
-{ Istorija pokretanja - pandan oracle HistoryUnit.pas:
-  fajl Settings/History.dat, linije 'Ime;Datum;Vrijeme'.
-  Snima se pri pokretanju igre (DosBoxUnit/ScummVMUnit),
-  sluzi za kolonu 'Number of starts', tray Recently started
-  i View history dijalog. Za razliku od oracleovog kesiranog
-  modela sa file-watchom, ovdje se fajl cita pri svakom
-  pozivu (mali fajl, jednostavnije i svjezije). }
+{ Launch history - counterpart of oracle HistoryUnit.pas:
+  file Settings/History.dat, lines 'Name;Date;Time'.
+  Recorded when a game starts (DosBoxUnit/ScummVMUnit),
+  used for the 'Number of starts' column, tray Recently started
+  and View history dialog. Unlike oracle's cached
+  model with file-watch, here the file is read on every
+  call (small file, simpler and fresher). }
 
 {$mode objfpc}{$H+}
 
@@ -18,9 +18,9 @@ uses
 type
   THistoryEntry = class
     Name: string;
-    DateTimeText: string;  { 'yyyy-mm-dd hh:nn:ss' za prikaz }
-    Count: Integer;        { kumulativni broj za history listu }
-    FirstText: string;     { za statistics listu }
+    DateTimeText: string;  { 'yyyy-mm-dd hh:nn:ss' for display }
+    Count: Integer;        { cumulative count for history list }
+    FirstText: string;     { for statistics list }
     LastText: string;
   end;
 
@@ -29,10 +29,10 @@ procedure HistoryAdd(const AGameName: string);
 function HistoryClear: Boolean;
 function HistoryGameStartCount(const AGameName: string): Integer;
 function HistoryGetRecentlyStarted(AMaxGames: Integer): TStringList;
-{ Stavke redoslijedom iz fajla; Count = ukupan broj pokretanja
-  tog imena u fajlu. Pozivalac oslobadja listu i stavke. }
+{ Entries in file order; Count = total number of launches
+  of that name in the file. Caller frees the list and entries. }
 procedure HistoryLoadEntries(AList: TObjectList);
-{ Agregati po imenu, sortirano po imenu (Name, Count, First, Last) }
+{ Aggregates by name, sorted by name (Name, Count, First, Last) }
 procedure HistoryLoadStatistics(AList: TObjectList);
 
 implementation
@@ -98,7 +98,7 @@ begin
       F.Free;
     end;
   except
-    { snimanje istorije nikad ne smije da obori pokretanje igre }
+    { saving history must never cause game launch to fail }
   end;
 end;
 
@@ -205,7 +205,7 @@ begin
       E.DateTimeText := Trim(Dt + ' ' + Tm);
       E.FirstText := E.DateTimeText;
       E.LastText := E.DateTimeText;
-      { ukupan broj pokretanja ovog imena (oracle StartData.Count) }
+      { total number of launches of this name (oracle StartData.Count) }
       E.Count := 1;
       for Idx := 0 to AList.Count - 1 do
       begin
@@ -261,7 +261,7 @@ begin
           Found.LastText := E.DateTimeText;
       end;
     end;
-    { sort po imenu (bubble restart) }
+    { sort by name (bubble restart) }
     Idx := 0;
     while Idx < AList.Count - 1 do
     begin

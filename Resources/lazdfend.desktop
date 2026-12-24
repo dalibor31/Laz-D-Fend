@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Laz-D-Fend
+GenericName=DOS game launcher
+Comment=D-Fend Reloaded compatible profile manager and DOSBox launcher
+Exec=lazdfend %F
+Icon=lazdfend
+Terminal=false
+Categories=Game;Emulator;
+Keywords=DOS;DOSBox;games;emulator;D-Fend;

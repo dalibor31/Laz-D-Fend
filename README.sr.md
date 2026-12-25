@@ -18,6 +18,19 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 
 **Autor:** Dalibor Marković
 
+## Snimci ekrana
+
+<table width="100%">
+  <tr>
+    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Glavni prozor"><br><sub>Glavni prozor — lista igara</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/profile-editor.png" alt="Editor profila"><br><sub>Editor profila</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="screenshots/setup-general.png" alt="Programske opcije"><br><sub>Programske opcije</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/wizard.png" alt="Čarobnjak za dodavanje igre"><br><sub>Čarobnjak za dodavanje igre</sub></td>
+  </tr>
+</table>
+
 ## Naziv
 
 - **Laz-D-Fend** je naziv ovog programa i projekta. Koristi se u interfejsu
@@ -107,7 +120,7 @@ Za pregled/globalno testiranje pojedinačnih formi korisno je:
 ./bin/Linux/LazDFend --test-form=setup-page:Security   # otvara datu stranicu podesavanja
 ```
 
-Snimci ekrana su u folderu `screenshots/`.
+Više snimaka ekrana je u folderu `screenshots/`.
 
 ## Šta je urađeno (UI faza)
 
@@ -240,10 +253,7 @@ More emulators, Update/Service…) su placeholderi i dodaju se postepeno.
 Menubar i toolbar se ne mogu oba sakriti odjednom (OK u dijalogu prijavljuje
 grešku), da se ne izgubi pristup podešavanjima.
 
-Snimci: `screenshots/setup-general.png`, `screenshots/setup-menu-bar.png`,
-`screenshots/setup-toolbar.png`, `screenshots/setup-games-list.png`,
-`screenshots/setup-security.png`, `screenshots/setup-dosbox.png`,
-`screenshots/setup-scummvm.png`.
+Više snimaka ekrana je u folderu `screenshots/`.
 
 ## Ikone igara
 

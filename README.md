@@ -18,6 +18,19 @@ Lazarus project is built that runs on both Linux and Windows.
 
 **Author:** Dalibor Marković
 
+## Screenshots
+
+<table width="100%">
+  <tr>
+    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Main window"><br><sub>Main window — games list</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/profile-editor.png" alt="Profile editor"><br><sub>Profile editor</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="screenshots/setup-general.png" alt="Program options"><br><sub>Program options</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/wizard.png" alt="Add game wizard"><br><sub>Add game wizard</sub></td>
+  </tr>
+</table>
+
 ## Naming
 
 - **Laz-D-Fend** is the name of this application and project. It is used in the
@@ -104,7 +117,7 @@ For inspecting/globally testing individual forms, these options are useful:
 ./bin/Linux/LazDFend --test-form=setup-page:Security   # opens the given settings page
 ```
 
-Screenshots are in the `screenshots/` folder.
+More screenshots are in the `screenshots/` folder.
 
 ## What has been done (UI phase)
 
@@ -240,10 +253,7 @@ Update/Service…) are placeholders and are added gradually. The menubar and
 toolbar cannot both be hidden at once (OK reports an error in the dialog) so
 access to settings is never lost.
 
-Screenshots: `screenshots/setup-general.png`, `screenshots/setup-menu-bar.png`,
-`screenshots/setup-toolbar.png`, `screenshots/setup-games-list.png`,
-`screenshots/setup-security.png`, `screenshots/setup-dosbox.png`,
-`screenshots/setup-scummvm.png`.
+More screenshots are available in the `screenshots/` folder.
 
 ## Game icons
 

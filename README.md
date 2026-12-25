@@ -22,7 +22,7 @@ Lazarus project is built that runs on both Linux and Windows.
 
 <table width="100%">
   <tr>
-    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Main window"><br><sub>Main window — games list</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Main window with selected game and its screenshots"><br><sub>Main window — selected game and screenshots</sub></td>
     <td width="50%"><img width="100%" src="screenshots/profile-editor.png" alt="Profile editor"><br><sub>Profile editor</sub></td>
   </tr>
   <tr>

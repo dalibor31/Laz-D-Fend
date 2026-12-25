@@ -22,7 +22,7 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 
 <table width="100%">
   <tr>
-    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Glavni prozor"><br><sub>Glavni prozor — lista igara</sub></td>
+    <td width="50%"><img width="100%" src="screenshots/main-window.png" alt="Glavni prozor sa izabranom igrom i njenim snimcima"><br><sub>Glavni prozor — izabrana igra i snimci ekrana</sub></td>
     <td width="50%"><img width="100%" src="screenshots/profile-editor.png" alt="Editor profila"><br><sub>Editor profila</sub></td>
   </tr>
   <tr>

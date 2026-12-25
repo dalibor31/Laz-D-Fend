@@ -124,7 +124,6 @@ begin
   else if IsT('LazDFend', 'SetupSheetScreenshots', 'Screenshots') or
           IsT('LazDFend', 'SetupSheetImageScaling', 'Image scaling') or
           IsT('LazDFend', 'SetupSheetViewerPrograms', 'Viewer programs') then Result := 18
-  else if IsT('LazDFend', 'SetupSheetWineSupport', 'Wine support') then Result := 19
   else if IsT('LazDFend', 'SetupSheetScreenshotMode', 'Screenshot mode') then Result := 20
   else if IsT('LazDFend', 'SetupSheetIconMode', 'Icon mode') then Result := 21
   else if IsT('LazDFend', 'SetupSheetGamesListTree', 'Games list tree') then Result := 22
@@ -227,10 +226,6 @@ begin
   AddPage(Root, TSecurityPage.Create(Self));
   AddPage(Root, TDataPrivacyPage.Create(Self));
   AddPage(Root, TCompressionPage.Create(Self));
-  AddPage(Root, TPlaceholderPage.Create(Self,
-    LangStr('LazDFend', 'SetupSheetWineSupport', 'Wine support'),
-    LangStr('LazDFend', 'SetupDescWineSupport',
-      'Wine integration options (Linux shell scripts, mount remapping).')));
   Root.Expanded := True;
 
   Root := AddPage(nil, TUserInterfacePage.Create(Self));
@@ -248,14 +243,14 @@ begin
   AddPage(Root, TImageScalingPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProfileEditorSheet', 'Profile editor'),
+  Root := AddPage(nil, TSectionPage.Create(Self, LangStr('SetupForm', 'ProfileEditorSheet', 'Profile editor'),
     LangStr('LazDFend', 'SetupDescProfileEditor',
       'Which profile editor is used and its default tabs.')));
   AddPage(Root, TDefaultValuesPage.Create(Self));
   AddPage(Root, TAutomaticConfigurationPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self, LangStr('SetupForm', 'ProgramsSheet', 'Programs'),
+  Root := AddPage(nil, TSectionPage.Create(Self, LangStr('SetupForm', 'ProgramsSheet', 'Programs'),
     LangStr('LazDFend', 'SetupDescPrograms',
       'External programs used by the program.')));
   AddPage(Root, TDOSBoxPage.Create(Self));
@@ -272,7 +267,7 @@ begin
   AddPage(Root, TViewerPage.Create(Self));
   Root.Expanded := True;
 
-  Root := AddPage(nil, TPlaceholderPage.Create(Self,
+  Root := AddPage(nil, TSectionPage.Create(Self,
     LangStr('LazDFend', 'SetupSheetUpdateService', 'Update / Service'),
     LangStr('LazDFend', 'SetupDescUpdateService',
       'Update checks, statistics, logs and service functions.')));

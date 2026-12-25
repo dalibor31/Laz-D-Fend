@@ -4,9 +4,8 @@ unit SetupPagesUnit;
   in the right part of SetupForm (like frames in the original
   D-Fend), while the title/description are drawn at the top of the page.
 
-  Implemented pages: General, Directories, Security, DOSBox,
-  ScummVM. Other pages are placeholders until the corresponding
-  SetupFrame*Unit are ported from the original. }
+  Group nodes (Profile editor, Programs, Update / Service) show only
+  title and description; their settings are on the child pages. }
 
 {$mode objfpc}{$H+}
 
@@ -44,11 +43,9 @@ type
     property Description: string read FDescription;
   end;
 
-  TPlaceholderPage = class(TSetupPage)
+  TSectionPage = class(TSetupPage)
   public
     constructor Create(AOwner: TComponent; const ATitle, ADescription: string); overload;
-  protected
-    procedure BuildPage; override;
   end;
 
   TBasePage = class(TSetupPage)
@@ -768,20 +765,16 @@ procedure TSetupPage.RestoreDefaults;
 begin
 end;
 
-{ TPlaceholderPage }
+{ TSectionPage: group/heading page in the settings tree; shows only the
+  title and description, its actual settings are on child pages. }
 
-constructor TPlaceholderPage.Create(AOwner: TComponent; const ATitle,
+constructor TSectionPage.Create(AOwner: TComponent; const ATitle,
   ADescription: string);
 begin
   FTitle := ATitle;
   FDescription := ADescription;
   inherited Create(AOwner);
   InitializePage;
-end;
-
-procedure TPlaceholderPage.BuildPage;
-begin
-  AddLabel(LangStr('LazDFend', 'ThisSettingsPageIsNotImplementedYet', 'This settings page is not implemented yet.'), 16, 90, 470, True, 30);
 end;
 
 { TBasePage }

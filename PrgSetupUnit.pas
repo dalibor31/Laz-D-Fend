@@ -230,7 +230,6 @@ type
     ArchiveIDFiles: string;
     DefaultTreeFilter: string;
     DefaultFloppyDrive: string;
-    ShellScriptPreamble: string;
     property DOSBoxMapperFile: string
       read GetDOSBoxMapperFile write SetDOSBoxMapperFile;
     property DOSBoxLanguageFile: string
@@ -259,12 +258,6 @@ type
     AlwaysSetScreenshotFolderAutomatically: Boolean;
     ShowXMLExportMenuItem: Boolean;
     ShowXMLImportMenuItem: Boolean;
-    WineEnable: Boolean;
-    WineLinuxLinkMode: Boolean;
-    WineRemapMounts: Boolean;
-    WineRemapScreenshotFolder: Boolean;
-    WineRemapMapperFile: Boolean;
-    WineRemapDOSBoxFolder: Boolean;
     AllowVGAChipsetSettings: Boolean;
     AllowGlideSettings: Boolean;
     AllowPrinterSettings: Boolean;
@@ -346,7 +339,6 @@ type
     DataReaderMaxImages: Integer;
     ThumbnailCacheSize: Integer;
     DataReaderSource: Integer;
-    WineShellLines: array[0..25] of string;
 
     constructor Create(const AFileName: string);
     destructor Destroy; override;
@@ -1015,7 +1007,6 @@ begin
   ArchiveIDFiles := 'FILE_ID.DIZ';
   DefaultTreeFilter := '11111111';
   DefaultFloppyDrive := '';
-  ShellScriptPreamble := '#!/bin/bash';
   DOSBoxMapperFile := '.\mapper.map';
   DOSBoxLanguageFile := '';
   SDLVideodriver := 'DirectX';
@@ -1038,12 +1029,6 @@ begin
   AlwaysSetScreenshotFolderAutomatically := True;
   ShowXMLExportMenuItem := False;
   ShowXMLImportMenuItem := False;
-  WineEnable := False;
-  WineLinuxLinkMode := False;
-  WineRemapMounts := False;
-  WineRemapScreenshotFolder := False;
-  WineRemapMapperFile := False;
-  WineRemapDOSBoxFolder := False;
   AllowVGAChipsetSettings := False;
   AllowGlideSettings := False;
   AllowPrinterSettings := False;
@@ -1125,7 +1110,6 @@ begin
   DataReaderMaxImages := 25;
   ThumbnailCacheSize := 500;
   DataReaderSource := 0;
-  for i := 0 to 25 do WineShellLines[i] := '';
   ShowFilterTree := True;
   ShowSearchBox := True;
   ShowThumbNails := True;
@@ -1260,7 +1244,6 @@ begin
   ArchiveIDFiles := FIni.ReadString('ProgramSets', 'ArchiveIDFiles', 'FILE_ID.DIZ');
   DefaultTreeFilter := FIni.ReadString('ProgramSets', 'DefaultTreeFilter', '11111111');
   DefaultFloppyDrive := FIni.ReadString('ProgramSets', 'DefaultFloppyDrive', '');
-  ShellScriptPreamble := FIni.ReadString('WineSupport', 'ShellScriptPreamble', '#!/bin/bash');
   { DOSBox-0 keys per oracle TDOSBoxSetting.ReadSettings (section
     'ProgramSets' for Nr=0): LocationMap / DosBoxLanguageFile /
     CustomSettings. Fallback to our earlier (wrong) keys for
@@ -1291,12 +1274,6 @@ begin
   AlwaysSetScreenshotFolderAutomatically := FIni.ReadBool('ProgramSets', 'AlwaysSetScreenshotFolderAutomatically', True);
   ShowXMLExportMenuItem := FIni.ReadBool('ProgramSets', 'ShowXMLExportMenuItem', False);
   ShowXMLImportMenuItem := FIni.ReadBool('ProgramSets', 'ShowXMLImportMenuItem', False);
-  WineEnable := FIni.ReadBool('WineSupport', 'Enable', False);
-  WineLinuxLinkMode := FIni.ReadBool('WineSupport', 'LinuxLinkMode', False);
-  WineRemapMounts := FIni.ReadBool('WineSupport', 'RemapMounts', False);
-  WineRemapScreenshotFolder := FIni.ReadBool('WineSupport', 'RemapScreenshotFolder', False);
-  WineRemapMapperFile := FIni.ReadBool('WineSupport', 'RemapMapperFile', False);
-  WineRemapDOSBoxFolder := FIni.ReadBool('WineSupport', 'RemapDOSBoxFolder', False);
   AllowVGAChipsetSettings := FIni.ReadBool('ProgramSets', 'AllowVGAChipsetSettings', False);
   AllowGlideSettings := FIni.ReadBool('ProgramSets', 'AllowGlideSettings', False);
   AllowPrinterSettings := FIni.ReadBool('ProgramSets', 'AllowPrinterSettings', False);
@@ -1378,7 +1355,6 @@ begin
   DataReaderMaxImages := FIni.ReadInteger('ProgramSets', 'DataReaderMaxImages', 25);
   ThumbnailCacheSize := FIni.ReadInteger('ProgramSets', 'ThumbnailCacheSize', 500);
   DataReaderSource := FIni.ReadInteger('ProgramSets', 'DataReaderSource', 0);
-  for i := 0 to 25 do WineShellLines[i] := FIni.ReadString('WineSupport', Chr(Ord('A') + i), '');
   ShowFilterTree := FIni.ReadBool('ProgramSets', 'ShowFilterTree', True);
   ShowSearchBox := FIni.ReadBool('ProgramSets', 'ShowSearchBox', True);
   ShowThumbNails := FIni.ReadBool('ProgramSets', 'ShowThumbNails', True);
@@ -1480,7 +1456,6 @@ begin
   FIni.WriteString('ProgramSets', 'ArchiveIDFiles', ArchiveIDFiles);
   FIni.WriteString('ProgramSets', 'DefaultTreeFilter', DefaultTreeFilter);
   FIni.WriteString('ProgramSets', 'DefaultFloppyDrive', DefaultFloppyDrive);
-  FIni.WriteString('WineSupport', 'ShellScriptPreamble', ShellScriptPreamble);
   FIni.WriteString('ProgramSets', 'LocationMap', DOSBoxMapperFile);
   FIni.DeleteKey('ProgramSets', 'DOSBoxMapperFile');
   FIni.WriteString('ProgramSets', 'DosBoxLanguageFile', DOSBoxLanguageFile);
@@ -1505,12 +1480,6 @@ begin
   FIni.WriteBool('ProgramSets', 'AlwaysSetScreenshotFolderAutomatically', AlwaysSetScreenshotFolderAutomatically);
   FIni.WriteBool('ProgramSets', 'ShowXMLExportMenuItem', ShowXMLExportMenuItem);
   FIni.WriteBool('ProgramSets', 'ShowXMLImportMenuItem', ShowXMLImportMenuItem);
-  FIni.WriteBool('WineSupport', 'Enable', WineEnable);
-  FIni.WriteBool('WineSupport', 'LinuxLinkMode', WineLinuxLinkMode);
-  FIni.WriteBool('WineSupport', 'RemapMounts', WineRemapMounts);
-  FIni.WriteBool('WineSupport', 'RemapScreenshotFolder', WineRemapScreenshotFolder);
-  FIni.WriteBool('WineSupport', 'RemapMapperFile', WineRemapMapperFile);
-  FIni.WriteBool('WineSupport', 'RemapDOSBoxFolder', WineRemapDOSBoxFolder);
   FIni.WriteBool('ProgramSets', 'AllowVGAChipsetSettings', AllowVGAChipsetSettings);
   FIni.WriteBool('ProgramSets', 'AllowGlideSettings', AllowGlideSettings);
   FIni.WriteBool('ProgramSets', 'AllowPrinterSettings', AllowPrinterSettings);
@@ -1592,7 +1561,6 @@ begin
   FIni.WriteInteger('ProgramSets', 'DataReaderMaxImages', DataReaderMaxImages);
   FIni.WriteInteger('ProgramSets', 'ThumbnailCacheSize', ThumbnailCacheSize);
   FIni.WriteInteger('ProgramSets', 'DataReaderSource', DataReaderSource);
-  for i := 0 to 25 do FIni.WriteString('WineSupport', Chr(Ord('A') + i), WineShellLines[i]);
   FIni.WriteBool('ProgramSets', 'ShowFilterTree', ShowFilterTree);
   FIni.WriteBool('ProgramSets', 'ShowSearchBox', ShowSearchBox);
   FIni.WriteBool('ProgramSets', 'ShowThumbNails', ShowThumbNails);

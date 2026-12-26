@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
 ### Added
 
 - Update-available dialog with an **Open release page** button.

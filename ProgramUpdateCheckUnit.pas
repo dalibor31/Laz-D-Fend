@@ -17,7 +17,7 @@ uses
 const
   { Our development version number for update comparison (oracle uses
     the version from the file; we don't have it in resources yet) }
-  LazDFendVersion = '0.1.0';
+  LazDFendVersion = '0.1.1';
 
 type
   TUpdateResult = (urNoUpdatesAvailable, urUpdateAvailable, urCheckFailed);

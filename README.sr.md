@@ -18,6 +18,8 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 
 **Autor:** Dalibor Marković
 
+Doprinosi su dobrodošli — vidi [`CONTRIBUTING.sr.md`](CONTRIBUTING.sr.md).
+
 ## Snimci ekrana
 
 <table width="100%">

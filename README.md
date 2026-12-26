@@ -18,6 +18,8 @@ Lazarus project is built that runs on both Linux and Windows.
 
 **Author:** Dalibor Marković
 
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Screenshots
 
 <table width="100%">

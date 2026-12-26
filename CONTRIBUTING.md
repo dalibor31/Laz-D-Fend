@@ -4,7 +4,8 @@
 
 Thanks for your interest in contributing! Anyone can help by reporting bugs,
 improving documentation or translations, or sending code through a pull
-request.
+request. By participating in this project you agree to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Getting started
 
@@ -35,8 +36,8 @@ contributions go through forks and pull requests.
 - Include steps to reproduce, expected and actual behavior, OS, Lazarus/FPC
   version, and relevant logs or screenshots.
 - Do not post API keys, personal profile files or other private data.
-- Report security vulnerabilities privately through GitHub Security Advisories
-  ("Report a vulnerability") instead of opening a public issue.
+- Report security vulnerabilities privately as described in
+  [SECURITY.md](SECURITY.md), not through a public issue.
 
 ## Development setup
 

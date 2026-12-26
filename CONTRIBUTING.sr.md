@@ -4,6 +4,8 @@
 
 Hvala što želiš da doprineseš projektu! Svako može da pomogne prijavom greške,
 poboljšanjem dokumentacije ili prevoda, ili slanjem koda kroz pull request.
+Učešćem u projektu prihvataš pravila iz
+[Kodeksa ponašanja](CODE_OF_CONDUCT.md).
 
 ## Kako početi
 
@@ -34,8 +36,8 @@ idu preko forka i pull requestova.
 - Navedi korake za reprodukciju, očekivano i stvarno ponašanje, OS, verziju
   Lazariusa/FPC-a i relevantne logove ili snimke ekrana.
 - Ne objavljuj API ključeve, lične profile ni druge privatne podatke.
-- Bezbednosne propuste prijavi privatno preko GitHub Security Advisories
-  ("Report a vulnerability"), ne kroz javni issue.
+- Bezbednosne propuste prijavi privatno prema uputstvu u
+  [SECURITY.md](SECURITY.md), ne kroz javni issue.
 
 ## Podešavanje za razvoj
 

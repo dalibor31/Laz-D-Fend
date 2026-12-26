@@ -4,13 +4,15 @@
 
 **Srpski** | [English](README.md)
 
-Lazarus/FPC reimplementacija interfejsa programa **D-Fend Reloaded**
-(originalni Delphi/VCL projekat, autor Alexander Herzog, GPLv3).
+[![Latest release](https://img.shields.io/github/v/release/dalibor31/Laz-D-Fend)](https://github.com/dalibor31/Laz-D-Fend/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
-Cilj ove faze: **funkcionalno isti izgled formi** kao original.
-Ažuriranje (update) i funkcionalnost dolaze kasnije, na naš način —
-zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
-čist Lazarus projekat koji radi i na Linuxu i na Windowsu.
+Laz-D-Fend je native pokretač DOS igara i frontend za **DOSBox Staging**,
+napisan u Lazarus/FPC tehnologiji. Kompatibilan je sa **D-Fend Reloaded**
+profilima i bibliotekama i radi na Linuxu i Windowsu. Interfejs prati izgled
+originalnog D-Fend Reloaded-a (Delphi/VCL projekat autora Alexandera Herzoga,
+GPLv3), dok je implementacija čist Lazarus projekat napravljen za obe
+platforme.
 
 > **Napomena o nastanku projekta:** projekat je razvijen primenom AI
 > tehnologija (AI-asistirani razvoj). Arhitektura, odluke, testiranje i
@@ -19,6 +21,37 @@ zato se originalni Windows/Delphi kod ne portuje 1:1, nego se pravi
 **Autor:** Dalibor Marković
 
 Doprinosi su dobrodošli — vidi [`CONTRIBUTING.sr.md`](CONTRIBUTING.sr.md).
+
+## Preuzimanje
+
+Najnoviju verziju preuzmi sa
+[Releases](https://github.com/dalibor31/Laz-D-Fend/releases/latest) stranice:
+
+- **Linux x86_64** — `Laz-D-Fend-<version>-linux-x86_64.tar.gz` (sadrži
+  DOSBox Staging 0.83.1)
+- **Windows x64** — `Laz-D-Fend-<version>-win64-portable.zip` (portable,
+  sadrži DOSBox Staging 0.83.1)
+
+Raspakuj arhivu i pokreni `LazDFend` (Linux) ili `LazDFend.exe` (Windows). Na
+Linuxu su potrebne GTK2 biblioteke (uglavnom već postoje na desktop
+distribucijama). Postojeći D-Fend Reloaded profili u `~/DOS/Confs` se
+pronalaze automatski; bilo koji folder sa `.prof` fajlovima može da se uveze
+preko **File → Import profiles from folder...**.
+
+## Najvažnije
+
+- Kompatibilnost sa postojećim D-Fend Reloaded `.prof` bibliotekama
+  (round-trip bez gubitka ključeva)
+- Bundlovani DOSBox Staging 0.83.1, generisanje DOSBox konfiguracije po
+  profilu, ScummVM podrška i Windows profili
+- Editor profila, čarobnjak za dodavanje igre i skener foldera sa AutoSetup
+  šablonima
+- Tabovi za snimke ekrana, zvuk i video sa ugrađenim pregledačima
+- DOSBox proširena podešavanja, više DOSBox instalacija, opcije ulaza i ikona
+- Icon manager, package manager, template manager, transfer profila, prečice,
+  alati za slike diskova
+- 17 jezika interfejsa i ugrađeni editor prevoda
+- Onlajn pretraga podataka i slika (TheGamesDB i MobyGames)
 
 ## Snimci ekrana
 
@@ -130,9 +163,9 @@ Više snimaka ekrana je u folderu `screenshots/`.
 |---|---|---|
 | `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, stablo grupa levo, lista igara desno, dole tabovi Screenshots/Sounds/Videos/Notes/Data files, status bar |
 | `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabovi Game info / Program / DOSBox / Sound / Mounting-Autoexec, polja se čuvaju u profil |
-| `SetupFormUnit` | `SetupForm` | Stablo kategorija levo kao u originalu, stranica podešavanja desno (`SetupPagesUnit`); General/Directories/Security/DOSBox/ScummVM + Menu bar/Toolbar/Games list funkcionalne, ostalo placeholderi |
+| `SetupFormUnit` | `SetupForm` | Stablo kategorija levo kao u originalu, stranica podešavanja desno (`SetupPagesUnit`); stranice pokrivaju General, User interface, Profile editor, Programs, DOSBox, ScummVM, Language, Update/Service i druge |
 | `WizardFormUnit` | `WizardForm` | 3 koraka: program/setup fajl (auto-detekcija setupa) → podaci o igri → pregled; profil se snima kao `.prof` sa mountom C: foldera igre, relativne putanje kao u originalu |
-| `GameProfileUnit` | `GameDBUnit` (model) | Minimalan model profila + demo podaci za UI |
+| `GameProfileUnit` | `GameDBUnit` (model) | Model profila sa `.prof` serijalizacijom, checksumima, ScummVM/Windows poljima i demo podacima kao fallback |
 
 Radi: pretraga po imenu, filter po stablu (All/Favorites/žanr), Add/Edit/Delete/Copy
 profil, favorite, Notes memo, View meni (pokazivanje/skrivanje
@@ -152,7 +185,8 @@ toolbar-a, stabla, search-a, donjeg panela; Report/Icons prikaz liste).
   relativno pokazuju (npr. folder igre izvan foldera programa).
 - Add/Edit/Copy/Favorite/Notes se snimaju u `.prof` (novi profili u
   `Confs/` pored programa, odnosno u folder odakle je biblioteka učitana).
-  Delete za sada samo uklanja iz liste — fajl na disku se čuva.
+  Profili se uklanjaju kroz dijalog za deinstalaciju, koji može da obriše i
+  fajlove igre i komponente ako su označene.
 - **Mount editor** (tab Mounting/Autoexec u editoru profila): Add/Edit/Delete/
   Delete all nad mount linijama; dialog po tipu (Harddisk, Floppy drive,
   CDROM drive, Floppy/CD/HD image) sa slovom pogona (upozorenje za zauzeto
@@ -223,7 +257,7 @@ Nepoznati ključevi se čuvaju.
 
 Dijalog **Program options** ima stablo kategorija kao original
 (grupe General, User interface, Profile editor, Programs, Update/Service).
-Funkcionalne stranice su:
+Stranice uključuju:
 
 - **General** – minimize to tray, start with Windows, single instance
 - **Menu bar** – show menubar
@@ -241,17 +275,18 @@ Funkcionalne stranice su:
   hide console/center/screensaver/wait on error
 - **ScummVM** – putanja, dodatni parametri, minimize/restore/center/hide
   console
+- **Language** – izbor jezika interfejsa i ugrađeni editor prevoda
+- **Viewer programs, FreeDOS, QBasic, text editor, wave encoder, ZIP programs,
+  interpreters, more emulators, defaults, automatic configuration, update,
+  service, compression** – dodatne stranice iz originalnog interfejsa
 
-**Internet podaci o igri (TheGamesDB):** dugme *Internet...* u profile
-editoru i wizardu otvara dijalog koji pretražuje TheGamesDB po imenu
-(`DataReaderTGDBUnit`, novi API v1) i preuzima žanr, developer, publisher,
-godinu, opis i slike (boxart/screenshot/fanart…) u capture folder profila.
-API ključ se upisuje u dijalog i čuva u `LazDFend.ini`
-(`[ProgramSets] TheGamesDBApiKey`). Stari TheGamesDB XML API je mrtav,
-pa koristimo aktuelni (traži besplatan ključ sa api.thegamesdb.net).
+**Internet podaci o igri (TheGamesDB / MobyGames):** dugme *Internet...* u
+profile editoru i wizardu otvara dijalog koji pretražuje po imenu igre i
+preuzima žanr, developera, publishera, godinu, opis i slike
+(boxart/screenshot/fanart…) u capture folder profila. API ključevi se upisuju
+u dijalog i čuvaju u `LazDFend.ini` (`[ProgramSets] TheGamesDBApiKey` i
+`[ProgramSets] MobyGamesApiKey`).
 
-Ostale stranice (Language, Profile editor, FreeDOS, QBasic,
-More emulators, Update/Service…) su placeholderi i dodaju se postepeno.
 Menubar i toolbar se ne mogu oba sakriti odjednom (OK u dijalogu prijavljuje
 grešku), da se ne izgubi pristup podešavanjima.
 
@@ -275,7 +310,7 @@ program po heuristici originala (`RUNME.BAT`/`RUN.BAT`=20,
 preskaču). Rezultati se mogu pregledati (ime profila i program
 fajl se biraju iz liste kandidata), a označeni se dodaju kao
 `.prof` profili sa mountom C:, capture folderom i ikonom iz foldera.
-AutoSetup template match (MD5) još nije uključen.
+AutoSetup šabloni se uparuju po MD5 i primenjuju na nove profile.
 
 ## Capture tabovi (Screenshots / Sounds / Videos)
 
@@ -289,20 +324,22 @@ Napomena: GTK/LCL owner-draw i icon-view imagelist ovde ne crtaju
 pouzdano, pa je galerija rađena kao PaintBox u ScrollBoxu
 (isti vizuelni rezultat, radi na svim widgetsetovima).
 
-## Šta namerno još NIJE urađeno
+## Status i ograničenja
 
-- Brisanje `.prof` fajla sa diska (Delete uklanja samo iz liste)
-- Potpuni prevod interfejsa — mehanizam (`LangStr` + `Lang/*.ini`), UTF-8/CP1252
-  podrška, automatski izbor po sistemskom jeziku i `Lang/Serbian.ini` postoje;
-  većina UI stringova je prevedena, ali još ima hardkodiranih engleskih poruka
-- Ikone/screenshotovi igara, tray icon, drag & drop
-- Ostale forme originala (Package Manager, Cheats, DataReader,
-  kreiranje slika diskova, builder instalera...) — dodaju se po potrebi
-- Update sistem — radiće se kasnije, na naš način
+Laz-D-Fend je u aktivnom razvoju. Glavni D-Fend Reloaded tokovi rada su
+implementirani, a interfejs je preveden na sve uključene jezike.
 
-## Roadmap predlog
+Poznata ograničenja:
 
-1. `.prof` save/load + podešavanja u INI (kompatibilno sa originalom)
-2. DOSBox conf generisanje + pokretanje (Linux `dosbox` / Windows `DOSBOX.EXE`)
-3. Slike/screenshotovi po profilu, ikone
-4. Ostale forme po prioritetu
+- Nema ugrađenog self-updatera; provera ažuriranja samo prijavljuje kada je
+  dostupna novija verzija.
+- Cheat manager još nije implementiran.
+- ScummVM se instalira odvojeno; nije uključen u Laz-D-Fend paket.
+- Bundlovani DOSBox Staging paketi postoje za Linux x86_64 i Windows x64. Za
+  druge platforme je potreban odgovarajući DOSBox Staging build u
+  `DOSBoxStaging/` ili podešena putanja emulatora.
+- Wine integracija iz originala namerno nije uključena; Laz-D-Fend je native
+  Linux/Windows aplikacija.
+
+Pogledaj [Releases](https://github.com/dalibor31/Laz-D-Fend/releases) za
+izmene i [`CONTRIBUTING.sr.md`](CONTRIBUTING.sr.md) ako želiš da pomogneš.

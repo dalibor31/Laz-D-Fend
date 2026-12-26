@@ -4,13 +4,14 @@
 
 **English** | [Srpski](README.sr.md)
 
-Lazarus/FPC reimplementation of the UI of **D-Fend Reloaded**
-(original Delphi/VCL project by Alexander Herzog, GPLv3).
+[![Latest release](https://img.shields.io/github/v/release/dalibor31/Laz-D-Fend)](https://github.com/dalibor31/Laz-D-Fend/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
-The goal of this phase is **a functionally identical form layout** to the
-original. Updating and further functionality come later, in our own way —
-therefore the original Windows/Delphi code is not ported 1:1; instead a clean
-Lazarus project is built that runs on both Linux and Windows.
+Laz-D-Fend is a native DOS game launcher and frontend for **DOSBox Staging**,
+written in Lazarus/FPC. It is compatible with **D-Fend Reloaded** profiles and
+libraries and runs on Linux and Windows. The UI follows the layout of the
+original D-Fend Reloaded (Delphi/VCL project by Alexander Herzog, GPLv3), while
+the implementation is a clean Lazarus project built for both platforms.
 
 > **Project origin note:** this project was developed with the use of AI
 > technologies (AI-assisted development). Architecture, decisions, testing and
@@ -19,6 +20,35 @@ Lazarus project is built that runs on both Linux and Windows.
 **Author:** Dalibor Marković
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Download
+
+Get the latest build from
+[Releases](https://github.com/dalibor31/Laz-D-Fend/releases/latest):
+
+- **Linux x86_64** — `Laz-D-Fend-<version>-linux-x86_64.tar.gz` (includes
+  DOSBox Staging 0.83.1)
+- **Windows x64** — `Laz-D-Fend-<version>-win64-portable.zip` (portable,
+  includes DOSBox Staging 0.83.1)
+
+Extract the archive and run `LazDFend` (Linux) or `LazDFend.exe` (Windows). On
+Linux the GTK2 libraries are required (usually already present on desktop
+distributions). Existing D-Fend Reloaded profiles in `~/DOS/Confs` are detected
+automatically; any folder with `.prof` files can be imported via
+**File → Import profiles from folder...**.
+
+## Highlights
+
+- Compatible with existing D-Fend Reloaded `.prof` libraries (round-trip safe)
+- Bundled DOSBox Staging 0.83.1, per-profile DOSBox configuration generation,
+  ScummVM support and Windows profiles
+- Profile editor, add-game wizard, folder scanner with AutoSetup templates
+- Screenshots, sounds and videos tabs with integrated viewers
+- DOSBox extended settings, multiple DOSBox installations, input/icon options
+- Icon manager, package manager, template manager, transfer profiles,
+  shortcuts, disk image tools
+- 17 UI languages, with a built-in language editor
+- Online metadata and image lookup (TheGamesDB and MobyGames)
 
 ## Screenshots
 
@@ -127,9 +157,9 @@ More screenshots are in the `screenshots/` folder.
 |---|---|---|
 | `MainFormUnit` | `MainUnit` | Toolbar (Run/Add/Edit/Delete/Setup/Help) + Search, group tree on the left, game list on the right, bottom tabs Screenshots/Sounds/Videos/Notes/Data files, status bar |
 | `ProfileEditorFormUnit` | `ModernProfileEditorForm` | Tabs Game info / Program / DOSBox / Sound / Mounting-Autoexec, fields are saved to the profile |
-| `SetupFormUnit` | `SetupForm` | Category tree on the left as in the original, settings page on the right (`SetupPagesUnit`); General/Directories/Security/DOSBox/ScummVM + Menu bar/Toolbar/Games list are functional, the rest are placeholders |
+| `SetupFormUnit` | `SetupForm` | Category tree on the left as in the original, settings page on the right (`SetupPagesUnit`); pages cover General, User interface, Profile editor, Programs, DOSBox, ScummVM, Language, Update/Service and more |
 | `WizardFormUnit` | `WizardForm` | 3 steps: program/setup file (auto-detection of setup) → game info → summary; the profile is saved as `.prof` with a C: mount of the game folder, relative paths as in the original |
-| `GameProfileUnit` | `GameDBUnit` (model) | Minimal profile model + demo data for the UI |
+| `GameProfileUnit` | `GameDBUnit` (model) | Profile model with `.prof` serialization, checksums, ScummVM/Windows fields and demo data fallback |
 
 Working: search by name, filter by tree (All/Favorites/genre), Add/Edit/Delete/Copy
 profile, favorite, Notes memo, View menu (showing/hiding toolbar, tree, search,
@@ -149,8 +179,8 @@ bottom panel; Report/Icons list view).
   point to relatively (e.g. a game folder outside the program folder).
 - Add/Edit/Copy/Favorite/Notes are saved to `.prof` (new profiles in `Confs/`
   next to the program, or in the folder the library was loaded from).
-  Delete currently only removes the entry from the list — the file on disk is
-  kept.
+  Profiles can be removed through the uninstall dialog, which can also delete
+  the game files and components when selected.
 - **Mount editor** (Mounting/Autoexec tab in the profile editor): Add/Edit/Delete/
   Delete all mount lines; type-specific dialog (Harddisk, Floppy drive,
   CDROM drive, Floppy/CD/HD image) with drive letter (with a warning for an
@@ -222,8 +252,8 @@ Windows-only as in the original), `AskBeforeDelete`…). Unknown keys are
 preserved.
 
 The **Program options** dialog has a category tree like the original (groups
-General, User interface, Profile editor, Programs, Update/Service). The
-functional pages are:
+General, User interface, Profile editor, Programs, Update/Service). Pages
+include:
 
 - **General** – minimize to tray, start with Windows, single instance
 - **Menu bar** – show menubar
@@ -240,20 +270,20 @@ functional pages are:
   one), extra command line parameters (passed to the emulator), hide
   console/center/screensaver/wait on error
 - **ScummVM** – path, extra parameters, minimize/restore/center/hide console
+- **Language** – UI language selection and built-in translation editor
+- **Viewer programs, FreeDOS, QBasic, text editor, wave encoder, ZIP programs,
+  interpreters, more emulators, defaults, automatic configuration, update,
+  service, compression** – additional pages from the original UI
 
-**Internet game data (TheGamesDB):** the *Internet...* button in the profile
-editor and wizard opens a dialog that searches TheGamesDB by name
-(`DataReaderTGDBUnit`, new API v1) and downloads genre, developer, publisher,
-year, description and images (boxart/screenshot/fanart…) into the profile's
-capture folder. The API key is entered in the dialog and stored in
-`LazDFend.ini` (`[ProgramSets] TheGamesDBApiKey`). The old TheGamesDB XML API
-is dead, so the current one is used (a free key from api.thegamesdb.net is
-required).
+**Internet game data (TheGamesDB / MobyGames):** the *Internet...* button in
+the profile editor and wizard opens a dialog that searches by game name and
+downloads genre, developer, publisher, year, description and images
+(boxart/screenshot/fanart…) into the profile's capture folder. API keys are
+entered in the dialog and stored in `LazDFend.ini`
+(`[ProgramSets] TheGamesDBApiKey` and `[ProgramSets] MobyGamesApiKey`).
 
-Other pages (Language, Profile editor, FreeDOS, QBasic, More emulators,
-Update/Service…) are placeholders and are added gradually. The menubar and
-toolbar cannot both be hidden at once (OK reports an error in the dialog) so
-access to settings is never lost.
+The menubar and toolbar cannot both be hidden at once (OK reports an error in
+the dialog) so access to settings is never lost.
 
 More screenshots are available in the `screenshots/` folder.
 
@@ -274,7 +304,7 @@ the original heuristics (`RUNME.BAT`/`RUN.BAT`=20, `GAME.*`=10, other `.BAT`=1,
 `SETUP.*`=-10, DOS4GW/README are skipped). Results can be reviewed (profile name
 and program file are chosen from a candidate list), and selected ones are added
 as `.prof` profiles with a C: mount, capture folder and icon from the folder.
-AutoSetup template match (MD5) is not enabled yet.
+AutoSetup templates are matched by MD5 and applied to newly created profiles.
 
 ## Capture tabs (Screenshots / Sounds / Videos)
 
@@ -287,21 +317,22 @@ the list is empty. Note: GTK/LCL owner-draw and icon-view imagelist do not draw
 reliably here, so the gallery is implemented as a PaintBox inside a ScrollBox
 (same visual result, works on all widgetsets).
 
-## What is deliberately NOT done yet
+## Project status and limitations
 
-- Deleting a `.prof` file from disk (Delete only removes it from the list)
-- Full UI translation — the `LangStr` / `Lang/*.ini` mechanism, UTF-8/CP1252
-  language file support, automatic system-locale selection and
-  `Lang/Serbian.ini` exist; most UI strings are translated, but some hardcoded
-  English messages still remain
-- Game icons/screenshots, tray icon, drag & drop
-- Other original forms (Package Manager, Cheats, DataReader, disk image
-  creation, installer builder…) — added as needed
-- Update system — will be done later, in our own way
+Laz-D-Fend is under active development. The main D-Fend Reloaded workflows are
+implemented and the interface is translated into all bundled languages.
 
-## Roadmap proposal
+Known limitations:
 
-1. `.prof` save/load + settings in INI (compatible with the original)
-2. DOSBox conf generation + startup (Linux `dosbox` / Windows `DOSBOX.EXE`)
-3. Per-profile images/screenshots, icons
-4. Other forms by priority
+- There is no built-in self-updater; the update check only reports when a newer
+  version is available.
+- The cheat manager is not implemented yet.
+- ScummVM must be installed separately; it is not bundled with Laz-D-Fend.
+- Bundled DOSBox Staging packages are provided for Linux x86_64 and Windows
+  x64. Other platforms need a matching DOSBox Staging build in
+  `DOSBoxStaging/` or a configured emulator path.
+- Wine-specific integration from the original is intentionally not included;
+  Laz-D-Fend is a native Linux/Windows application.
+
+See [Releases](https://github.com/dalibor31/Laz-D-Fend/releases) for changes
+and [`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to help.

@@ -21,6 +21,8 @@ platforme.
 **Autor:** Dalibor Marković
 
 Doprinosi su dobrodošli — vidi [`CONTRIBUTING.sr.md`](CONTRIBUTING.sr.md).
+Pitanja, ideje i primere su dobrodošli u
+[GitHub Discussions](https://github.com/dalibor31/Laz-D-Fend/discussions).
 
 ## Preuzimanje
 

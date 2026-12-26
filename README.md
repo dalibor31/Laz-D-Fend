@@ -20,6 +20,8 @@ the implementation is a clean Lazarus project built for both platforms.
 **Author:** Dalibor Marković
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Questions, ideas and showcases are welcome in
+[GitHub Discussions](https://github.com/dalibor31/Laz-D-Fend/discussions).
 
 ## Download
 

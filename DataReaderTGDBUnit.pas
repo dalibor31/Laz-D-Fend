@@ -357,19 +357,21 @@ function TGDBDownloadFile(const AURL, ADestFile: string;
   out AError: string): Boolean;
 var
   Client: TFPHTTPClient;
-  MS: TMemoryStream;
+  Content: string;
+  FS: TFileStream;
 begin
   Result := False;
   AError := '';
   EnsureSSL3;
   Client := TFPHTTPClient.Create(nil);
-  MS := TMemoryStream.Create;
   try
     Client.AddHeader('User-Agent', 'LazDFend/1.0');
     Client.ConnectTimeout := 15000;
     Client.IOTimeout := 60000;
+    { GitHub release asset URLs redirect to the storage host. }
+    Client.AllowRedirect := True;
     try
-      Client.Get(AURL, MS);
+      Content := Client.Get(AURL);
     except
       on E: Exception do
       begin
@@ -378,7 +380,13 @@ begin
       end;
     end;
     try
-      MS.SaveToFile(ADestFile);
+      FS := TFileStream.Create(ADestFile, fmCreate);
+      try
+        if Length(Content) > 0 then
+          FS.WriteBuffer(Content[1], Length(Content));
+      finally
+        FS.Free;
+      end;
     except
       on E: Exception do
       begin
@@ -388,7 +396,6 @@ begin
     end;
     Result := True;
   finally
-    MS.Free;
     Client.Free;
   end;
 end;

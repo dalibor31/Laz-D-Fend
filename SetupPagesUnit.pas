@@ -4017,8 +4017,7 @@ begin
     urUpdateAvailable:
       begin
         FStatus.Caption := Format(LangStr('LazDFend', 'NewVersionAvailable', 'New version available: %s'), [FoundVer]);
-        MessageDlg(Format(LangStr('LazDFend', 'ANewVersionIsAvailableCurrentVersion', 'A new version is available: %s[13][10]Current version: %s[13][10](Automatic installation is not available in this build.)'), [FoundVer, LazDFendVersion]),
-          mtInformation, [mbOK], 0);
+        ShowUpdateAvailableDialog(Self, FoundVer);
       end;
     urNoUpdatesAvailable:
       begin

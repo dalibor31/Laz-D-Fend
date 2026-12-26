@@ -35,6 +35,16 @@ interface
 uses
   Classes, SysUtils, IniFiles;
 
+const
+  LazDFendUpdateCheckURL =
+    'https://github.com/dalibor31/Laz-D-Fend/releases/latest/download/version.txt';
+  LazDFendReleasesURL =
+    'https://github.com/dalibor31/Laz-D-Fend/releases/latest';
+  LazDFendLegacyUpdateCheckURL =
+    'http://dfendreloaded.sourceforge.net/UpdateInfo.txt';
+  LazDFendLegacyUpdateCheckURLHttps =
+    'https://dfendreloaded.sourceforge.net/UpdateInfo.txt';
+
 type
   { One DOSBox installation (oracle TDOSBoxSetting): Nr=0 is stored in
     [ProgramSets], Nr>0 in [DOSBox-<Nr+1>]. }
@@ -976,7 +986,7 @@ begin
   ColVisible := '11111100';
   ILVS := 'List';
   PathToFREEDOS := '.\VirtualHD\FREEDOS\';
-  UpdateCheckURL := 'http://dfendreloaded.sourceforge.net/UpdateInfo.txt';
+  UpdateCheckURL := LazDFendUpdateCheckURL;
   GamesListViewBackground := '';
   GamesListViewFontColor := 'clWindowText';
   ScreenshotsListViewBackground := '';
@@ -1213,7 +1223,14 @@ begin
   ColVisible := FIni.ReadString('ProgramSets', 'ColVisible', '11111100');
   ILVS := FIni.ReadString('ProgramSets', 'ILVS', 'List');
   PathToFREEDOS := FIni.ReadString('ProgramSets', 'PathToFREEDOS', '.\VirtualHD\FREEDOS\');
-  UpdateCheckURL := FIni.ReadString('ProgramSets', 'UpdateCheckURL', 'http://dfendreloaded.sourceforge.net/UpdateInfo.txt');
+  UpdateCheckURL := Trim(FIni.ReadString('ProgramSets', 'UpdateCheckURL',
+    LazDFendUpdateCheckURL));
+  { Existing LazDFend.ini files inherited the original D-Fend Reloaded update
+    URL; migrate them to the Laz-D-Fend release feed. }
+  if (UpdateCheckURL = '') or
+     SameText(UpdateCheckURL, LazDFendLegacyUpdateCheckURL) or
+     SameText(UpdateCheckURL, LazDFendLegacyUpdateCheckURLHttps) then
+    UpdateCheckURL := LazDFendUpdateCheckURL;
   GamesListViewBackground := FIni.ReadString('ProgramSets', 'GamesListViewBackground', '');
   GamesListViewFontColor := FIni.ReadString('ProgramSets', 'GamesListViewFontColor', 'clWindowText');
   ScreenshotsListViewBackground := FIni.ReadString('ProgramSets', 'ScreenshotsListViewBackground', '');

@@ -3755,7 +3755,7 @@ begin
   R := CheckForProgramUpdate(FoundVer, Err);
   case R of
     urUpdateAvailable:
-      ShowMessage(Format(LangStr('LazDFend', 'ANewVersionIsAvailableCurrentVersion', 'A new version is available: %s[13][10]Current version: %s[13][10](Automatic installation is not available in this build.)'), [FoundVer, LazDFendVersion]));
+      ShowUpdateAvailableDialog(Self, FoundVer);
     urNoUpdatesAvailable:
       ShowMessage(LangStr('UpdateCheck', 'Status.NoUpdates', 'No updates available.'));
   else

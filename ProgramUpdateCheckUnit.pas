@@ -12,7 +12,7 @@ unit ProgramUpdateCheckUnit;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, Forms;
 
 const
   { Our development version number for update comparison (oracle uses
@@ -33,10 +33,15 @@ function ProgramUpdateDue: Boolean;
   updates LastUpdateCheck and saves setup; AError carries the error
   message for an unreachable URL/unreadable file. }
 function CheckForProgramUpdate(out AFoundVersion, AError: string): TUpdateResult;
+{ Shows the update-available dialog with a button that opens the Laz-D-Fend
+  releases page. Returns True if an update is available. }
+function ShowUpdateAvailableDialog(AOwner: TComponent;
+  const AFoundVersion: string): Boolean;
 
 implementation
 
 uses
+  Controls, StdCtrls, Dialogs, LclIntf,
   PrgSetupUnit, DataReaderTGDBUnit, LanguageSetupUnit;
 
 function VersionToInt(const AVersion: string): Integer;
@@ -127,6 +132,70 @@ begin
   finally
     Lines.Free;
     SysUtils.DeleteFile(TempFile);
+  end;
+end;
+
+function ShowUpdateAvailableDialog(AOwner: TComponent;
+  const AFoundVersion: string): Boolean;
+var
+  F: TForm;
+  Lbl: TLabel;
+  BtnOpen, BtnClose: TButton;
+begin
+  Result := False;
+  F := TForm.CreateNew(AOwner);
+  try
+    F.Caption := LangStr('LazDFend', 'UpdateAvailableTitle', 'Update available');
+    F.BorderStyle := bsDialog;
+    F.Position := poMainFormCenter;
+    F.BorderIcons := [biSystemMenu];
+    F.ClientWidth := 460;
+    F.ClientHeight := 176;
+
+    Lbl := TLabel.Create(F);
+    Lbl.Parent := F;
+    Lbl.Left := 16;
+    Lbl.Top := 16;
+    Lbl.Width := 428;
+    Lbl.Height := 104;
+    Lbl.AutoSize := False;
+    Lbl.WordWrap := True;
+    Lbl.Caption := Format(LangStr('LazDFend',
+      'ANewVersionIsAvailableCurrentVersion',
+      'A new version is available: %s[13][10]Current version: %s[13][10](Automatic installation is not available in this build.)'),
+      [AFoundVersion, LazDFendVersion]);
+
+    BtnOpen := TButton.Create(F);
+    BtnOpen.Parent := F;
+    BtnOpen.Left := 206;
+    BtnOpen.Top := 132;
+    BtnOpen.Width := 140;
+    BtnOpen.Height := 28;
+    BtnOpen.Caption := LangStr('LazDFend', 'OpenReleasePageButton',
+      'Open release page');
+    BtnOpen.ModalResult := mrYes;
+    BtnOpen.Default := True;
+
+    BtnClose := TButton.Create(F);
+    BtnClose.Parent := F;
+    BtnClose.Left := 354;
+    BtnClose.Top := 132;
+    BtnClose.Width := 90;
+    BtnClose.Height := 28;
+    BtnClose.Caption := LangStr('Global', 'Close', 'Close');
+    BtnClose.ModalResult := mrCancel;
+    BtnClose.Cancel := True;
+
+    if F.ShowModal = mrYes then
+    begin
+      Result := True;
+      if not OpenURL(LazDFendReleasesURL) then
+        MessageDlg(LangStr('LazDFend', 'CouldNotOpenReleasePage',
+          'Could not open the release page in the browser.'),
+          mtError, [mbOK], 0);
+    end;
+  finally
+    F.Free;
   end;
 end;
 

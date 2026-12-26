@@ -157,6 +157,17 @@ Za pregled/globalno testiranje pojedinačnih formi korisno je:
 
 Više snimaka ekrana je u folderu `screenshots/`.
 
+### Izdavanje nove verzije
+
+1. Podigni `LazDFendVersion` u `ProgramUpdateCheckUnit.pas`.
+2. Prebaci stavke iz `## [Unreleased]` u `CHANGELOG.md` pod novu verziju.
+3. Commit i push na `main`.
+4. Pokreni `tools/make-release.sh <version>` — gradi Linux i Windows pakete,
+   pravi tag i objavljuje GitHub release sa `version.txt` update feed-om.
+
+Aplikacija proverava `version.txt` asset najnovijeg release-a i kada je
+dostupna novija verzija nudi otvaranje release stranice u pregledaču.
+
 ## Šta je urađeno (UI faza)
 
 | Forma | Original | Napomena |

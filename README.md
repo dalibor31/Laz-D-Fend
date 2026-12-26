@@ -151,6 +151,19 @@ For inspecting/globally testing individual forms, these options are useful:
 
 More screenshots are in the `screenshots/` folder.
 
+### Releasing a new version
+
+1. Bump `LazDFendVersion` in `ProgramUpdateCheckUnit.pas`.
+2. Move the entries from `## [Unreleased]` in `CHANGELOG.md` under the new
+   version.
+3. Commit and push `main`.
+4. Run `tools/make-release.sh <version>` — it builds the Linux and Windows
+   packages, creates the tag and publishes the GitHub release with the
+   `version.txt` update feed.
+
+The application checks the `version.txt` asset of the latest release and
+offers to open the release page when a newer version is available.
+
 ## What has been done (UI phase)
 
 | Form | Original | Notes |

@@ -3765,7 +3765,10 @@ end;
 
 procedure TMainForm.AboutClick(Sender: TObject);
 begin
-  ShowMessage(Format(LangStr('LazDFend', 'LazDFendLazarusEditionInDevelopment', 'Laz-D-Fend - Lazarus edition (in development)[13][10]Reimplementation compatible with D-Fend Reloaded (GPLv3).[13][10]Bundled emulator: DOSBox Staging %s[13][10]Current phase: interface / forms look.'), [BundledDOSBoxVersion]));
+  ShowMessage('Laz-D-Fend ' + LazDFendVersion + '[13][10]' +
+    Format(LangStr('LazDFend', 'LazDFendAboutText',
+      'Native DOS game launcher and frontend for DOSBox Staging,[13][10]compatible with D-Fend Reloaded profiles (GPLv3).[13][10][13][10]Bundled emulator: DOSBox Staging %s'),
+      [BundledDOSBoxVersion]));
 end;
 
 procedure TMainForm.AddClick(Sender: TObject);

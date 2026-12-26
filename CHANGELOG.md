@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- About dialog now shows the current version and no longer mentions the
+  outdated initial "interface / forms look" phase.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added
